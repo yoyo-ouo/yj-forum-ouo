@@ -220,6 +220,11 @@ export default function QuotePickerModal({
           className="quote-picker-input"
           type="text"
           value={keyword}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="search"
           placeholder={
             tab === "character"
               ? "搜索角色名、称号或作者（留空看最新）"

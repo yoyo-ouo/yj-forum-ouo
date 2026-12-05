@@ -171,8 +171,13 @@ function SearchInner() {
             id="search-page-input"
             className="search-page-input"
             ref={searchInputRef}
+            name="search_query"
             placeholder="输入搜索关键词..."
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="search"
             value={kw}
             onChange={(e) => setKw(e.target.value)}
             onFocus={() => setSearchOpen(true)}
@@ -235,7 +240,7 @@ function SearchInner() {
                     />
                   </div>
                   <div className="search-user-info">
-                    <div className="search-user-name" style={{ whiteSpace: "nowrap" }}>{u.name}</div>
+                    <div className="search-user-name" title={u.name}>{u.name}</div>
                     <div className="search-user-time">注册于 未知</div>
                   </div>
                 </Link>
@@ -256,10 +261,10 @@ function SearchInner() {
                 <Link className="search-article-item" href={`/article/${encodeURIComponent(a.id)}`} key={a.id}>
                   <div className="search-article-icon"><i className="fa fa-book"></i></div>
                   <div className="search-article-info">
-                    <div className="search-article-title">{a.title || "无标题"}</div>
+                    <div className="search-article-title" title={a.title || "无标题"}>{a.title || "无标题"}</div>
                     <div className="search-article-meta">
                       {a.guild_name && (
-                        <span className="search-article-guild"><i className="fa fa-home"></i> {a.guild_name}</span>
+                        <span className="search-article-guild" title={a.guild_name}><i className="fa fa-home"></i> {a.guild_name}</span>
                       )}
                       {a.created_at && <span className="search-article-time">{timeAgo(a.created_at)}</span>}
                     </div>

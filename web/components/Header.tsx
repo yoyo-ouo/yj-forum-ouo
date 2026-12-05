@@ -225,7 +225,14 @@ export default function Header() {
                 <input
                   id="search_input"
                   ref={searchInputRef}
+                  type="text"
+                  name="search_query"
                   placeholder="搜索帖子、用户、文章..."
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onFocus={() => setSearchOpen(true)}
@@ -436,7 +443,14 @@ export default function Header() {
                 <input
                   ref={searchLayerInputRef}
                   className="search-layer-input"
+                  type="text"
+                  name="search_query"
                   placeholder="搜索帖子、用户、文章..."
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   onFocus={() => setSearchOpen(true)}

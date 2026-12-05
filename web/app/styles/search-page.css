@@ -65,6 +65,7 @@
     cursor: pointer;
     transition: all 0.2s ease;
     font-family: inherit;
+    white-space: nowrap;
 }
 
 .search-tab:hover {
@@ -74,6 +75,15 @@
 .search-tab.active {
     background: var(--color-primary);
     color: #fff;
+}
+
+@media (max-width: 480px) {
+    .search-tabs {
+        gap: 6px;
+    }
+    .search-tab {
+        padding: 8px 14px;
+    }
 }
 
 /* 「全部」模式分区标题（仅全部 Tab 显示） */
@@ -130,6 +140,10 @@
     color: var(--color-text-secondary);
     font-weight: 500;
     margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.5;
 }
 
 .search-user-time {
@@ -186,6 +200,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    line-height: 1.5;
 }
 
 .search-article-meta {
@@ -194,6 +209,15 @@
     gap: 12px;
     font-size: 13px;
     color: var(--color-text-tertiary);
+    min-width: 0;
+}
+
+.search-article-guild {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.5;
 }
 
 .search-article-guild i {
@@ -202,6 +226,8 @@
 
 .search-article-time {
     margin-left: auto;
+    flex: none;
+    white-space: nowrap;
 }
 
 .forum-loading, .forum-empty {

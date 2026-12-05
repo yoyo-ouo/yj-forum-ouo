@@ -201,42 +201,46 @@ export default function SearchSuggestPanel({
   if (q) {
     return (
       <div ref={panelRef} className={rootClass}>
-        <div className="ss-head">
-          <div className="ss-title">
-            <i className="fa fa-search" /> 搜索联想 <span className="ss-sub">匹配「{q}」</span>
+        <div className="ss-section">
+          <div className="ss-head">
+            <div className="ss-title">
+              <i className="fa fa-search" />
+              <span className="ss-title-label">搜索联想</span>
+              <span className="ss-sub">匹配「{q}」</span>
+            </div>
+            <span className="ss-kbd">↑↓ 选择 · Enter 搜索</span>
           </div>
-          <span className="ss-kbd">↑↓ 选择 · Enter 搜索</span>
+          {suggestLoading && suggestions.length === 0 && <div className="ss-empty">正在联想…</div>}
+          {!suggestLoading && suggestions.length === 0 && <div className="ss-empty">没有找到相关搜索</div>}
+          {suggestions.length > 0 && (
+            <div className="ss-suggest-list" id={listId} role="listbox" aria-label="搜索联想">
+              {suggestions.map((item, i) => (
+                <button
+                  type="button"
+                  key={item.keyword}
+                  id={`${listId}-opt-${i}`}
+                  role="option"
+                  aria-selected={active === i}
+                  className={`ss-suggest ${active === i ? "active" : ""}`}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(item.keyword)}
+                >
+                  <i className="fa fa-search" />
+                  <span className="ss-suggest-text" title={item.keyword}>
+                    <Highlight text={item.keyword} query={q} />
+                  </span>
+                  <span className="ss-suggest-count">{item.count} 次</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="ss-suggest ss-suggest-submit" onClick={() => pick(q)}>
+            <i className="fa fa-arrow-right ss-enter" />
+            <span className="ss-submit-text" title={q}>
+              搜索「<b>{q}</b>」
+            </span>
+          </button>
         </div>
-        {suggestLoading && suggestions.length === 0 && <div className="ss-empty">正在联想…</div>}
-        {!suggestLoading && suggestions.length === 0 && <div className="ss-empty">没有找到相关搜索</div>}
-        {suggestions.length > 0 && (
-          <div className="ss-suggest-list" id={listId} role="listbox" aria-label="搜索联想">
-            {suggestions.map((item, i) => (
-              <button
-                type="button"
-                key={item.keyword}
-                id={`${listId}-opt-${i}`}
-                role="option"
-                aria-selected={active === i}
-                className={`ss-suggest ${active === i ? "active" : ""}`}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => pick(item.keyword)}
-              >
-                <i className="fa fa-search" />
-                <span className="ss-suggest-text">
-                  <Highlight text={item.keyword} query={q} />
-                </span>
-                <span className="ss-suggest-count">{item.count} 次</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <button type="button" className="ss-suggest ss-suggest-submit" onClick={() => pick(q)}>
-          <i className="fa fa-level-down ss-enter" />
-          <span>
-            搜索「<b>{q}</b>」
-          </span>
-        </button>
         <div className="ss-foot">
           <span>联想词来自近 30 天全站搜索记录</span>
           <span className="ss-foot-hint">仅返回搜索词</span>
@@ -250,7 +254,9 @@ export default function SearchSuggestPanel({
       <div className="ss-section">
         <div className="ss-head">
           <div className="ss-title">
-            <i className="fa fa-clock-o" /> 搜索历史 <span className="ss-sub">仅存本机</span>
+            <i className="fa fa-clock-o" />
+            <span className="ss-title-label">搜索历史</span>
+            <span className="ss-sub">仅存本机</span>
           </div>
           {history.length > 0 && (
             <button type="button" className="ss-link" onClick={() => setHistory(clearSearchHistory())}>
@@ -263,7 +269,8 @@ export default function SearchSuggestPanel({
             {history.map((item) => (
               <span className="ss-chip" key={item}>
                 <button type="button" className="ss-chip-main" onClick={() => pick(item)}>
-                  <i className="fa fa-clock-o" /> {item}
+                  <i className="fa fa-clock-o" />
+                  <span className="ss-chip-text" title={item}>{item}</span>
                 </button>
                 <button
                   type="button"
@@ -284,15 +291,8 @@ export default function SearchSuggestPanel({
       <div className="ss-section">
         <div className="ss-head">
           <div className="ss-title">
-            {mode === "random" ? (
-              <>
-                <i className="fa fa-random" /> 随机热搜
-              </>
-            ) : (
-              <>
-                <i className="fa fa-fire" /> 热门搜索
-              </>
-            )}{" "}
+            {mode === "random" ? <i className="fa fa-random" /> : <i className="fa fa-fire" />}
+            <span className="ss-title-label">{mode === "random" ? "随机热搜" : "热门搜索"}</span>
             <span className="ss-sub">
               {mode === "random" ? "随机推荐 · 不代表热度" : "近 30 天全站"}
             </span>
@@ -337,7 +337,7 @@ export default function SearchSuggestPanel({
                 {mode === "hot" && (
                   <span className={`ss-rank ${i < 3 ? `ss-rank-${i + 1}` : ""}`}>{i + 1}</span>
                 )}
-                <span className="ss-hot-kw">{item.keyword}</span>
+                <span className="ss-hot-kw" title={item.keyword}>{item.keyword}</span>
                 {mode === "hot" && <span className="ss-hot-count">{item.count}</span>}
               </button>
             ))}
