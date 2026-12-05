@@ -16,7 +16,7 @@ import HoverTip from "@/components/ui/HoverTip";
 import { useToast } from "@/components/Toast";
 import CharacterSheetSection from "@/components/character/CharacterSheetSection";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { userApi, postApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem, LikeItem, ApiException, GuildMembership } from "@/lib/api";
+import { userApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem, LikeItem, ApiException, GuildMembership } from "@/lib/api";
 import { newspaperApi, type NewspaperSubmission } from "@/lib/api/newspaper";
 import { ageDisplay, contrastText, isScheduledPost, themeColor } from "@/lib/constants";
 import { useStore } from "@/lib/store";
@@ -83,10 +83,6 @@ export default function UserPage() {
   const [postsHasMore, setPostsHasMore] = useState(false);
   const [postsLoadingMore, setPostsLoadingMore] = useState(false);
   const postsPageRef = useRef(1);
-  // 展开全文：已展开集合 + 正文缓存（同一帖子不重复请求详情）
-  const [expandedPostIds, setExpandedPostIds] = useState<Record<string, boolean>>({});
-  const [postContentCache, setPostContentCache] = useState<Record<string, { content: string; content_format?: string }>>({});
-  const [expandingPostId, setExpandingPostId] = useState("");
   const [isFollowing, setIsFollowing] = useState(false);
   const [isSelf, setIsSelf] = useState(false);
   const [guild, setGuild] = useState<GuildMembership | null>(null);
@@ -195,10 +191,6 @@ export default function UserPage() {
   );
 
   const load = useCallback(async () => {
-    // 切换用户主页/重新加载：清空「展开全文」缓存，避免不同用户的内容串用
-    setExpandedPostIds({});
-    setPostContentCache({});
-    setExpandingPostId("");
     try {
       const r = await userApi.profile(id);
       setProfile(r.user);
@@ -239,36 +231,6 @@ export default function UserPage() {
   }, [id, userId, toast, loadPosts]);
 
   useEffect(() => { load(); }, [load]);
-
-  /** 展开/收起全文：首次展开时按需拉取正文（include_comments=0&track=0），之后用缓存 */
-  const togglePostExpand = useCallback(
-    async (p: Post) => {
-      if (expandedPostIds[p.id]) {
-        setExpandedPostIds((prev) => ({ ...prev, [p.id]: false }));
-        return;
-      }
-      if (postContentCache[p.id]) {
-        setExpandedPostIds((prev) => ({ ...prev, [p.id]: true }));
-        return;
-      }
-      if (expandingPostId) return;
-      setExpandingPostId(p.id);
-      try {
-        // 只取正文：include_comments=0 跳过评论查询，track=0 不计数
-        const r = await postApi.detail(p.id, false, false);
-        setPostContentCache((prev) => ({
-          ...prev,
-          [p.id]: { content: r.post.content || "", content_format: r.post.content_format },
-        }));
-        setExpandedPostIds((prev) => ({ ...prev, [p.id]: true }));
-      } catch (e) {
-        toast(e instanceof ApiException ? e.message : "正文加载失败", "error");
-      } finally {
-        setExpandingPostId("");
-      }
-    },
-    [expandedPostIds, postContentCache, expandingPostId, toast]
-  );
 
   const loadComments = useCallback(
     async (pageNo: number, append: boolean) => {
@@ -764,43 +726,15 @@ export default function UserPage() {
                   ) : (
                     <>
                       {posts.map((p) => {
-                        const expanded = !!expandedPostIds[p.id];
-                        const cached = postContentCache[p.id];
-                        // 列表只下发 200 字摘要；折叠时保留摘要与省略号
+                        // 列表只下发 200 字摘要；个人中心不再提供展开全文，统一展示摘要
                         const summary = (p.summary || "").replace(/<[^>]+>/g, "").substring(0, 200);
                         return (
                           <div className="post-item" key={p.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/post/${p.id}`)}>
                             <h3 className="post-item-title">{p.title}</h3>
-                            {expanded && cached ? (
-                              // 展开：渲染完整正文（图片 / 引用卡片由 RichContent 处理），点正文不跳转
-                              <div
-                                className="post-item-summary post-item-summary-expanded"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                {cached.content_format === "html" ? (
-                                  <RichContent content={cached.content} />
-                                ) : (
-                                  <Markdown content={cached.content} />
-                                )}
-                              </div>
-                            ) : (
-                              <p className="post-item-summary">
-                                {summary}
-                                {summary.length >= 200 ? "…" : ""}
-                              </p>
-                            )}
-                            <button
-                              type="button"
-                              className="post-item-expand-btn"
-                              disabled={expandingPostId === p.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void togglePostExpand(p);
-                              }}
-                            >
-                              <i className={`fa ${expanded ? "fa-angle-up" : "fa-angle-down"}`}></i>
-                              {expandingPostId === p.id ? "正文加载中..." : expanded ? "收起" : "展开全文"}
-                            </button>
+                            <p className="post-item-summary">
+                              {summary}
+                              {summary.length >= 200 ? "…" : ""}
+                            </p>
                             <div className="post-item-footer">
                               <div className="post-item-tags">
                                 <CategoryBadge category={p.category} className="post-item-category" />
