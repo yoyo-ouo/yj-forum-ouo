@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"sort"
@@ -168,6 +169,9 @@ func NewService(token string, opts ...Option) *Service {
 	}
 	return s
 }
+
+// Repo 返回当前生效的发布仓库（owner/name），供启动日志使用。
+func (s *Service) Repo() string { return s.repo }
 
 // List 分页返回发布列表；platform 为空表示全部平台。
 func (s *Service) List(page, pageSize int, platform string) (*ListResult, error) {
@@ -415,7 +419,7 @@ func assetPlatform(name string) string {
 		return ""
 	}
 	switch {
-	case strings.Contains(lower, "android"), strings.HasSuffix(lower, ".apk"), strings.HasSuffix(lower, ".aab"):
+	case strings.Contains(lower, "android"), strings.HasSuffix(lower, ".apk"):
 		return PlatformAndroid
 	case strings.Contains(lower, "windows"), strings.HasSuffix(lower, ".exe"), strings.HasSuffix(lower, ".msi"):
 		return PlatformWindows
@@ -440,10 +444,14 @@ func parseReleases(raw []githubRelease) []Release {
 		}
 		version, ok := parseVersionTag(gr.TagName)
 		if !ok {
+			if tag := strings.TrimSpace(gr.TagName); tag != "" {
+				log.Printf("[RELEASES] 跳过无法解析的 tag: %s", tag)
+			}
 			continue
 		}
 		grouped := groupAssetsByPlatform(version, gr.Assets)
 		if len(grouped) == 0 {
+			log.Printf("[RELEASES] Release %s 没有可识别的安装包附件，已跳过", gr.TagName)
 			continue
 		}
 		channel := "stable"

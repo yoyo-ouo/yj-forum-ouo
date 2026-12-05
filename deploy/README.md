@@ -125,7 +125,7 @@ systemctl status yj-forum
    curl -s -D- -o /dev/null https://<域名>/ov2/api/captcha/app/challenge
    # 期望 200 + cache-control: no-store，body 含 32 位 hex challenge 与 timestamp
    ```
-4. **密钥一致性**：GitHub Actions Secrets 的 `ALTCHA_APP_SECRET` 与生产 `server/.env` 必须一致（APK 构建时注入）。不一致的表现：challenge 200、verify 400 `CAPTCHA_REQUIRED`。
+4. **密钥一致性**：生产 `server/.env` 的 `ALTCHA_APP_SECRET` 必须与已发布 APK 内置值一致（旧版 APK 由已删除的 release 工作流注入）。新客户端仓库 CI 待建，届时重新约定 Secrets；当前只需保证服务端密钥稳定，否则老 APK 会静默回退标准 PoW。
 5. **关闭通道**：清空 `ALTCHA_APP_SECRET` 并重启（无需发版）；此后 APP 侧人机验证不可用，**不会本地求解/回退标准 PoW**。
 6. **限流**：标准 challenge 60 次/分/IP、verify 20 次/分/IP；APP challenge 30 次/分/IP、verify 12 次/分/IP（超限 429）。
 
@@ -195,6 +195,8 @@ curl -I http://127.0.0.1:3000/
 | `ALTCHA_ENABLED` / `ALTCHA_HMAC_KEY` | server/.env | ALTCHA v2；启用时登录/注册/发码/重置/Bug 提交需要 challenge/grant；`ALTCHA_HMAC_KEY` 启用时必填 |
 | `ALTCHA_APP_SECRET` | server/.env | APP 专用零 PoW 通道密钥（≥32 字符、与 `ALTCHA_HMAC_KEY` 不同且与 APK 内置值一致）；留空则 `/captcha/app/*` 返回 404，APP 不会本地求解，会提示「人机验证暂不可用」（详见「二·五」） |
 | `GITHUB_TOKEN` | server/.env | 下载页 GitHub Releases 可选 token（提高限额） |
+| `GITHUB_RELEASES_REPO` | server/.env | 下载页/客户端更新检查的 GitHub Releases 仓库（默认 `yoyo-ouo/yj-forum-android`）。**升级时务必核对生产 `.env` 是否残留旧仓库，否则全部 `/downloads/*` 502**；启动日志会打印实际生效的仓库 |
+| `DOWNLOAD_MIRRORS` | server/.env | 公共镜像前缀（逗号分隔，默认 `https://ghproxy.net/,https://gh-proxy.com/,https://ghfast.top/`） |
 | `PUBLIC_BASE_URL` | server/.env | 邮件中链接的站点地址 |
 | `API_TARGET` | web/.env | Next rewrites 的 Go 地址（构建时写进路由清单）兼服务端 SSR/SEO 直连地址（运行期读取；生产由 Nginx 分发 API） |
 | `SITE_URL` | web/.env | 站点规范域名（SEO：canonical / sitemap.xml / robots.txt / Open Graph；默认 `https://yjlt.top`，回退 `NEXT_PUBLIC_SITE_URL`，非法值自动回退）。注意：预渲染页在构建期固化（建议构建前配置），动态详情页与 sitemap 运行期生效 |

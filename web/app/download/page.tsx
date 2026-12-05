@@ -82,6 +82,7 @@ export default function DownloadPage() {
   const [latest, setLatest] = useState<ReleaseItem | null>(null);
   const [latestLoading, setLatestLoading] = useState(true);
   const [latestError, setLatestError] = useState("");
+  const [latestErrorCode, setLatestErrorCode] = useState("");
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyItems, setHistoryItems] = useState<ReleaseItem[]>([]);
@@ -113,6 +114,7 @@ export default function DownloadPage() {
     const seq = ++latestSeqRef.current;
     setLatestLoading(true);
     setLatestError("");
+    setLatestErrorCode("");
     setLatest(null);
     try {
       const data = await downloadApi.latest(target);
@@ -121,6 +123,7 @@ export default function DownloadPage() {
     } catch (e) {
       if (seq !== latestSeqRef.current) return;
       setLatestError(e instanceof ApiException ? e.message : "获取发布信息失败");
+      setLatestErrorCode(e instanceof ApiException ? e.code || "" : "");
     } finally {
       if (seq === latestSeqRef.current) setLatestLoading(false);
     }
@@ -165,7 +168,18 @@ export default function DownloadPage() {
   useEffect(() => {
     const applyHash = () => {
       const key = (window.location.hash || "").replace("#", "").toLowerCase();
-      if (PLATFORMS.some((p) => p.key === key)) setPlatform(key as ReleasePlatform);
+      if (PLATFORMS.some((p) => p.key === key)) {
+        setPlatform(key as ReleasePlatform);
+        return;
+      }
+      // 旧书签（如 #windows）归一到当前唯一平台
+      if (key) {
+        try {
+          window.history.replaceState(null, "", `#${PLATFORMS[0].key}`);
+        } catch {
+          /* 忽略 */
+        }
+      }
     };
     applyHash();
     window.addEventListener("hashchange", applyHash);
@@ -237,9 +251,11 @@ export default function DownloadPage() {
   };
 
   const currentPlatform = PLATFORMS.find((p) => p.key === platform) || PLATFORMS[0];
-  // 仓库还没有任何 Release（或该平台未发布）时，用「开发中」占位，而不是报错
+  // 仓库还没有任何 Release 时用「开发中」占位：优先看稳定错误码，兼容旧服务端的文案判断
   const rebuilding =
-    !latestLoading && !latest && (!latestError || latestError === "该平台暂未发布");
+    !latestLoading &&
+    !latest &&
+    (!latestError || latestErrorCode === "NO_RELEASE" || latestError === "该平台暂未发布");
   const historyTotalPages = Math.max(1, Math.ceil(historyTotal / PAGE_SIZE));
   const latestDownloadUrl = latest
     ? latest.filename
@@ -325,10 +341,10 @@ export default function DownloadPage() {
       ) : latestError ? (
         <section className="download-latest-card download-error" id="download-latest-card" role="alert">
           <h2 className="download-error-title">
-            <i className="fa fa-exclamation-triangle" aria-hidden="true"></i> 该平台未发布
+            <i className="fa fa-exclamation-triangle" aria-hidden="true"></i> 获取发布信息失败
           </h2>
           <p className="download-error-message">
-            「{currentPlatform.name}」暂未发布安装包，你可以先安装 PWA 使用，或前往 GitHub Releases 查看其它平台。
+            暂时读不到发布信息，请稍后重试；在此期间你可以先安装 PWA 使用。
           </p>
           {latestError && latestError !== "该平台暂未发布" && (
             <p className="download-error-hint">技术信息：{latestError}</p>
@@ -358,11 +374,6 @@ export default function DownloadPage() {
                   {channelLabel(latest.channel)}
                 </span>
                 <span className="download-badge download-badge-platform">{platformName(latest.platform || platform)}</span>
-                {latest.mandatory && (
-                  <span className="download-badge download-badge-warn">
-                    <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 强制更新
-                  </span>
-                )}
               </div>
             </div>
           </div>
@@ -441,11 +452,7 @@ export default function DownloadPage() {
             主按钮由本站服务器中转（GitHub 反代，支持断点续传）；「公共镜像」为第三方加速源，仅拼接 GitHub 直链，下载后请核对 SHA-256。
           </p>
         </section>
-      ) : (
-        <section className="download-latest-card download-empty" id="download-latest-card">
-          <i className="fa fa-inbox" aria-hidden="true"></i> {REBUILD_TITLE}
-        </section>
-      )}
+      ) : null}
 
       <section className="download-history">
         <button
@@ -500,9 +507,6 @@ export default function DownloadPage() {
                       <div className="download-release-head">
                         <span className="download-release-version">{versionLabel(item.version)}</span>
                         <span className="download-badge download-badge-small">{channelLabel(item.channel)}</span>
-                        {item.mandatory && (
-                          <span className="download-badge download-badge-warn download-badge-small">强制更新</span>
-                        )}
                         <span className="download-release-date">{formatDate(item.date)}</span>
                         <span className="download-release-size">{formatSize(item.size)}</span>
                       </div>

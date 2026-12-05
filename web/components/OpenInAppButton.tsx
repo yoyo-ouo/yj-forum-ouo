@@ -35,8 +35,9 @@ function useInAppBrowser(): boolean {
 /**
  * 「在客户端打开」入口（帖子页 / 下载页）。
  *
- * - 仅移动端渲染（桌面端没有 yjlt:// 客户端，不展示）
- * - 链接走 NSH 客户端注册的 `yjlt://` scheme；帖子页带 id 直达详情
+ * - 全端渲染；当前尚无已发布客户端注册 `yjlt://`（旧版 2.1.0 未注册，新客户端待实现），
+ *   点击可能无响应，保留入口等新客户端上线后直接生效。
+ * - 链接走 `yjlt://` scheme；帖子页带 id 直达详情
  * - 未安装客户端时旁边给下载入口；微信/QQ 内提示用系统浏览器打开
  */
 export default function OpenInAppButton({

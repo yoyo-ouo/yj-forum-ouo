@@ -50,11 +50,11 @@ var defaultMirrorClient = &http.Client{
 	},
 }
 
-// platformOrDefault 平台参数，缺省 windows（与旧 APP 客户端一致）。
+// platformOrDefault 平台参数，缺省 android（新仓库只发安卓客户端）。
 func platformOrDefault(c *gin.Context) string {
 	p := strings.TrimSpace(c.Query("platform"))
 	if p == "" {
-		return releases.PlatformWindows
+		return releases.PlatformAndroid
 	}
 	return p
 }
@@ -68,17 +68,19 @@ func (h *DownloadsHandler) available(c *gin.Context) bool {
 }
 
 // writeReleasesError 统一错误映射：未知平台/无版本/附件不存在 404，其余（GitHub 读取失败）502。
+//
+// 所有错误都带稳定的 code：客户端与页面按 code 判断语义，不要依赖 message 文案。
 func writeReleasesError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, releases.ErrUnknownPlatform):
-		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "未知平台"})
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "code": "PLATFORM_UNKNOWN", "message": "未知平台"})
 	case errors.Is(err, releases.ErrNoRelease):
-		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "该平台暂未发布"})
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "code": "NO_RELEASE", "message": "该平台暂未发布"})
 	case errors.Is(err, releases.ErrAssetNotFound):
-		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "安装包不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "code": "ASSET_NOT_FOUND", "message": "安装包不存在"})
 	default:
 		log.Printf("[DOWNLOAD] 读取 GitHub Releases 失败: %v", err)
-		c.JSON(http.StatusBadGateway, gin.H{"success": false, "message": "获取发布信息失败"})
+		c.JSON(http.StatusBadGateway, gin.H{"success": false, "code": "UPSTREAM_ERROR", "message": "获取发布信息失败"})
 	}
 }
 

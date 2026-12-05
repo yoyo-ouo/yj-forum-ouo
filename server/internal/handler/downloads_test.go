@@ -50,9 +50,14 @@ const downloadsFixture = `[
 
 func downloadsTestService(t *testing.T) *releases.Service {
 	t.Helper()
+	return downloadsTestServiceWithBody(t, downloadsFixture)
+}
+
+func downloadsTestServiceWithBody(t *testing.T, body string) *releases.Service {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(downloadsFixture))
+		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(srv.Close)
 	return releases.NewService("", releases.WithAPIBase(srv.URL), releases.WithHTTPClient(srv.Client()))
@@ -187,5 +192,79 @@ func TestDownloadsMirrorList(t *testing.T) {
 	}
 	if body.Items[1].Name != "gh-proxy.com" {
 		t.Errorf("item[1] = %+v", body.Items[1])
+	}
+}
+
+// TestDownloadsLatestNoRelease：空仓库时 /downloads/latest 返回 404 + 稳定 code。
+func TestDownloadsLatestNoRelease(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &DownloadsHandler{Releases: downloadsTestServiceWithBody(t, "[]")}
+	r := gin.New()
+	r.GET("/downloads/latest", h.Latest)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/downloads/latest", nil))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Code)
+	}
+	var body struct {
+		Success bool   `json:"success"`
+		Code    string `json:"code"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Success || body.Code != "NO_RELEASE" {
+		t.Fatalf("body = %s", w.Body.String())
+	}
+}
+
+// TestDownloadsReleasesEmpty：空仓库返回 200 + 空数组（非 null）。
+func TestDownloadsReleasesEmpty(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &DownloadsHandler{Releases: downloadsTestServiceWithBody(t, "[]")}
+	r := gin.New()
+	r.GET("/downloads/releases", h.List)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/downloads/releases?platform=android", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	var body struct {
+		Success bool            `json:"success"`
+		Items   json.RawMessage `json:"items"`
+		Total   int             `json:"total"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !body.Success || body.Total != 0 || string(body.Items) != "[]" {
+		t.Fatalf("body = %s", w.Body.String())
+	}
+}
+
+// TestDownloadsLatestDefaultsAndroid：缺省 platform 应落到 android。
+func TestDownloadsLatestDefaultsAndroid(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &DownloadsHandler{Releases: downloadsTestService(t)}
+	r := gin.New()
+	r.GET("/downloads/latest", h.Latest)
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/downloads/latest", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Item struct {
+			Platform string `json:"platform"`
+		} `json:"item"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Item.Platform != releases.PlatformAndroid {
+		t.Fatalf("platform = %q, want android", body.Item.Platform)
 	}
 }

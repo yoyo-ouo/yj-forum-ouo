@@ -56,7 +56,7 @@
 | 入口 | 地址 |
 |---|---|
 | 线上站点 | <https://www.yjlt.top>（注册后即可体验） |
-| Android 客户端 | [Android 分支](https://github.com/yoyo-ouo/yj-forum-ouo/tree/Android)（Capacitor + Kotlin 原生桥，内置 React 移动界面） |
+| Android 客户端 | [yj-forum-android](https://github.com/yoyo-ouo/yj-forum-android)（重构中；旧版 Capacitor + Kotlin 源码见本仓库 `Android-V2.1.0` tag） |
 
 ## 功能特性
 
@@ -71,7 +71,7 @@
 | 消息 | 消息中心：赞 / 评论 / 系统 / 管理团队四类消息，SSE 实时未读，全部消息聚合接口，分类已读 |
 | 世界频道 | 公开实时聊天：SSE 推送 / 轮询降级、桌面浮窗 / 移动端弹层、富文本 + 最多 9 张图、单条 2000 字 |
 | 账号与安全 | 邮箱验证码注册 / 登录 / 重置、邮箱换绑、账号注销、第三方 OAuth、ALTCHA 人机验证（含 APP 零 PoW 通道）、限流 / CSRF / SafeHTML、14 天会话 |
-| 多端 | Windows / Android / Linux 客户端下载与版本检查、PWA 安装、GitHub Releases 镜像下载 |
+| 多端 | Android 客户端下载与版本检查（重构中）、PWA 安装、GitHub Releases 镜像下载 |
 | 站点体验 | 亮 / 暗主题（时段自动切换）、论坛指南、反馈中心、更新日志、每日一言、彩蛋、无限年换算、服务条款与隐私政策 |
 
 ## 技术栈
@@ -160,7 +160,7 @@ make dev                # Docker PGSQL + Go :8090 + Next.js :3200
 | 仓库 | 说明 |
 |---|---|
 | [yj-forum-ouo](https://github.com/yoyo-ouo/yj-forum-ouo) | 论坛本体：Next.js Web + Go API（当前仓库） |
-| [Android 分支](https://github.com/yoyo-ouo/yj-forum-ouo/tree/Android) | Android 客户端：Capacitor + Kotlin 原生桥（同一远程仓库的独立分支） |
+| [yj-forum-android](https://github.com/yoyo-ouo/yj-forum-android) | 安卓客户端（新客户端重构中，源码与发布合一） |
 
 ## 文档
 

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+
+	"yj-forum/server/internal/releases"
 )
 
 // Config 全部运行时配置。
@@ -122,7 +124,7 @@ func Load() *Config {
 		AltchaAppSecret: getEnv("ALTCHA_APP_SECRET", ""),
 
 		GitHubToken:        getEnv("GITHUB_TOKEN", ""),
-		GitHubReleasesRepo: getEnv("GITHUB_RELEASES_REPO", "yoyo-ouo/yj-forum-android"),
+		GitHubReleasesRepo: getEnv("GITHUB_RELEASES_REPO", releases.DefaultRepo),
 		DownloadMirrors:    splitMirrorPrefixes(getEnv("DOWNLOAD_MIRRORS", "https://ghproxy.net/,https://gh-proxy.com/,https://ghfast.top/")),
 
 		BenchDebug: getEnvBool("BENCH_DEBUG", false),

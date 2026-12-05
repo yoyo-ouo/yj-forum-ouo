@@ -104,10 +104,12 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	worldH := &WorldHandler{DB: db, Cfg: cfg, Hub: hub, Sessions: sessions}
 	rankingsH := &RankingsHandler{DB: db, Cache: cacheSet}
 	captchaH := NewCaptchaHandler(altchaSvc)
-	siteFeatureH := NewSiteFeatureHandlers(db, releases.NewService(
+	releaseSvc := releases.NewService(
 		cfg.GitHubToken,
 		releases.WithRepo(cfg.GitHubReleasesRepo),
-	))
+	)
+	log.Printf("[DOWNLOAD] GitHub Releases 数据源: %s", releaseSvc.Repo())
+	siteFeatureH := NewSiteFeatureHandlers(db, releaseSvc)
 	siteFeatureH.DownloadMirrors = cfg.DownloadMirrors
 
 	h := apiHandlers{

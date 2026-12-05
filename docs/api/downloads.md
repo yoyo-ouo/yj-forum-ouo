@@ -13,21 +13,30 @@
 
 无法识别的附件（`latest.json`、校验文件等）不参与平台列表；某平台在该版本没有安装包时，该平台不出现此版本。
 
-GitHub 读不到时：`/downloads/*` 返回 502；`/api/app/releases` 与版本闸门返回空清单（无平台、无 min_versions，不展示发布、不强制升级）。不回退内置清单。
+错误统一带稳定 `code`（不要匹配 message）：
+
+| HTTP | code | 含义 |
+| --- | --- | --- |
+| 404 | `NO_RELEASE` | 该平台暂无发布版本（含仓库为空） |
+| 404 | `PLATFORM_UNKNOWN` | 未知平台参数 |
+| 404 | `ASSET_NOT_FOUND` | 安装包不存在 |
+| 502 | `UPSTREAM_ERROR` | GitHub Releases 读取失败 |
+
+不回退内置清单；无发布时页面展示「新客户端正在开发中」占位。
 
 ## 列表
 
-`GET /ov2/api/downloads/releases?page=1&page_size=20&platform=windows`
+`GET /ov2/api/downloads/releases?page=1&page_size=20&platform=android`
 
 条目：`{platform,version,channel,date,size,url,filename,sha256,notes,mandatory}`。
 
 ## 最新版
 
-`GET /ov2/api/downloads/latest?platform=windows` → `{success,item}`。
+`GET /ov2/api/downloads/latest?platform=android` → `{success,item}`（缺省 `platform` = `android`）。
 
 ## 版本检查
 
-`GET /ov2/api/downloads/check?platform=windows&version=1.3.17`
+`GET /ov2/api/downloads/check?platform=android&version=2.1.0`
 ```json
 { "success":true, "available":true, "mandatory":false, "current":"1.3.17", "latest":"1.3.18", "min_version":"1.3.18", "release":{...}, "download_url":"..." }
 ```

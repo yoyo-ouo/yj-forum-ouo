@@ -374,3 +374,28 @@ func TestParseNotes(t *testing.T) {
 		t.Fatalf("notes = %#v, want %#v", notes, want)
 	}
 }
+
+// TestEmptyRepo 覆盖新仓库当前真实状态（0 个 Release）：接口不得报错，空态要可判定。
+func TestEmptyRepo(t *testing.T) {
+	svc, _ := newTestService(t, "[]", http.StatusOK)
+
+	result, err := svc.List(1, 20, "")
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	if result.Total != 0 || len(result.Items) != 0 || result.Items == nil {
+		t.Fatalf("items = %#v, want empty non-nil slice", result.Items)
+	}
+
+	if _, err := svc.Latest(PlatformAndroid); !errors.Is(err, ErrNoRelease) {
+		t.Fatalf("Latest err = %v, want ErrNoRelease", err)
+	}
+
+	check, err := svc.Check(PlatformAndroid, "3.0.0")
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if check.Available || check.Latest != "" || check.Release != nil {
+		t.Fatalf("check = %+v, want no update", check)
+	}
+}
