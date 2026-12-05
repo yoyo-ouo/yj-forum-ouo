@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -11,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5"
 
 	"yj-forum/server/internal/altcha"
 	"yj-forum/server/internal/database"
@@ -29,10 +32,9 @@ const (
 )
 
 var (
-	newspaperCategories = map[string]bool{
-		"随笔": true, "考据": true, "同人": true, "会馆记事": true, "其他": true,
-	}
-	reNewspaperClientToken = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+	// defaultNewspaperCategories 栏目默认值：site_configs 缺失/异常时的兜底（与 admin/前端默认保持一致）。
+	defaultNewspaperCategories = []string{"随笔", "考据", "同人", "会馆记事", "其他"}
+	reNewspaperClientToken     = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
 )
 
 // NewspaperHandler 论坛报公开读取与用户投稿。
@@ -98,12 +100,68 @@ type newspaperSubmissionReq struct {
 	Grant       string `json:"grant"`
 }
 
-func normalizeNewspaperCategory(raw string) string {
+func normalizeNewspaperCategory(raw string, allowed []string, keep string) string {
 	v := strings.TrimSpace(raw)
-	if newspaperCategories[v] {
-		return v
+	// 历史稿件编辑：即使栏目已停用，也保留其原栏目，避免静默改写
+	if keep = strings.TrimSpace(keep); keep != "" && v == keep {
+		return keep
+	}
+	for _, category := range allowed {
+		if category == v {
+			return v
+		}
+	}
+	for _, category := range allowed {
+		if category == "其他" {
+			return category
+		}
+	}
+	if len(allowed) > 0 {
+		return allowed[0]
 	}
 	return "其他"
+}
+
+// parseNewspaperCategories 解析 site_configs 中的栏目 JSON，异常时回退默认值。
+func parseNewspaperCategories(raw []byte) []string {
+	fallback := append([]string(nil), defaultNewspaperCategories...)
+	if len(raw) == 0 {
+		return fallback
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return fallback
+	}
+	seen := make(map[string]bool, len(list))
+	out := make([]string, 0, len(list))
+	for _, rawName := range list {
+		name := strings.TrimSpace(rawName)
+		if name == "" || seen[name] {
+			continue
+		}
+		// 单个栏目过长时截断，避免异常配置把投稿页撑坏（与 admin 写入上限 12 字保持一致）
+		if utf8.RuneCountInString(name) > 12 {
+			name = string([]rune(name)[:12])
+		}
+		seen[name] = true
+		out = append(out, name)
+		if len(out) >= 20 {
+			break
+		}
+	}
+	if len(out) == 0 {
+		return fallback
+	}
+	return out
+}
+
+// loadNewspaperCategories 读取投稿栏目白名单；读取失败时使用默认值，不阻断投稿。
+func (h *NewspaperHandler) loadNewspaperCategories(ctx context.Context) []string {
+	raw, err := h.DB.GetSiteConfig(ctx, "newspaper.categories")
+	if err != nil {
+		return append([]string(nil), defaultNewspaperCategories...)
+	}
+	return parseNewspaperCategories(raw)
 }
 
 func newspaperContentHash(title, category, content string) string {
@@ -112,7 +170,7 @@ func newspaperContentHash(title, category, content string) string {
 }
 
 // validateNewspaperSubmission 校验并净化投稿内容；返回可直接入库的字段。
-func validateNewspaperSubmission(req *newspaperSubmissionReq) (string, string, string, string, error) {
+func validateNewspaperSubmission(req *newspaperSubmissionReq, allowedCategories []string, keepCategory string) (string, string, string, string, error) {
 	title := strings.TrimSpace(req.Title)
 	if n := utf8.RuneCountInString(title); n < newspaperTitleMinRunes || n > newspaperTitleMaxRunes {
 		return "", "", "", "", errors.New("标题需 2-80 个字符")
@@ -128,7 +186,12 @@ func validateNewspaperSubmission(req *newspaperSubmissionReq) (string, string, s
 	if n := utf8.RuneCountInString(plain); n < 1 || n > newspaperTextMaxRunes {
 		return "", "", "", "", errors.New("正文需 1-20000 个字符")
 	}
-	category := normalizeNewspaperCategory(req.Category)
+	category := normalizeNewspaperCategory(req.Category, allowedCategories, keepCategory)
+	// 新投稿不允许静默改写已停用/未知栏目；编辑历史稿件时 keepCategory 允许保留原值
+	rawCategory := strings.TrimSpace(req.Category)
+	if rawCategory != "" && rawCategory != strings.TrimSpace(keepCategory) && category != rawCategory {
+		return "", "", "", "", errors.New("该栏目已停用，请重新选择栏目")
+	}
 	return title, category, content, newspaperContentHash(title, category, content), nil
 }
 
@@ -154,7 +217,7 @@ func (h *NewspaperHandler) CreateSubmission(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "提交标识无效"})
 		return
 	}
-	title, category, content, hash, err := validateNewspaperSubmission(&req)
+	title, category, content, hash, err := validateNewspaperSubmission(&req, h.loadNewspaperCategories(c.Request.Context()), "")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return
@@ -226,7 +289,16 @@ func (h *NewspaperHandler) UpdateSubmission(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "参数错误"})
 		return
 	}
-	title, category, content, hash, err := validateNewspaperSubmission(&req)
+	// 读取稿件原栏目：该栏目可能已被管理端停用，编辑时应允许保留
+	keepCategory := ""
+	if existingCategory, getErr := h.DB.GetUserNewspaperSubmissionCategory(c.Request.Context(), id, uid); getErr == nil {
+		keepCategory = existingCategory
+	} else if !errors.Is(getErr, pgx.ErrNoRows) {
+		// 不存在/不属于本人交给后续 Update 统一返回可编辑错误；其他数据库错误直接失败
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "保存失败"})
+		return
+	}
+	title, category, content, hash, err := validateNewspaperSubmission(&req, h.loadNewspaperCategories(c.Request.Context()), keepCategory)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return

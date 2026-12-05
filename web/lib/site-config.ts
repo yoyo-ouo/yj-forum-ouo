@@ -17,13 +17,16 @@ export interface SiteConfig {
   theme: { mode: "auto" | "on" | "off"; start: string; end: string };
   daily_quote: { enabled: boolean; provider: string };
   announcement: SiteAnnouncement;
+  /** 论坛报投稿栏目（顺序即展示顺序；管理端可配置） */
+  newspaper_categories: string[];
 }
 
-/** 服务端拉取失败 / 客户端不可达时的默认配置（国庆 10-01～10-07 自动开启；每日一言 / 公告关闭） */
+/** 服务端拉取失败 / 客户端不可达时的默认配置（国庆 10-01～10-07 自动开启；每日一言 / 公告关闭；栏目与管理端默认保持一致） */
 export const DEFAULT_SITE_CONFIG: SiteConfig = {
   theme: { mode: "auto", start: "10-01", end: "10-07" },
   daily_quote: { enabled: false, provider: "dlystc" },
   announcement: { enabled: false, text: "", version: 0, updated_at: "" },
+  newspaper_categories: ["随笔", "考据", "同人", "会馆记事", "其他"],
 };
 
 /** 上海时区「今天」的 MM-DD（如 10-03）；用 Intl 格式化避免受访问端本地时区影响 */
@@ -62,7 +65,7 @@ let inflight: Promise<SiteConfig | null> | null = null;
 /** 字段级防御解析：形状非法返回 null，缺失字段回落默认值，避免消费方拿到半成品崩溃 */
 function parseSiteConfig(raw: unknown): SiteConfig | null {
   if (!raw || typeof raw !== "object") return null;
-  const obj = raw as { theme?: unknown; daily_quote?: unknown; announcement?: unknown };
+  const obj = raw as { theme?: unknown; daily_quote?: unknown; announcement?: unknown; newspaper_categories?: unknown };
   if (!obj.theme || typeof obj.theme !== "object" || !obj.daily_quote || typeof obj.daily_quote !== "object") {
     return null;
   }
@@ -82,6 +85,13 @@ function parseSiteConfig(raw: unknown): SiteConfig | null {
       : typeof announcement.version === "string" && /^\d+$/.test(announcement.version.trim())
         ? Number.parseInt(announcement.version.trim(), 10)
         : 0;
+  const rawCategories = Array.isArray(obj.newspaper_categories) ? obj.newspaper_categories : [];
+  const newspaperCategories = Array.from(new Set(
+    rawCategories
+      .filter((v): v is string => typeof v === "string")
+      .map((v) => v.trim())
+      .filter(Boolean),
+  )).slice(0, 50);
   return {
     theme: {
       mode: theme.mode === "on" || theme.mode === "off" ? theme.mode : "auto",
@@ -98,6 +108,7 @@ function parseSiteConfig(raw: unknown): SiteConfig | null {
       version,
       updated_at: typeof announcement.updated_at === "string" ? announcement.updated_at : "",
     },
+    newspaper_categories: newspaperCategories.length > 0 ? newspaperCategories : DEFAULT_SITE_CONFIG.newspaper_categories,
   };
 }
 
@@ -134,4 +145,12 @@ export function getSiteConfig(): Promise<SiteConfig | null> {
     });
   inflight = p;
   return p;
+}
+
+/** 强制刷新站点配置（跳过 60s 缓存），用于投稿页重新聚焦时同步最新栏目 */
+export function refreshSiteConfig(): Promise<SiteConfig | null> {
+  cachedAt = 0;
+  cachedData = null;
+  inflight = null;
+  return getSiteConfig();
 }

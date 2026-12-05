@@ -80,22 +80,36 @@ func parseAnnouncementUpdatedAt(raw json.RawMessage) string {
 	return strings.TrimSpace(string(raw))
 }
 
-// SiteConfig 站点配置（theme/daily_quote/announcement；缺失或解析失败时回默认值）。
+// SiteConfig 站点配置（theme/daily_quote/announcement/投稿栏目；缺失或解析失败时回默认值）。
 func (h *SiteHandler) SiteConfig(c *gin.Context) {
+	// 一次查询取全部键，避免单次页面加载 4 次往返（公开高频接口）。
+	raws, err := h.DB.GetSiteConfigs(c.Request.Context(), []string{
+		"theme.festival", "daily_quote", "announcement", "newspaper.categories",
+	})
+	if err != nil {
+		raws = map[string][]byte{}
+	}
+
 	theme := json.RawMessage(`{"mode":"auto","start":"10-01","end":"10-07"}`)
-	if raw, err := h.DB.GetSiteConfig(c.Request.Context(), "theme.festival"); err == nil && json.Valid(raw) {
+	if raw := raws["theme.festival"]; len(raw) > 0 && json.Valid(raw) {
 		theme = json.RawMessage(raw)
 	}
 	quote := json.RawMessage(`{"enabled":false,"provider":"dlystc"}`)
-	if raw, err := h.DB.GetSiteConfig(c.Request.Context(), "daily_quote"); err == nil && json.Valid(raw) {
+	if raw := raws["daily_quote"]; len(raw) > 0 && json.Valid(raw) {
 		quote = json.RawMessage(raw)
 	}
 	announcement := defaultSiteAnnouncement()
-	if raw, err := h.DB.GetSiteConfig(c.Request.Context(), "announcement"); err == nil {
+	if raw := raws["announcement"]; len(raw) > 0 {
 		announcement = parseSiteAnnouncement(raw)
+	}
+	// 投稿栏目：与管理端共享 site_configs；缺失/异常时返回默认栏目
+	newspaperCategories := append([]string(nil), defaultNewspaperCategories...)
+	if raw := raws["newspaper.categories"]; len(raw) > 0 {
+		newspaperCategories = parseNewspaperCategories(raw)
 	}
 	c.Header("Cache-Control", "public, max-age=60")
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{
 		"theme": theme, "daily_quote": quote, "announcement": announcement,
+		"newspaper_categories": newspaperCategories,
 	}})
 }

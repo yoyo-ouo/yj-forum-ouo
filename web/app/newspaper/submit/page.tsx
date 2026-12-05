@@ -7,7 +7,8 @@ import RichTextEditor from "@/components/editor/RichTextEditor";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import { useToast } from "@/components/Toast";
 import { ApiException } from "@/lib/api";
-import { NEWSPAPER_CATEGORIES, newspaperApi } from "@/lib/api/newspaper";
+import { DEFAULT_NEWSPAPER_CATEGORIES, newspaperApi } from "@/lib/api/newspaper";
+import { refreshSiteConfig, type SiteConfig } from "@/lib/site-config";
 import { useStore } from "@/lib/store";
 
 const DRAFT_KEY_PREFIX = "ouo:newspaper-draft-v1";
@@ -20,6 +21,8 @@ function draftKey(userId: string): string {
 interface Draft {
   title: string;
   category: string;
+  /** 用户最初/最近一次明确选择的栏目（用于栏目停用后再恢复） */
+  categoryRaw?: string;
   content: string;
   clientToken: string;
 }
@@ -38,9 +41,11 @@ function readDraft(userId: string): Draft | null {
     if (!raw) return null;
     const data = JSON.parse(raw) as Partial<Draft>;
     if (!data || typeof data.content !== "string") return null;
+    const category = typeof data.category === "string" && data.category ? data.category : "随笔";
     return {
       title: typeof data.title === "string" ? data.title : "",
-      category: typeof data.category === "string" ? data.category : "随笔",
+      category,
+      categoryRaw: typeof data.categoryRaw === "string" && data.categoryRaw ? data.categoryRaw : category,
       content: data.content,
       clientToken: typeof data.clientToken === "string" && data.clientToken ? data.clientToken : genToken(),
     };
@@ -80,16 +85,51 @@ export default function NewspaperSubmitPage() {
   const { toast } = useToast();
   const router = useRouter();
   const altchaRef = useRef<AltchaWidgetHandle>(null);
+  const draftCategoryRef = useRef("随笔");
   const userId = user?.id ?? "";
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<string>("随笔");
+  const [categories, setCategories] = useState<string[]>([...DEFAULT_NEWSPAPER_CATEGORIES]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [content, setContent] = useState("");
   const [clientToken, setClientToken] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  // 投稿栏目由管理端配置（site_configs → /site/config）；不可用时回退默认栏目。
+  // 页面重新聚焦/回到前台时强制刷新，及时同步停用或重新启用的栏目。
+  useEffect(() => {
+    let cancelled = false;
+    let lastRefresh = 0;
+    const apply = (cfg: SiteConfig | null) => {
+      if (cancelled) return;
+      const list = cfg?.newspaper_categories?.length
+        ? cfg.newspaper_categories
+        : [...DEFAULT_NEWSPAPER_CATEGORIES];
+      setCategories(list);
+      setCategoriesLoaded(true);
+    };
+    const refresh = () => {
+      const now = Date.now();
+      if (now - lastRefresh < 5000) return;
+      lastRefresh = now;
+      void refreshSiteConfig().then(apply);
+    };
+    refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   // 初始化：?edit=<id> 读取本人稿件；否则恢复当前账号的本地草稿（未登录不读）
   useEffect(() => {
@@ -111,6 +151,7 @@ export default function NewspaperSubmitPage() {
             setEditingId(s.id);
             setTitle(s.title);
             setCategory(s.category || "其他");
+            draftCategoryRef.current = s.category || "其他";
             setContent(s.content_html || "");
           }
         } catch (err) {
@@ -125,9 +166,11 @@ export default function NewspaperSubmitPage() {
     if (draft) {
       setTitle(draft.title);
       setCategory(draft.category);
+      draftCategoryRef.current = draft.categoryRaw || draft.category;
       setContent(draft.content);
       setClientToken(draft.clientToken);
     } else {
+      draftCategoryRef.current = "随笔";
       setClientToken(genToken());
     }
     setLoading(false);
@@ -138,12 +181,34 @@ export default function NewspaperSubmitPage() {
     if (loading || editingId || !userId) return;
     const timer = window.setTimeout(() => {
       if (!title.trim() && !content.trim()) return;
-      writeDraft(userId, { title, category, content, clientToken: clientToken || genToken() });
+      writeDraft(userId, { title, category, categoryRaw: draftCategoryRef.current || category, content, clientToken: clientToken || genToken() });
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [title, category, content, clientToken, loading, editingId, userId]);
 
   const counts = useMemo(() => ({ plain: plainLength(content) }), [content]);
+  // 编辑旧稿件时其栏目可能已被管理端停用：显示但不可再选；新投稿/草稿强制使用当前栏目列表
+  const categoryOptions = useMemo(() => {
+    const options = categories.map((c) => ({ name: c, disabled: false }));
+    if (editingId !== null && category && !categories.includes(category)) {
+      options.unshift({ name: category, disabled: true });
+    }
+    return options;
+  }, [editingId, category, categories]);
+
+  // 非编辑态：栏目可用时恢复用户最初/最近明确选择的栏目；失效时先用 fallback 展示，
+  // 但把原值保留在草稿 categoryRaw 里，栏目重新启用后可以自动恢复。
+  useEffect(() => {
+    if (editingId !== null) return;
+    const preferred = draftCategoryRef.current;
+    if (preferred && categories.includes(preferred)) {
+      if (category !== preferred) setCategory(preferred);
+      return;
+    }
+    if (categories.includes(category)) return;
+    const fallback = categories.includes("其他") ? "其他" : categories[0];
+    if (fallback) setCategory(fallback);
+  }, [categories, category, editingId]);
 
   const submit = async () => {
     if (submitting) return;
@@ -214,14 +279,14 @@ export default function NewspaperSubmitPage() {
 
   return (
     <div className="np-page">
-      <div className="np-toolbar">
-        <Link className="np-btn" href="/newspaper">
-          <i className="fa fa-angle-left" /> 返回论坛报
-        </Link>
-        <span className="np-pill">{editingId ? "修改稿件" : "投稿"}</span>
-      </div>
-
       <div className="np-submit">
+        <div className="np-toolbar">
+          <Link className="np-btn" href="/newspaper">
+            <i className="fa fa-angle-left" /> 返回论坛报
+          </Link>
+          <span className="np-pill">{editingId ? "修改稿件" : "投稿"}</span>
+        </div>
+
         <div className="np-paper" style={{ paddingTop: 26 }}>
           <h1 style={{ margin: "0 0 6px", fontFamily: "Songti SC, Noto Serif SC, serif", fontSize: 26 }}>
             {editingId ? "修改投稿" : "投一篇稿"}
@@ -245,17 +310,22 @@ export default function NewspaperSubmitPage() {
           </div>
 
           <div className="np-field">
-            <label>栏目</label>
+            <label>栏目{categoriesLoaded ? "" : <span className="hint">加载中…</span>}</label>
             <div className="np-cats">
-              {NEWSPAPER_CATEGORIES.map((c) => (
+              {categoryOptions.map((c) => (
                 <button
-                  key={c}
+                  key={c.name}
                   type="button"
-                  className={`np-cat ${category === c ? "on" : ""}`}
-                  onClick={() => setCategory(c)}
-                  disabled={!!error}
+                  className={`np-cat ${category === c.name ? "on" : ""}`}
+                  onClick={() => {
+                    draftCategoryRef.current = c.name;
+                    setCategory(c.name);
+                  }}
+                  disabled={!!error || c.disabled}
+                  title={c.disabled ? "该栏目已停用：可保留原栏目，或改选其他栏目" : undefined}
                 >
-                  {c}
+                  {c.name}
+                  {c.disabled && <span className="np-cat-off">已停用</span>}
                 </button>
               ))}
             </div>
@@ -281,7 +351,7 @@ export default function NewspaperSubmitPage() {
             <Link className="np-btn" href={user ? `/users/${encodeURIComponent(user.id)}?tab=submissions` : "/newspaper"}>
               我的投稿
             </Link>
-            <button type="button" className="np-btn primary" onClick={() => void submit()} disabled={submitting || !!error}>
+            <button type="button" className="np-btn primary" onClick={() => void submit()} disabled={submitting || !!error || !categoriesLoaded}>
               {submitting ? "提交中…" : editingId ? "保存并重新提交" : "提交审核"}
             </button>
           </div>

@@ -64,7 +64,8 @@ export interface NewspaperSubmitInput {
   grant?: string;
 }
 
-export const NEWSPAPER_CATEGORIES = ["随笔", "考据", "同人", "会馆记事", "其他"] as const;
+/** 投稿栏目默认值（与后端默认保持一致；站点配置不可用时兜底） */
+export const DEFAULT_NEWSPAPER_CATEGORIES = ["随笔", "考据", "同人", "会馆记事", "其他"] as const;
 
 export const newspaperApi = {
   list: (page = 1, pageSize = 12) =>
