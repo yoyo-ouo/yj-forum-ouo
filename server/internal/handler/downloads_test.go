@@ -22,13 +22,13 @@ const downloadsFixture = `[
       {
         "name": "yj-forum-windows.zip",
         "size": 158186366,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-windows.zip",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-windows.zip",
         "digest": "sha256:1a78cd3930a7ebe7f3f28bb48689131a33e4762a7a304a159b67af2710e6e672"
       },
       {
         "name": "yj-forum-android-1.3.18.apk",
         "size": 8152504,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-android-1.3.18.apk",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-android-1.3.18.apk",
         "digest": "sha256:1bedfc7f3e29a616d217762a9907f846f2d17cf1eb843cf90fd041010b2cdd61"
       }
     ]
@@ -42,7 +42,7 @@ const downloadsFixture = `[
     "assets": [{
       "name": "yj-forum-android-1.0.16.apk",
       "size": 8152504,
-      "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.0.16/yj-forum-android-1.0.16.apk",
+      "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.0.16/yj-forum-android-1.0.16.apk",
       "digest": "sha256:1bedfc7f3e29a616d217762a9907f846f2d17cf1eb843cf90fd041010b2cdd61"
     }]
   }

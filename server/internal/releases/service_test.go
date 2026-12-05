@@ -79,7 +79,7 @@ func TestParseGitHubReleases(t *testing.T) {
 	if win.Filename != "yj-forum-windows.zip" {
 		t.Errorf("filename = %q", win.Filename)
 	}
-	if win.URL != "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-windows.zip" {
+	if win.URL != "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-windows.zip" {
 		t.Errorf("url = %q", win.URL)
 	}
 	if win.SHA256 != "1a78cd3930a7ebe7f3f28bb48689131a33e4762a7a304a159b67af2710e6e672" {

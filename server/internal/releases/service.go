@@ -1,6 +1,6 @@
 // Package releases 读取 GitHub Releases 并提供下载页/客户端更新所需的清单与版本检查。
 //
-// 唯一数据源是 GitHub（默认 yoyo-ouo/yj-forum-nsh，即跨平台客户端的聚合发布仓库），
+// 唯一数据源是 GitHub（默认 yoyo-ouo/yj-forum-android，即安卓客户端的源码与发布仓库），
 // 读不到时返回 error，不回退内置清单。
 package releases
 
@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	// DefaultRepo GitHub 仓库（owner/name）：客户端安装包统一发布在 NSH 仓库。
-	DefaultRepo = "yoyo-ouo/yj-forum-nsh"
+	// DefaultRepo GitHub 仓库（owner/name）：安卓客户端安装包发布在客户端仓库。
+	DefaultRepo = "yoyo-ouo/yj-forum-android"
 
 	defaultAPIBase   = "https://api.github.com"
 	defaultCacheTTL  = 10 * time.Minute
@@ -389,8 +389,8 @@ func (s *Service) fetchPage(page int) ([]githubRelease, error) {
 
 // versionTagRe 解析版本标签：v1.3.18 / 1.3.18 / v1.4.0-beta。
 //
-// NSH 一次构建多平台，一个 Release 里同时带 Windows/Android/Linux 安装包，
-// 因此 tag 只放版本号，平台由附件名识别（见 assetPlatform）。
+// 新版安卓客户端一个 Release 一个版本，tag 只放版本号（v1.2.0 / 1.2.0 / v1.2.0-beta），
+// 安装包作为附件；平台由附件名识别（见 assetPlatform）。
 // versionTagRe 兼容普通版本标签和旧式平台前缀标签（如 Android-V2.1.0）。
 var versionTagRe = regexp.MustCompile(`(?i)^(?:(?:windows|android|linux|macos|darwin)-)?v?(\d+(?:\.\d+)*)(?:[-+][0-9A-Za-z._-]+)?$`)
 
@@ -426,7 +426,7 @@ func assetPlatform(name string) string {
 		strings.HasSuffix(lower, ".dmg"), strings.HasSuffix(lower, ".pkg"):
 		return PlatformMacOS
 	case strings.HasSuffix(lower, ".zip"):
-		// 无平台关键词的裸 zip：NSH 的 Windows 产物是 zip
+		// 无平台关键词的裸 zip：按 Windows 产物处理（历史兼容）
 		return PlatformWindows
 	}
 	return ""
@@ -486,7 +486,7 @@ func parseReleases(raw []githubRelease) []Release {
 	return out
 }
 
-// groupAssetsByPlatform 把同一 Release 的附件按平台分组（NSH 一次构建多平台）。
+// groupAssetsByPlatform 把同一 Release 的附件按平台分组。
 // 无法识别的附件（如 latest.json、.sha256）会被忽略。
 func groupAssetsByPlatform(version string, raw []githubAsset) map[string][]Asset {
 	grouped := make(map[string][]Asset)

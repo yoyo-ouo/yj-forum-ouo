@@ -156,6 +156,50 @@
     text-align: center;
 }
 
+/* ---- 重构占位（新客户端尚未发布） ---- */
+.download-rebuilding {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 180px;
+    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-primary) 7%, var(--color-bg-card)),
+        var(--color-bg-card) 70%
+    );
+}
+
+.download-rebuilding-icon {
+    font-size: 26px;
+    color: var(--color-primary);
+}
+
+.download-rebuilding-title {
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+.download-rebuilding-desc {
+    margin: 0;
+    max-width: 720px;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.download-rebuilding .download-actions {
+    margin-top: 6px;
+}
+
+.download-rebuilding .download-actions .download-btn {
+    white-space: nowrap;
+}
+
 .download-latest-head {
     display: flex;
     align-items: flex-start;

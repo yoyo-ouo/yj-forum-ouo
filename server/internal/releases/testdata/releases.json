@@ -9,19 +9,19 @@
       {
         "name": "yj-forum-windows.zip",
         "size": 160000000,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.4.0-beta/yj-forum-windows.zip",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.4.0-beta/yj-forum-windows.zip",
         "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
       },
       {
         "name": "yj-forum-android-1.4.0.apk",
         "size": 5100000,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.4.0-beta/yj-forum-android-1.4.0.apk",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.4.0-beta/yj-forum-android-1.4.0.apk",
         "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
       },
       {
         "name": "yj-forum-linux-1.4.0.tar.gz",
         "size": 42000000,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.4.0-beta/yj-forum-linux-1.4.0.tar.gz",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.4.0-beta/yj-forum-linux-1.4.0.tar.gz",
         "digest": ""
       }
     ]
@@ -36,25 +36,25 @@
       {
         "name": "yj-forum-windows.zip",
         "size": 158186366,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-windows.zip",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-windows.zip",
         "digest": "sha256:1a78cd3930a7ebe7f3f28bb48689131a33e4762a7a304a159b67af2710e6e672"
       },
       {
         "name": "yj-forum-windows-portable.zip",
         "size": 90000000,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-windows-portable.zip",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-windows-portable.zip",
         "digest": ""
       },
       {
         "name": "yj-forum-android-1.3.18.apk",
         "size": 8152504,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-android-1.3.18.apk",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-android-1.3.18.apk",
         "digest": "sha256:1bedfc7f3e29a616d217762a9907f846f2d17cf1eb843cf90fd041010b2cdd61"
       },
       {
         "name": "yj-forum-linux-1.3.18.tar.gz",
         "size": 41000000,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.3.18/yj-forum-linux-1.3.18.tar.gz",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.3.18/yj-forum-linux-1.3.18.tar.gz",
         "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
       }
     ]
@@ -69,7 +69,7 @@
       {
         "name": "yj-forum-android-1.0.16.apk",
         "size": 8152504,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.0.16/yj-forum-android-1.0.16.apk",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.0.16/yj-forum-android-1.0.16.apk",
         "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
       }
     ]
@@ -84,7 +84,7 @@
       {
         "name": "yj-forum-linux-1.0.0.tar.gz",
         "size": 52345678,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v1.0.0/yj-forum-linux-1.0.0.tar.gz",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v1.0.0/yj-forum-linux-1.0.0.tar.gz",
         "digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
       }
     ]
@@ -99,7 +99,7 @@
       {
         "name": "yj-forum-windows.zip",
         "size": 1,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v9.9.9/yj-forum-windows.zip",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v9.9.9/yj-forum-windows.zip",
         "digest": ""
       }
     ]
@@ -122,7 +122,7 @@
       {
         "name": "latest.json",
         "size": 2048,
-        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-nsh/releases/download/v2.0.0/latest.json",
+        "browser_download_url": "https://github.com/yoyo-ouo/yj-forum-android/releases/download/v2.0.0/latest.json",
         "digest": ""
       }
     ]

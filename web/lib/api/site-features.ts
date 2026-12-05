@@ -65,8 +65,8 @@ export interface ReleaseListResult {
   page_size: number;
 }
 
-/** GitHub Releases 页面（客户端安装包统一发布在 NSH 仓库，后端读取失败时的直链） */
-export const GITHUB_RELEASES_URL = "https://github.com/yoyo-ouo/yj-forum-nsh/releases";
+/** GitHub Releases 页面（安卓客户端安装包发布在客户端仓库，后端读取失败时的直链） */
+export const GITHUB_RELEASES_URL = "https://github.com/yoyo-ouo/yj-forum-android/releases";
 
 /** 公共镜像源（后端 /downloads/mirrors 下发，失败时用内置默认） */
 export interface MirrorEntry {

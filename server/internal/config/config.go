@@ -67,7 +67,7 @@ type Config struct {
 
 	// 下载页 GitHub Releases
 	GitHubToken string
-	// GitHubReleasesRepo 发布仓库（owner/name），客户端安装包统一发在 NSH 仓库
+	// GitHubReleasesRepo 发布仓库（owner/name），安卓客户端安装包发布在客户端仓库
 	GitHubReleasesRepo string
 	// DownloadMirrors 公共镜像前缀（逗号分隔，形如 https://ghproxy.net/）
 	DownloadMirrors []string
@@ -122,7 +122,7 @@ func Load() *Config {
 		AltchaAppSecret: getEnv("ALTCHA_APP_SECRET", ""),
 
 		GitHubToken:        getEnv("GITHUB_TOKEN", ""),
-		GitHubReleasesRepo: getEnv("GITHUB_RELEASES_REPO", "yoyo-ouo/yj-forum-nsh"),
+		GitHubReleasesRepo: getEnv("GITHUB_RELEASES_REPO", "yoyo-ouo/yj-forum-android"),
 		DownloadMirrors:    splitMirrorPrefixes(getEnv("DOWNLOAD_MIRRORS", "https://ghproxy.net/,https://gh-proxy.com/,https://ghfast.top/")),
 
 		BenchDebug: getEnvBool("BENCH_DEBUG", false),

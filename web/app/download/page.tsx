@@ -26,10 +26,13 @@ interface PlatformMeta {
 }
 
 const PLATFORMS: PlatformMeta[] = [
-  { key: "windows", name: "Windows", icon: "fa-windows", requirement: "Windows 10 / 11" },
   { key: "android", name: "Android", icon: "fa-android", requirement: "Android 8.0 及以上" },
-  { key: "linux", name: "Linux", icon: "fa-linux", requirement: "tar.gz（GTK 4.14+）" },
 ];
+
+/** 空窗期提示：新客户端尚未发布时展示 */
+const REBUILD_TITLE = "新客户端正在开发中";
+const REBUILD_DESC =
+  "安卓客户端正在重构，新版发布后会在这里提供下载。在那之前，你可以先把本站安装为 PWA，桌面与主屏幕都能用，站点更新后自动生效。";
 
 /** v 前缀归一（避免后端 version 已带 v 时出现 vv） */
 function versionLabel(version: string): string {
@@ -72,7 +75,7 @@ function platformName(key: string): string {
 /** 下载客户端：平台 Tab + 最新版大卡 + 历史版本折叠（20/页）+ PWA 安装 */
 export default function DownloadPage() {
   const { toast } = useToast();
-  const [platform, setPlatform] = useState<ReleasePlatform>("windows");
+  const [platform, setPlatform] = useState<ReleasePlatform>("android");
 
   const [mirrors, setMirrors] = useState<MirrorEntry[]>(DEFAULT_MIRRORS);
 
@@ -234,6 +237,9 @@ export default function DownloadPage() {
   };
 
   const currentPlatform = PLATFORMS.find((p) => p.key === platform) || PLATFORMS[0];
+  // 仓库还没有任何 Release（或该平台未发布）时，用「开发中」占位，而不是报错
+  const rebuilding =
+    !latestLoading && !latest && (!latestError || latestError === "该平台暂未发布");
   const historyTotalPages = Math.max(1, Math.ceil(historyTotal / PAGE_SIZE));
   const latestDownloadUrl = latest
     ? latest.filename
@@ -306,6 +312,15 @@ export default function DownloadPage() {
       {latestLoading ? (
         <section className="download-latest-card download-latest-loading" id="download-latest-card" role="status">
           <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 正在获取最新版本...
+        </section>
+      ) : rebuilding ? (
+        <section className="download-latest-card download-rebuilding" id="download-latest-card" role="status">
+          <i className="fa fa-code download-rebuilding-icon" aria-hidden="true"></i>
+          <h2 className="download-rebuilding-title">{REBUILD_TITLE}</h2>
+          <p className="download-rebuilding-desc">{REBUILD_DESC}</p>
+          <div className="download-actions">
+            <PwaInstallButton className="download-btn download-btn-primary" label="安装 PWA" />
+          </div>
         </section>
       ) : latestError ? (
         <section className="download-latest-card download-error" id="download-latest-card" role="alert">
@@ -428,7 +443,7 @@ export default function DownloadPage() {
         </section>
       ) : (
         <section className="download-latest-card download-empty" id="download-latest-card">
-          <i className="fa fa-inbox" aria-hidden="true"></i> 该平台暂未发布安装包，可先安装 PWA 使用。
+          <i className="fa fa-inbox" aria-hidden="true"></i> {REBUILD_TITLE}
         </section>
       )}
 
