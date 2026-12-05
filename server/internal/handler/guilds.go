@@ -165,6 +165,115 @@ func (h *GuildsHandler) Feed(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// ---- GET /ov2/api/guilds/:slug/posts ----
+
+// Posts 单会馆帖子分页（只读；不含文章），供移动端会馆详情使用。
+func (h *GuildsHandler) Posts(c *gin.Context) {
+	slug := c.Param("slug")
+	page, pageSize := feedPage(c)
+	category := strings.TrimSpace(c.Query("category"))
+	key := "guilds:posts:" + slug + ":" + itoa(page) + ":" + itoa(pageSize) + ":" + category
+	if v, ok := h.Cache.Posts.Get(key); ok {
+		c.Header("X-Cache", "HIT")
+		c.JSON(http.StatusOK, v)
+		return
+	}
+	g, ok := h.resolveGuild(c)
+	if !ok {
+		return
+	}
+	posts, err := h.DB.ListGuildPostsByGuild(c.Request.Context(), g.ID, page, pageSize+1, category)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
+		return
+	}
+	hasMore := len(posts) > pageSize
+	if hasMore {
+		posts = posts[:pageSize]
+	}
+	resp := gin.H{"success": true, "posts": posts, "has_more": hasMore, "page": page, "page_size": pageSize}
+	h.Cache.Posts.Set(key, resp, 30*time.Second)
+	c.Header("X-Cache", "MISS")
+	c.JSON(http.StatusOK, resp)
+}
+
+// ---- GET /ov2/api/guilds/:slug/posts/random ----
+
+const guildRandomPoolSize = 200
+
+// RandomPosts 单会馆随机帖子（默认 8 条，上限 20；exclude 逗号分隔，最多 100 个）。
+func (h *GuildsHandler) RandomPosts(c *gin.Context) {
+	limit := 8
+	if v, err := strconv.Atoi(c.Query("limit")); err == nil && v > 0 {
+		limit = v
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	exclude := parseExcludeIDs(c.Query("exclude"))
+	g, ok := h.resolveGuild(c)
+	if !ok {
+		return
+	}
+	key := "posts:random:guild:" + strconv.FormatInt(g.ID, 10)
+	var pool []models.PostListItem
+	if v, ok := h.Cache.Posts.Get(key); ok {
+		if cached, ok := v.([]models.PostListItem); ok {
+			pool = cached
+		}
+	}
+	if pool == nil {
+		posts, err := h.DB.GetRandomPostsByGuild(c.Request.Context(), g.ID, guildRandomPoolSize)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
+			return
+		}
+		pool = posts
+		h.Cache.Posts.Set(key, pool, 60*time.Second)
+	}
+	skip := make(map[string]bool, len(exclude))
+	for _, id := range exclude {
+		skip[id] = true
+	}
+	out := make([]models.PostListItem, 0, len(pool))
+	for _, p := range pool {
+		if !skip[p.ID] {
+			out = append(out, p)
+		}
+	}
+	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	c.JSON(http.StatusOK, gin.H{
+		"success": true, "posts": out,
+		"guild": gin.H{"id": g.ID, "slug": g.Slug, "name": g.Name, "theme_color": g.ThemeColor},
+	})
+}
+
+// parseExcludeIDs 解析逗号分隔的帖子 id（去重、限长 64、最多 100 个）。
+func parseExcludeIDs(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		id := strings.TrimSpace(part)
+		if id == "" || len(id) > 64 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+		if len(out) >= 100 {
+			break
+		}
+	}
+	return out
+}
+
 // ---- GET /ov2/api/guilds/:slug/members ----
 
 // Members 会馆成员列表（公开，无缓存；page_size 默认 24）。

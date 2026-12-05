@@ -222,6 +222,8 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	api.GET("/guilds/posts", guildsH.ListGuildPosts)
 	api.GET("/guilds/:slug", guildsH.Detail)
 	api.GET("/guilds/:slug/feed", guildsH.Feed)
+	api.GET("/guilds/:slug/posts", guildsH.Posts)
+	api.GET("/guilds/:slug/posts/random", guildsH.RandomPosts)
 	api.GET("/guilds/:slug/members", guildsH.Members)
 	api.GET("/guilds/:slug/leader", guildsH.LeaderPage)
 	api.GET("/guilds/:slug/intro", guildsH.IntroPage)

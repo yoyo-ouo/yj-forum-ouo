@@ -55,7 +55,17 @@ func (d *DB) ListGuildPosts(ctx context.Context, page, pageSize int, category st
 	return d.getPostList(ctx, page, pageSize, category, " AND p.guild_id IS NOT NULL")
 }
 
+// ListGuildPostsByGuild 单会馆帖子分页（/guilds/:slug/posts）。
+func (d *DB) ListGuildPostsByGuild(ctx context.Context, guildID int64, page, pageSize int, category string) ([]models.PostListItem, error) {
+	return d.getPostListFiltered(ctx, page, pageSize, category, " AND p.guild_id = $1", []any{guildID})
+}
+
 func (d *DB) getPostList(ctx context.Context, page, pageSize int, category, where string) ([]models.PostListItem, error) {
+	return d.getPostListFiltered(ctx, page, pageSize, category, where, nil)
+}
+
+// getPostListFiltered 在基础列表上叠加 where 与前置参数；category 的参数位自动接在 args 之后。
+func (d *DB) getPostListFiltered(ctx context.Context, page, pageSize int, category, where string, baseArgs []any) ([]models.PostListItem, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -74,9 +84,9 @@ func (d *DB) getPostList(ctx context.Context, page, pageSize int, category, wher
 	LEFT JOIN guilds ug ON ug.id = ugm.guild_id
 	WHERE p.status = 1 AND p.published_at <= NOW()`
 	base += where
-	args := []any{}
+	args := append([]any(nil), baseArgs...)
 	if category != "" {
-		base += " AND p.category = $1"
+		base += " AND p.category = $" + itoa(len(args)+1)
 		args = append(args, category)
 	}
 	base += " ORDER BY p.created_at DESC LIMIT $" + itoa(len(args)+1) + " OFFSET $" + itoa(len(args)+2)
@@ -163,6 +173,37 @@ func (d *DB) GetRandomPublicPosts(ctx context.Context, limit int) ([]models.Post
 // GetRandomGuildPosts 随机取会馆帖子（guild_id IS NOT NULL）。
 func (d *DB) GetRandomGuildPosts(ctx context.Context, limit int) ([]models.PostListItem, error) {
 	return d.getRandomPosts(ctx, limit, " AND p.guild_id IS NOT NULL")
+}
+
+// GetRandomPostsByGuild 随机取指定会馆的帖子；供移动端会馆分区使用。
+func (d *DB) GetRandomPostsByGuild(ctx context.Context, guildID int64, limit int) ([]models.PostListItem, error) {
+	if limit < 1 || limit > 200 {
+		limit = 200
+	}
+	rows, err := d.Query(ctx, `SELECT p.id, p.user_id, p.title, `+postSummaryExpr+`, p.category, p.likes, p.views,
+		p.created_at, u.name, u.avatar,
+		(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 1) AS comment_count,
+		p.guild_id, g.name, g.theme_color,
+		COALESCE(ug.name, ''), COALESCE(ug.theme_color, ''), COALESCE(ug.leader_user_id = p.user_id, false),
+		p.published_at
+		FROM posts p JOIN users u ON p.user_id = u.id LEFT JOIN guilds g ON g.id = p.guild_id
+		LEFT JOIN guild_members ugm ON ugm.user_id = p.user_id
+		LEFT JOIN guilds ug ON ug.id = ugm.guild_id
+		WHERE p.status = 1 AND p.published_at <= NOW() AND p.guild_id = $1
+		ORDER BY RANDOM() LIMIT $2`, guildID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var posts []models.PostListItem
+	for rows.Next() {
+		p, err := scanPostListItem(rows)
+		if err != nil {
+			return nil, err
+		}
+		posts = append(posts, p)
+	}
+	return posts, rows.Err()
 }
 
 // getRandomPosts 随机帖子查询的公共实现；scopeWhere 为追加的空间过滤条件（空串表示不限）。

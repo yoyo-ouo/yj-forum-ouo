@@ -211,8 +211,10 @@ type GuildListItem struct {
 	Intro       string `json:"intro"`
 	ThemeColor  string `json:"theme_color"`
 	MemberCount int    `json:"member_count"`
-	HasLogo     bool   `json:"has_logo"`
-	LogoVersion int    `json:"logo_version"`
+	// PostCount 已发布帖子数（status=1 且 published_at<=NOW）；列表/详情共用。
+	PostCount   int  `json:"post_count"`
+	HasLogo     bool `json:"has_logo"`
+	LogoVersion int  `json:"logo_version"`
 	// LogoFileID 会馆 logo 的媒体 ID（MD 开头），前端据此直出 /ov2/api/media/<id>；
 	// 旧 GridFS 的 24 位 ObjectID 不再可读，前端会回退占位图。
 	LogoFileID string           `json:"logo_file_id,omitempty"`
@@ -245,6 +247,7 @@ type GuildDetail struct {
 	UUID          string              `json:"uuid"`
 	Leader        *GuildLeaderInfo    `json:"leader"`
 	MemberCount   int                 `json:"member_count"`
+	PostCount     int                 `json:"post_count"`
 	HasLogo       bool                `json:"has_logo"`
 	Categories    []GuildCategory     `json:"categories"`
 	Announcements []GuildAnnouncement `json:"announcements"`

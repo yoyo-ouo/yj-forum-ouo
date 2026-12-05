@@ -28,6 +28,7 @@ func (d *DB) ListGuilds(ctx context.Context) ([]models.GuildListItem, error) {
 		(COALESCE(g.logo_file_id, '') <> '') AS has_logo,
 		(COALESCE((SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id), 0) +
 		 COALESCE((SELECT COUNT(*) FROM character_sheets cs WHERE cs.guild_id = g.id AND cs.status = 1), 0)) AS member_count,
+		COALESCE((SELECT COUNT(*) FROM posts p WHERE p.guild_id = g.id AND p.status = 1 AND p.published_at <= NOW()), 0) AS post_count,
 		g.created_at,
 		u.id, u.name, u.avatar, u.intro
 		FROM guilds g LEFT JOIN users u ON u.id = g.leader_user_id
@@ -42,7 +43,7 @@ func (d *DB) ListGuilds(ctx context.Context) ([]models.GuildListItem, error) {
 		var createdAt *time.Time
 		var leaderID, leaderName, leaderAvatar, leaderIntro *string
 		if err := rows.Scan(&it.ID, &it.UUID, &it.Slug, &it.Name, &it.Intro, &it.ThemeColor, &it.LogoVersion, &it.LogoFileID, &it.HasLogo,
-			&it.MemberCount, &createdAt, &leaderID, &leaderName, &leaderAvatar, &leaderIntro); err != nil {
+			&it.MemberCount, &it.PostCount, &createdAt, &leaderID, &leaderName, &leaderAvatar, &leaderIntro); err != nil {
 			return nil, err
 		}
 		it.CreatedAt = createdAt
@@ -65,11 +66,12 @@ func (d *DB) GetGuildBySlug(ctx context.Context, slug string) (*models.GuildDeta
 		(COALESCE(g.logo_file_id, '') <> '') AS has_logo,
 		(COALESCE((SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id), 0) +
 		 COALESCE((SELECT COUNT(*) FROM character_sheets cs WHERE cs.guild_id = g.id AND cs.status = 1), 0)) AS member_count,
+		COALESCE((SELECT COUNT(*) FROM posts p WHERE p.guild_id = g.id AND p.status = 1 AND p.published_at <= NOW()), 0) AS post_count,
 		u.id, u.name, u.avatar, u.intro
 		FROM guilds g LEFT JOIN users u ON u.id = g.leader_user_id
 		WHERE g.slug = $1`, slug).
 		Scan(&det.ID, &det.UUID, &det.Slug, &det.Name, &det.Intro, &det.LogoFileID, &det.LogoVersion, &det.ThemeColor,
-			&det.LeaderUserID, &det.LeaderBio, &leaderTitle, &createdAt, &updatedAt, &det.HasLogo, &det.MemberCount,
+			&det.LeaderUserID, &det.LeaderBio, &leaderTitle, &createdAt, &updatedAt, &det.HasLogo, &det.MemberCount, &det.PostCount,
 			&leaderID, &leaderName, &leaderAvatar, &leaderIntro)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
