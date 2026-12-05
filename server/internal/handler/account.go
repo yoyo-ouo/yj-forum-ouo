@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"html"
 	"log"
 	"net/http"
 	"os"
@@ -314,8 +313,19 @@ func (h *AccountHandler) ConfirmEmailChange(c *gin.Context) {
 	oldEmail, newEmail := reqRow.OldEmail, reqRow.NewEmail
 	go func() {
 		plain := "你的论坛账号邮箱已更换为 " + newEmail + "，如非本人操作请立即联系管理组。"
-		htmlBody := email.BuildHTML("邮箱换绑通知", "账号邮箱已更换",
-			[]string{"你的论坛账号邮箱已更换为 " + html.EscapeString(newEmail) + "。", "如非本人操作请立即联系管理组。"}, "", "", "")
+		htmlBody := email.RenderNotice(email.Notice{
+			Section: "账号安全 · 邮箱变更",
+			Badge:   "已完成",
+			Title:   "账号邮箱已更换",
+			Meta:    time.Now().Format("2006-01-02 15:04:05"),
+			Facts: []email.Fact{
+				{Label: "原邮箱", Value: oldEmail},
+				{Label: "新邮箱", Value: newEmail},
+			},
+			Paragraphs: []string{"此通知发送至原邮箱，用于确认这次变更。"},
+			Note:       "如非本人操作，请立即联系管理组冻结账号。",
+			Signature:  "妖精论坛 · 账号安全",
+		})
 		_, _ = h.Mailer.Send("【妖精论坛】邮箱换绑通知", plain, []string{oldEmail}, htmlBody)
 	}()
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "邮箱换绑成功"})

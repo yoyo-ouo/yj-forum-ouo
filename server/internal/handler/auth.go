@@ -178,9 +178,15 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		go func() {
 			nowStr := time.Now().Format("2006-01-02 15:04:05")
 			plain := "尊敬的 " + user.Name + "，您好！\n\n您的账号已于 " + nowStr + " 登录妖精论坛。\n如非本人操作，请立即修改密码。\n\n© 2026 妖精论坛 - 粉丝公益创作"
-			html := email.BuildHTML("登录提醒", "您的账号已登录",
-				[]string{"尊敬的 " + user.Name + "，您好！", "您的账号已于 " + nowStr + " 登录妖精论坛。", "如非本人操作，请立即修改密码。"},
-				"", "", "")
+			html := email.RenderNotice(email.Notice{
+				Section:    "账号安全 · 登录提醒",
+				Badge:      "登录成功",
+				Title:      "您的账号已登录",
+				Meta:       nowStr,
+				Paragraphs: []string{"尊敬的 " + user.Name + "，您好！", "您的账号已于 " + nowStr + " 登录妖精论坛。"},
+				Note:       "如非本人操作，请立即修改密码。",
+				Signature:  "妖精论坛 · 账号安全",
+			})
 			_, _ = h.Mailer.Send("【妖精论坛】登录提醒", plain, []string{user.Email}, html)
 		}()
 	}

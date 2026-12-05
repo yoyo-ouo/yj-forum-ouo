@@ -74,6 +74,8 @@ func main() {
 	// 3. 会话/邮件
 	sessions := &auth.SessionManager{DB: db}
 	mailer := email.New(cfg.SMTPEnabled, cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPassword, cfg.SMTPFromName, cfg.ReceiverAll)
+	// 邮件页脚与默认链接跟随站点地址（PUBLIC_BASE_URL），避免镜像/测试环境指向生产域名。
+	email.SetPublicBase(cfg.PublicBaseURL)
 
 	// 3.1 媒体存储：S3 可用时新数据写 SeaweedFS，否则回退本地 MEDIA_DIR（旧资产永远可读）
 	var s3Provider *storage.S3Provider

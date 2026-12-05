@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"html"
 	"log"
 	"math/big"
 	"net/http"
@@ -166,9 +165,15 @@ func (h *MiscHandler) SendResetLink(c *gin.Context) {
 		} else {
 			link := normalizeBaseURL(h.Cfg.PublicBaseURL) + "/reset-password?token=" + token
 			plain := "我们收到了你的密码重置请求，请打开以下链接设置新密码：\n" + link + "\n链接 10 分钟内有效，最多可打开 3 次。\n若非本人操作请忽略本邮件。"
-			htmlBody := email.BuildHTML("重置密码", "重置你的密码",
-				[]string{"我们收到了你的密码重置请求，请点击下方按钮设置新密码：", "链接 10 分钟内有效，最多可打开 3 次。"},
-				"重置密码", link, "若非本人操作请忽略本邮件。")
+			htmlBody := email.RenderNotice(email.Notice{
+				Section:    "账号安全 · 密码重置",
+				Title:      "重置你的密码",
+				Paragraphs: []string{"我们收到了你的密码重置请求，请点击下方按钮设置新密码。"},
+				Action:     &email.Action{Text: "重置密码", URL: link},
+				Facts:      []email.Fact{{Label: "链接有效期", Value: "10 分钟，最多可打开 3 次"}},
+				Note:       "若非本人操作，请忽略本邮件。",
+				Signature:  "妖精论坛 · 账号安全",
+			})
 			go func() {
 				_, _ = h.Mailer.Send("【妖精论坛】重置密码", plain, []string{emailAddr}, htmlBody)
 			}()
@@ -247,7 +252,15 @@ func (h *MiscHandler) ResetPasswordByToken(c *gin.Context) {
 // sendCodeMail 异步发送 6 位验证码邮件（注册/换绑等通用）。
 func sendCodeMail(mailer *email.Sender, label, to, code string) {
 	plain := fmt.Sprintf("【妖精论坛】%s：%s，5分钟内有效。", label, code)
-	htmlBody := email.BuildHTML(label, "你的验证码", []string{"请在 5 分钟内输入以下验证码：", `<div style="font-size:32px;font-weight:700;color:#4f46e5;text-align:center;letter-spacing:8px">` + code + `</div>`}, "", "", "")
+	htmlBody := email.RenderNotice(email.Notice{
+		Section:    label,
+		Title:      "你的验证码",
+		Code:       code,
+		CodeHint:   "5 分钟内有效",
+		Paragraphs: []string{"请在页面中输入下方验证码完成验证。"},
+		Note:       "若非本人操作，请忽略本邮件。",
+		Signature:  "妖精论坛 · 账号安全",
+	})
 	go func() {
 		_, _ = mailer.Send("【妖精论坛】"+label, plain, []string{to}, htmlBody)
 	}()
@@ -255,6 +268,18 @@ func sendCodeMail(mailer *email.Sender, label, to, code string) {
 
 func (h *MiscHandler) sendCode(c *gin.Context, label, to, code string) {
 	sendCodeMail(h.Mailer, label, to, code)
+}
+
+// bugReportParagraphs 组装 Bug 报告邮件正文：详情与复现步骤（空值跳过）。
+func bugReportParagraphs(detail, steps string) []string {
+	lines := make([]string, 0, 2)
+	if strings.TrimSpace(detail) != "" {
+		lines = append(lines, detail)
+	}
+	if strings.TrimSpace(steps) != "" {
+		lines = append(lines, "复现步骤：\n"+steps)
+	}
+	return lines
 }
 
 // ---- 验证码校验（注册/邮箱/重置）----
@@ -414,10 +439,25 @@ func (h *MiscHandler) ReportBug(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "提交失败"})
 		return
 	}
-	// 通知管理员（HTML 邮件中对用户可控片段转义，防注入）
+	// 通知管理员（HTML 邮件模板统一做转义，防注入）
 	go func() {
 		plain := "Bug 报告 #" + fmt.Sprintf("%d", id) + "\n标题: " + req.Title + "\n详情: " + req.Detail
-		htmlBody := email.BuildHTML("Bug 报告", "收到新的 Bug 报告", []string{"标题: " + html.EscapeString(req.Title), "详情: " + html.EscapeString(req.Detail), "提交人: " + html.EscapeString(reporterName)}, "", "", "")
+		reportNo := fmt.Sprintf("#%d", id)
+		htmlBody := email.RenderNotice(email.Notice{
+			Section:    "站务 · Bug 报告",
+			Badge:      "新的 Bug 报告",
+			BadgeTone:  "warn",
+			Chips:      []string{reportNo},
+			Title:      req.Title,
+			Paragraphs: bugReportParagraphs(req.Detail, req.Steps),
+			Facts: []email.Fact{
+				{Label: "提交人", Value: reporterName},
+				{Label: "联系方式", Value: req.Contact},
+				{Label: "提交时间", Value: time.Now().Format("2006-01-02 15:04:05")},
+			},
+			Note:      "此邮件由妖精论坛站务系统自动发送。",
+			Signature: "妖精论坛 · 站务组",
+		})
 		_, _ = h.Mailer.Send("【妖精论坛】Bug 报告 #"+fmt.Sprintf("%d", id), plain, []string{h.Cfg.ReceiverAll}, htmlBody)
 	}()
 	c.JSON(http.StatusOK, gin.H{"success": true, "message": "Bug 提交成功", "id": id})

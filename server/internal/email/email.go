@@ -110,31 +110,6 @@ func (s *Sender) Send(subject, body string, receivers []string, htmlContent stri
 	return true, nil
 }
 
-// BuildHTML 生成渐变卡片 HTML（对齐 legacy build_email_html 简化版）。
-func BuildHTML(label, title string, bodyLines []string, actionText, actionURL, footerNote string) string {
-	var lines strings.Builder
-	for _, l := range bodyLines {
-		lines.WriteString(fmt.Sprintf("<p style=\"margin:0 0 12px;font-size:14px;color:#555;line-height:1.7\">%s</p>", l))
-	}
-	action := ""
-	if actionText != "" && actionURL != "" {
-		action = fmt.Sprintf(`<div style="text-align:center;margin:24px 0"><a href="%s" style="display:inline-block;padding:12px 36px;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;text-decoration:none;border-radius:8px;font-size:15px;font-weight:600">%s</a></div>`, actionURL, actionText)
-	}
-	footer := ""
-	if footerNote != "" {
-		footer = fmt.Sprintf(`<p style="font-size:12px;color:#999;text-align:center;margin-top:8px">%s</p>`, footerNote)
-	}
-	return fmt.Sprintf(`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>%s</title></head>
-<body style="margin:0;padding:0;background:#f0f2f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
-<div style="max-width:520px;margin:0 auto;padding:24px 16px">
-<div style="text-align:center;padding:24px 0 16px"><div style="font-size:18px;font-weight:700;color:#1a1a2e">%s</div><div style="font-size:13px;color:#8b949e;margin-top:4px">妖精论坛</div></div>
-<div style="background:#fff;border-radius:12px;padding:32px 28px;box-shadow:0 1px 3px rgba(0,0,0,.08)">
-<h2 style="margin:0 0 8px;font-size:20px;color:#1a1a2e">%s</h2>
-%s%s</div>
-<div style="text-align:center;padding:20px 0"><p style="font-size:12px;color:#999;margin:4px 0">© 2026 妖精论坛 - 粉丝公益创作</p>%s</div>
-</div></body></html>`, title, label, title, lines.String(), action, footer)
-}
-
 func buildMIME(from, to string, receivers []string, subject, plain, htmlContent string) string {
 	var sb strings.Builder
 	sb.WriteString("From: " + from + "\r\n")
