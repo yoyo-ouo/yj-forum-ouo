@@ -638,9 +638,16 @@ export interface PostDraftPayload {
 
 // ---- 帖子 ----
 export const postApi = {
+  // GET /posts —— 全站帖子集合（RESTful 资源路径，分页参数在查询串）
   list: (page = 1, pageSize = 20, category = "") =>
-    request<{ posts: Post[]; page: number; page_size: number }>(`/posts?page=${page}&page_size=${pageSize}${category ? `&category=${encodeURIComponent(category)}` : ""}`),
-  random: () => request<{ posts: Post[] }>("/posts/random"),
+    request<{ posts: Post[]; has_more: boolean; page: number; page_size: number }>(
+      `/posts?page=${page}&page_size=${pageSize}${category ? `&category=${encodeURIComponent(category)}` : ""}`
+    ),
+  // scope: all（全部）/ public（公共空间）/ guild（会馆帖子）；limit 可限制返回条数（≤100）
+  random: (scope: "all" | "public" | "guild" = "all", limit = 0) =>
+    request<{ posts: Post[]; scope: string }>(
+      `/posts/random?scope=${scope}${limit > 0 ? `&limit=${limit}` : ""}`
+    ),
   // includeComments=false：只取正文（跳过 50 条评论）；track=false：不计数（track=0）
   detail: (id: string, includeComments = true, track = true) => {
     const q: string[] = [];
@@ -689,6 +696,14 @@ export const postApi = {
 };
 
 // ---- 帖子草稿（全部需登录；服务端按 user_id 隔离，非本人一律 404） ----
+// ---- 会馆帖子集合（RESTful 子资源：/guilds/posts） ----
+export const guildPostApi = {
+  list: (page = 1, pageSize = 20, category = "") =>
+    request<{ posts: Post[]; has_more: boolean; page: number; page_size: number }>(
+      `/guilds/posts?page=${page}&page_size=${pageSize}${category ? `&category=${encodeURIComponent(category)}` : ""}`
+    ),
+};
+
 export const postDraftApi = {
   list: (limit = 20) => request<{ drafts: PostDraftItem[] }>(`/posts/drafts?limit=${limit}`),
   // keepalive=true 用于页面卸载/隐藏时的最后一次保存（请求可在页面销毁后继续）
@@ -755,6 +770,65 @@ export const feedApi = {
     request<{ items: FeedItem[]; has_more: boolean; page: number; page_size: number; space: string }>(
       `/feed?space=${space}&guild_id=${guildId}&page=${page}&page_size=${pageSize}${category ? `&category=${encodeURIComponent(category)}` : ""}`
     ),
+};
+
+// ---- 首页榜单 ----
+export interface RankingPost {
+  id: string;
+  title: string;
+  views: number;
+  likes: number;
+  user_name: string;
+  guild_name: string;
+}
+
+export interface RankingGuild {
+  id: number;
+  slug: string;
+  name: string;
+  theme_color: string;
+  member_count: number;
+  logo_file_id: string;
+  has_logo: boolean;
+}
+
+export interface RankingUser {
+  id: string;
+  name: string;
+  avatar: string;
+  views: number;
+  post_count: number;
+}
+
+export interface RankingIssue {
+  id: number;
+  issue_no: number;
+  title: string;
+  item_count: number;
+  published_at?: string | null;
+}
+
+export interface RankingsData {
+  posts: RankingPost[];
+  guilds: RankingGuild[];
+  users: RankingUser[];
+  issues: RankingIssue[];
+}
+
+// ---- 会馆文章（全站列表/随机） ----
+export const articleApi = {
+  // 全部已发布会馆文章，按发布时间倒序（首页「查看全部」页）
+  list: (page = 1, pageSize = 12) =>
+    request<{ items: FeedItem[]; has_more: boolean; page: number; page_size: number }>(
+      `/articles?page=${page}&page_size=${pageSize}`
+    ),
+  // 随机会馆文章（首页会馆文章区块；limit 默认 12，上限 50）
+  random: (limit = 12) => request<{ items: FeedItem[] }>(`/articles/random?limit=${limit}`),
+};
+
+// ---- 首页榜单（四类榜单一次返回） ----
+export const rankingsApi = {
+  home: (limit = 5) => request<{ data: RankingsData }>(`/rankings?limit=${limit}`),
 };
 
 // ---- 引用卡片 ----

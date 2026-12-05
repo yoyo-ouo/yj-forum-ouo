@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { newspaperApi, type NewspaperIssueSummary } from "@/lib/api/newspaper";
 import { ApiException } from "@/lib/api";
-
-function coverDate(issue: NewspaperIssueSummary): string {
-  const raw = issue.published_at || issue.created_at;
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
+import { issueCoverDate } from "@/lib/newspaper";
 
 function fmtDate(raw?: string | null): string {
   if (!raw) return "-";
@@ -78,7 +72,7 @@ export default function NewspaperPage() {
                 {issue.cover_media_id ? (
                   <img src={`/ov2/api/media/${issue.cover_media_id}`} alt={`${issue.title} 封面`} loading="lazy" />
                 ) : null}
-                <span className="np-cover-date">{coverDate(issue)}</span>
+                <span className="np-cover-date">{issueCoverDate(issue)}</span>
                 <span className="np-cover-no">第 {String(issue.issue_no).padStart(3, "0")} 期</span>
               </div>
               <div className="np-card-body">

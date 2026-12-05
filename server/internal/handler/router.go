@@ -35,6 +35,7 @@ type apiHandlers struct {
 	siteFeatureH           *SiteFeatureHandlers
 	messagesH              *MessageHandler
 	worldH                 *WorldHandler
+	rankingsH              *RankingsHandler
 	emailChangeVerifyLimit gin.HandlerFunc
 }
 
@@ -101,6 +102,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	SetMessageHub(hub)
 	messagesH := &MessageHandler{DB: db, Sessions: sessions}
 	worldH := &WorldHandler{DB: db, Cfg: cfg, Hub: hub, Sessions: sessions}
+	rankingsH := &RankingsHandler{DB: db, Cache: cacheSet}
 	captchaH := NewCaptchaHandler(altchaSvc)
 	siteFeatureH := NewSiteFeatureHandlers(db, releases.NewService(
 		cfg.GitHubToken,
@@ -114,6 +116,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 		characterH: characterH,
 		newspaperH: newspaperH,
 		captchaH:   captchaH, siteFeatureH: siteFeatureH, messagesH: messagesH, worldH: worldH,
+		rankingsH: rankingsH,
 		// 邮箱换绑两步验证共用同一 IP 频控桶（两侧使用同一实例才能共享计数）
 		emailChangeVerifyLimit: middleware.RateLimit("email_change_verify", 15, 5*time.Minute),
 	}
@@ -140,10 +143,14 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	siteH, guildsH, mediaH, embedsH, guidesH := h.siteH, h.guildsH, h.mediaH, h.embedsH, h.guidesH
 	characterH := h.characterH
 	newspaperH := h.newspaperH
+	rankingsH := h.rankingsH
 
 	api.GET("/healthz", func(c *gin.Context) {
 		c.JSON(200, gin.H{"ok": true, "service": "yj-forum"})
 	})
+
+	// ---- 首页榜单 ----
+	api.GET("/rankings", rankingsH.Home)
 
 	// ---- 认证 ----
 	api.POST("/auth/register", authH.Register)
@@ -209,6 +216,8 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	// 全局待审入馆申请（匿名返回 data:null；详情页/列表页/移动端共用）
 	api.GET("/join-request", guildsH.MyJoinRequest)
 	api.GET("/guilds", guildsH.List)
+	// 静态段须在 /guilds/:slug 之前注册
+	api.GET("/guilds/posts", guildsH.ListGuildPosts)
 	api.GET("/guilds/:slug", guildsH.Detail)
 	api.GET("/guilds/:slug/feed", guildsH.Feed)
 	api.GET("/guilds/:slug/members", guildsH.Members)
@@ -218,6 +227,8 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	api.POST("/guilds/:slug/join/cancel", authH.AuthRequired(), guildsH.CancelJoin)
 	api.POST("/guilds/:slug/leave", authH.AuthRequired(), guildsH.Leave)
 	api.GET("/feed", guildsH.GlobalFeed)
+	api.GET("/articles", guildsH.ListArticles)
+	api.GET("/articles/random", guildsH.RandomArticles)
 	api.GET("/articles/search", guildsH.SearchArticles)
 	api.GET("/articles/:id", guildsH.Article)
 

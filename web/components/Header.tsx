@@ -282,9 +282,9 @@ export default function Header() {
           </button>
           <ul ref={menuRef}>
             <li className="header-collapsible">
-              <Link className="header-btn" href="/huiguan">
+              <Link className="header-btn" href="/guilds/posts">
                 <i className="fa fa-home"></i>
-                <span>会馆</span>
+                <span>会馆帖</span>
               </Link>
             </li>
             {/* 控制台：次级功能与偏好设置收纳（弹窗）；内有消息中心，未读时按钮显示总数徽标 */}
@@ -386,7 +386,7 @@ export default function Header() {
               <i className="fa fa-envelope-o"></i> 消息中心
               {unreadTotal > 0 && <span className="mobile-menu-badge">{unreadBadge}</span>}
             </Link>
-            <Link className="mobile-menu-item" href="/huiguan" onClick={() => setShowMobileMenu(false)}><i className="fa fa-home"></i> 会馆</Link>
+            <Link className="mobile-menu-item" href="/guilds/posts" onClick={() => setShowMobileMenu(false)}><i className="fa fa-home"></i> 会馆帖子</Link>
             <Link className="mobile-menu-item" href="/newspaper" onClick={() => setShowMobileMenu(false)}><i className="fa fa-newspaper-o"></i> 论坛报</Link>
             <button className="mobile-menu-item" onClick={() => { setShowMobileMenu(false); openWorld(); }}><i className="fa fa-globe"></i> 世界频道</button>
             <div className="mobile-menu-divider"></div>

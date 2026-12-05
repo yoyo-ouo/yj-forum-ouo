@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 /**
- * 轮播状态（会馆广场 / 会馆公告共用）：
+ * 轮播状态（会馆详情 / 会馆公告共用）：
  * - 默认约 5s 自动切换
  * - 鼠标悬停时暂停，移出后恢复
  * - 用户交互（箭头/圆点/缩略图）后冷却一段时间再恢复自动播放

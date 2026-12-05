@@ -1,7 +1,4 @@
-/* ======================== 首页会馆入口 / 个人中心会馆标签 ======================== */
-.quick-top-icon-guild {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%);
-}
+/* ======================== 个人中心会馆标签 ======================== */
 
 .user-guild-row {
     display: flex;

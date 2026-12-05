@@ -6,7 +6,7 @@ import { UserName } from "./ui/UserAvatar";
 
 /** 会馆文章卡片（信息流混排用）：文章徽章 + 标题 + 摘要 + 执笔 + 浏览量 + 更新时间（时间在头部行右侧） */
 export default function ArticleCard({ item, showSpace = true }: { item: FeedItem; showSpace?: boolean }) {
-  const summary = (item.summary || "").replace(/<[^>]+>/g, "").substring(0, 100);
+  const summary = (item.summary || "").replace(/<[^>]+>/g, "").substring(0, 180);
   const authorName = item.author?.name || item.user_name;
 
   return (
@@ -28,7 +28,7 @@ export default function ArticleCard({ item, showSpace = true }: { item: FeedItem
         <h3 className="post-card-title">{item.title}</h3>
         <p className="post-card-summary">
           {summary}
-          {summary.length >= 100 ? "..." : ""}
+          {summary.length >= 180 ? "..." : ""}
         </p>
         <div className="post-card-footer">
           <span className="post-card-stats">

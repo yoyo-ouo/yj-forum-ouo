@@ -38,7 +38,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
     { url: `${base}/forum`, lastModified: now, changeFrequency: "hourly", priority: 0.9 },
-    { url: `${base}/huiguan`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
+    { url: `${base}/posts`, lastModified: now, changeFrequency: "hourly", priority: 0.9 },
+    { url: `${base}/guilds/posts`, lastModified: now, changeFrequency: "hourly", priority: 0.8 },
     { url: `${base}/privacy`, lastModified: DOCS_UPDATED, changeFrequency: "yearly", priority: 0.2 },
     { url: `${base}/terms`, lastModified: DOCS_UPDATED, changeFrequency: "yearly", priority: 0.2 },
   ];

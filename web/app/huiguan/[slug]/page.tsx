@@ -223,8 +223,8 @@ export default function GuildDetailPage() {
         <div className="guild-empty">
           <i className="fa fa-home"></i>
           <p className="guild-empty-title">会馆不存在</p>
-          <Link className="guild-empty-link" href="/huiguan">
-            返回会馆广场 <i className="fa fa-arrow-right"></i>
+          <Link className="guild-empty-link" href="/guilds/posts">
+            查看会馆帖子 <i className="fa fa-arrow-right"></i>
           </Link>
         </div>
       </div>

@@ -16,6 +16,9 @@ type Space = "all" | "public" | "guild";
 export default function ForumPage() {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [space, setSpace] = useState<Space>("all");
+  // 首页「查看全部」会带 ?space=public|guild；先读参数再发首次请求，避免先闪一下「全部」
+  const [spaceReady, setSpaceReady] = useState(false);
+  const reqRef = useRef(0);
   const [guildId, setGuildId] = useState<number | null>(null);
   const [guildName, setGuildName] = useState("");
   const [guildCategories, setGuildCategories] = useState<GuildCategory[]>([]);
@@ -27,6 +30,16 @@ export default function ForumPage() {
   const [hasMore, setHasMore] = useState(false);
   const pageRef = useRef(1);
   const dropRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const s = new URLSearchParams(window.location.search).get("space");
+    // 延迟一个 tick 设置，避免 effect 内同步 setState 触发级联渲染
+    const t = window.setTimeout(() => {
+      if (s === "public" || s === "guild") setSpace(s);
+      setSpaceReady(true);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
   // 会馆列表（下拉选项）
   useEffect(() => {
@@ -47,26 +60,33 @@ export default function ForumPage() {
 
   const load = useCallback(
     async (pageNo: number, append: boolean) => {
+      // 请求代次：快速切换空间/会馆时丢弃过期响应
+      const reqId = ++reqRef.current;
       try {
         const r = await feedApi.list(space, space === "guild" ? guildId || 0 : 0, category, pageNo, 20);
+        if (reqId !== reqRef.current) return;
         setItems((prev) => (append ? [...prev, ...(r.items || [])] : r.items || []));
         setHasMore(!!r.has_more);
       } catch {
+        if (reqId !== reqRef.current) return;
         if (!append) setItems([]);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (reqId === reqRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [space, guildId, category]
   );
 
   useEffect(() => {
+    if (!spaceReady) return;
     pageRef.current = 1;
     // 延后一个 tick 发起请求，避免在 effect 内同步触发加载态更新
     const t = window.setTimeout(() => load(1, false), 0);
     return () => window.clearTimeout(t);
-  }, [load]);
+  }, [load, spaceReady]);
 
   const loadMore = () => {
     pageRef.current += 1;
@@ -80,6 +100,9 @@ export default function ForumPage() {
     setDropOpen(false);
     if (s !== "guild") setGuildId(null);
     setLoading(true);
+    // 回写地址栏，刷新/分享后仍停留在当前空间
+    const next = s === "all" ? "/forum" : `/forum?space=${s}`;
+    window.history.replaceState(null, "", next);
   };
 
   const selectGuild = async (g: GuildListItem) => {
@@ -89,6 +112,7 @@ export default function ForumPage() {
     setCategory("");
     setDropOpen(false);
     setLoading(true);
+    window.history.replaceState(null, "", "/forum?space=guild");
     try {
       const r = await guildApi.detail(g.slug);
       setGuildCategories(r.guild.categories || []);

@@ -47,6 +47,15 @@ const postSummaryExpr = `CASE WHEN p.content_format = 'html' THEN LEFT(regexp_re
 
 // GetPostList 分页帖子列表（对齐 legacy get_post_list）。
 func (d *DB) GetPostList(ctx context.Context, page, pageSize int, category string) ([]models.PostListItem, error) {
+	return d.getPostList(ctx, page, pageSize, category, "")
+}
+
+// ListGuildPosts 会馆帖子集合（/guilds/posts）：只含 guild_id 非空的帖子。
+func (d *DB) ListGuildPosts(ctx context.Context, page, pageSize int, category string) ([]models.PostListItem, error) {
+	return d.getPostList(ctx, page, pageSize, category, " AND p.guild_id IS NOT NULL")
+}
+
+func (d *DB) getPostList(ctx context.Context, page, pageSize int, category, where string) ([]models.PostListItem, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -64,6 +73,7 @@ func (d *DB) GetPostList(ctx context.Context, page, pageSize int, category strin
 	LEFT JOIN guild_members ugm ON ugm.user_id = p.user_id
 	LEFT JOIN guilds ug ON ug.id = ugm.guild_id
 	WHERE p.status = 1 AND p.published_at <= NOW()`
+	base += where
 	args := []any{}
 	if category != "" {
 		base += " AND p.category = $1"
@@ -142,6 +152,21 @@ func (d *DB) GetPickerDefaultPosts(ctx context.Context, userID string) ([]models
 
 // GetRandomPosts 随机最多 200 条（对齐 legacy get_random_posts）。
 func (d *DB) GetRandomPosts(ctx context.Context, limit int) ([]models.PostListItem, error) {
+	return d.getRandomPosts(ctx, limit, "")
+}
+
+// GetRandomPublicPosts 随机取公共空间帖子（guild_id IS NULL）。
+func (d *DB) GetRandomPublicPosts(ctx context.Context, limit int) ([]models.PostListItem, error) {
+	return d.getRandomPosts(ctx, limit, " AND p.guild_id IS NULL")
+}
+
+// GetRandomGuildPosts 随机取会馆帖子（guild_id IS NOT NULL）。
+func (d *DB) GetRandomGuildPosts(ctx context.Context, limit int) ([]models.PostListItem, error) {
+	return d.getRandomPosts(ctx, limit, " AND p.guild_id IS NOT NULL")
+}
+
+// getRandomPosts 随机帖子查询的公共实现；scopeWhere 为追加的空间过滤条件（空串表示不限）。
+func (d *DB) getRandomPosts(ctx context.Context, limit int, scopeWhere string) ([]models.PostListItem, error) {
 	if limit < 1 || limit > 200 {
 		limit = 200
 	}
@@ -154,7 +179,7 @@ func (d *DB) GetRandomPosts(ctx context.Context, limit int) ([]models.PostListIt
 		FROM posts p JOIN users u ON p.user_id = u.id LEFT JOIN guilds g ON g.id = p.guild_id
 		LEFT JOIN guild_members ugm ON ugm.user_id = p.user_id
 		LEFT JOIN guilds ug ON ug.id = ugm.guild_id
-		WHERE p.status = 1 AND p.published_at <= NOW() ORDER BY RANDOM() LIMIT $1`, limit)
+		WHERE p.status = 1 AND p.published_at <= NOW()`+scopeWhere+` ORDER BY RANDOM() LIMIT $1`, limit)
 	if err != nil {
 		return nil, err
 	}

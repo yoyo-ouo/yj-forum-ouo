@@ -549,6 +549,19 @@ func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articl
 		return nil, false, err
 	}
 	defer rows.Close()
+	items, err := scanFeedRows(rows)
+	if err != nil {
+		return nil, false, err
+	}
+	hasMore := len(items) > pageSize
+	if hasMore {
+		items = items[:pageSize]
+	}
+	return items, hasMore, nil
+}
+
+// scanFeedRows 扫描信息流投影（feedPostSelect / feedArticleSelect）的行集。
+func scanFeedRows(rows pgx.Rows) ([]models.FeedItem, error) {
 	items := []models.FeedItem{}
 	for rows.Next() {
 		var it models.FeedItem
@@ -559,7 +572,7 @@ func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articl
 			&it.GuildID, &it.GuildName, &it.GuildThemeColor,
 			&it.UserGuildName, &it.UserGuildThemeColor, &it.UserIsLeader,
 			&authorID, &authorName, &authorAvatar, &it.CommentCount, &it.ParticipantsCount); err != nil {
-			return nil, false, err
+			return nil, err
 		}
 		it.CreatedAt = createdAt
 		it.UpdatedAt = updatedAt
@@ -569,6 +582,29 @@ func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articl
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// ListArticles 会馆文章列表（全部会馆，按发布时间倒序），供「查看全部」页使用。
+// 排序复用 idx_guild_articles_published_at；当前文章量级较小，暂用 OFFSET 分页
+// （定时发布到点可见时可能与前一页少量重叠，后续量级上来再换 (published_at,id) 游标）。
+func (d *DB) ListArticles(ctx context.Context, page, pageSize int) ([]models.FeedItem, bool, error) {
+	if page < 1 {
+		page = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 20
+	}
+	rows, err := d.Query(ctx, feedArticleSelect+" WHERE a.published_at <= NOW() ORDER BY a.published_at DESC, a.created_at DESC, a.id DESC LIMIT $1 OFFSET $2",
+		pageSize+1, (page-1)*pageSize)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	items, err := scanFeedRows(rows)
+	if err != nil {
 		return nil, false, err
 	}
 	hasMore := len(items) > pageSize
@@ -576,6 +612,19 @@ func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articl
 		items = items[:pageSize]
 	}
 	return items, hasMore, nil
+}
+
+// ListRandomArticles 随机会馆文章（候选池由调用方缓存后打乱）。
+func (d *DB) ListRandomArticles(ctx context.Context, limit int) ([]models.FeedItem, error) {
+	if limit < 1 || limit > 200 {
+		limit = 200
+	}
+	rows, err := d.Query(ctx, feedArticleSelect+" WHERE a.published_at <= NOW() ORDER BY RANDOM() LIMIT $1", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanFeedRows(rows)
 }
 
 // ListGuildFeed 会馆信息流：帖子 + 文章按时间倒序；category 非空时仅帖子。

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"math/rand"
 	"net/http"
 	"strconv"
 	"strings"
@@ -241,6 +242,101 @@ func (h *GuildsHandler) GlobalFeed(c *gin.Context) {
 	h.Cache.Posts.Set(key, resp, 30*time.Second)
 	c.Header("X-Cache", "MISS")
 	c.JSON(http.StatusOK, resp)
+}
+
+// ---- GET /ov2/api/guilds/posts ----
+
+// ListGuildPosts 全部会馆帖子（/guilds/posts 资源集合，分页）。
+func (h *GuildsHandler) ListGuildPosts(c *gin.Context) {
+	page, pageSize := feedPage(c)
+	category := strings.TrimSpace(c.Query("category"))
+	key := "guilds:posts:list:" + itoa(page) + ":" + itoa(pageSize) + ":" + category
+	if v, ok := h.Cache.Posts.Get(key); ok {
+		c.Header("X-Cache", "HIT")
+		c.JSON(http.StatusOK, v)
+		return
+	}
+	posts, err := h.DB.ListGuildPosts(c.Request.Context(), page, pageSize+1, category)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
+		return
+	}
+	hasMore := len(posts) > pageSize
+	if hasMore {
+		posts = posts[:pageSize]
+	}
+	resp := gin.H{"success": true, "posts": posts, "has_more": hasMore, "page": page, "page_size": pageSize}
+	h.Cache.Posts.Set(key, resp, 30*time.Second)
+	c.Header("X-Cache", "MISS")
+	c.JSON(http.StatusOK, resp)
+}
+
+// ---- GET /ov2/api/articles ----
+
+// ListArticles 会馆文章列表（全部会馆，按发布时间倒序）；供首页「查看全部」页使用。
+func (h *GuildsHandler) ListArticles(c *gin.Context) {
+	// 文章列表固定页大小（忽略用户传入 page_size，避免缓存键被任意值撑大）
+	const articlePageSize = 12
+	page, _ := feedPage(c)
+	// 文章量级较小，OFFSET 分页够用；仍限制页码避免极端深分页全表扫描。
+	if page > 200 {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "页码超出范围"})
+		return
+	}
+	key := "articles:list:" + itoa(page)
+	if v, ok := h.Cache.Posts.Get(key); ok {
+		c.Header("X-Cache", "HIT")
+		c.JSON(http.StatusOK, v)
+		return
+	}
+	items, hasMore, err := h.DB.ListArticles(c.Request.Context(), page, articlePageSize)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
+		return
+	}
+	resp := gin.H{"success": true, "items": items, "has_more": hasMore, "page": page, "page_size": articlePageSize}
+	h.Cache.Posts.Set(key, resp, 30*time.Second)
+	c.Header("X-Cache", "MISS")
+	c.JSON(http.StatusOK, resp)
+}
+
+// ---- GET /ov2/api/articles/random ----
+
+// randomArticlePoolKey 随机文章候选池（缓存 60s，避免每次请求都全表 ORDER BY RANDOM）。
+const randomArticlePoolKey = "articles:random:pool"
+
+// RandomArticles 随机会馆文章（候选池内打乱后取 limit 条；limit 默认 12，上限 50）。
+func (h *GuildsHandler) RandomArticles(c *gin.Context) {
+	limit := 12
+	if v, err := strconv.Atoi(c.Query("limit")); err == nil && v > 0 {
+		limit = v
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	var pool []models.FeedItem
+	if v, ok := h.Cache.Posts.Get(randomArticlePoolKey); ok {
+		if cached, ok := v.([]models.FeedItem); ok {
+			pool = cached
+		}
+	}
+	if pool == nil {
+		items, err := h.DB.ListRandomArticles(c.Request.Context(), 200)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
+			return
+		}
+		pool = items
+		// 空池也缓存，避免无文章时反复打 DB
+		h.Cache.Posts.Set(randomArticlePoolKey, pool, 60*time.Second)
+	}
+	out := make([]models.FeedItem, len(pool))
+	copy(out, pool)
+	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "items": out})
 }
 
 // ---- GET /ov2/api/articles/:id ----

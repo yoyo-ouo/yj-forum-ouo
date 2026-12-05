@@ -231,7 +231,7 @@ func (h *PostsHandler) PublishDraft(c *gin.Context) {
 		h.awardPostSpirit(c.Request.Context(), uid, postID)
 	}
 	h.Cache.Posts.DeletePrefix("posts:list:")
-	h.Cache.Posts.Delete(randomPoolKey)
+	h.Cache.Posts.DeletePrefix("posts:random:pool")
 	h.invalidateFeedCaches()
 	h.Cache.Search.DeletePrefix("search:")
 	c.JSON(http.StatusCreated, gin.H{"success": true, "id": postID})

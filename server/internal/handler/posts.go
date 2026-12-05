@@ -6,6 +6,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -56,12 +57,17 @@ func (h *PostsHandler) List(c *gin.Context) {
 		c.JSON(http.StatusOK, v)
 		return
 	}
-	posts, err := h.DB.GetPostList(c.Request.Context(), page, pageSize, category)
+	// 多取一条探测 has_more
+	posts, err := h.DB.GetPostList(c.Request.Context(), page, pageSize+1, category)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
 	}
-	resp := gin.H{"success": true, "posts": posts, "page": page, "page_size": pageSize}
+	hasMore := len(posts) > pageSize
+	if hasMore {
+		posts = posts[:pageSize]
+	}
+	resp := gin.H{"success": true, "posts": posts, "has_more": hasMore, "page": page, "page_size": pageSize}
 	h.Cache.Posts.Set(key, resp, 30*time.Second)
 	c.Header("X-Cache", "MISS")
 	c.JSON(http.StatusOK, resp)
@@ -69,42 +75,75 @@ func (h *PostsHandler) List(c *gin.Context) {
 
 // ---- GET /ov2/api/posts/random ----
 
-// randomPoolKey 随机推荐候选池（缓存 60s，避免每次请求都全表 ORDER BY RANDOM）。
-const randomPoolKey = "posts:random:pool"
+// 随机推荐候选池缓存键（按空间分别缓存 60s，避免每次请求都全表 ORDER BY RANDOM）。
+const (
+	randomPoolKey       = "posts:random:pool"
+	randomPoolPublicKey = "posts:random:pool:public"
+	randomPoolGuildKey  = "posts:random:pool:guild"
+)
 
 // randomPoolSize 候选池大小；每次响应从中随机取 100 条（首页「继续加载」重复调用）。
 const randomPoolSize = 200
 
-// Random 随机推荐（每次 100 条）。
-// 候选池按 60s 缓存：池内随机打乱后取前 100；既保持「每次都是随机顺序」，又把全表排序压到分钟级一次。
+// Random 随机推荐（默认最多 100 条，可用 limit 缩小）。scope=all（默认）/public/guild。
+// 候选池按 scope 分别缓存 60s：池内随机打乱后取前 limit；既保持「每次都是随机顺序」，又把全表排序压到分钟级一次。
 func (h *PostsHandler) Random(c *gin.Context) {
+	// 调用方可按需限制条数（首页只渲染少量卡片时避免下发整池大 payload）
+	limit := 100
+	if v, err := strconv.Atoi(c.Query("limit")); err == nil && v > 0 {
+		if v > 100 {
+			v = 100
+		}
+		limit = v
+	}
+	scope := c.DefaultQuery("scope", "all")
+	poolKey := randomPoolKey
+	var fetch func() ([]models.PostListItem, error)
+	switch scope {
+	case "public":
+		poolKey = randomPoolPublicKey
+		fetch = func() ([]models.PostListItem, error) {
+			return h.DB.GetRandomPublicPosts(c.Request.Context(), randomPoolSize)
+		}
+	case "guild":
+		poolKey = randomPoolGuildKey
+		fetch = func() ([]models.PostListItem, error) {
+			return h.DB.GetRandomGuildPosts(c.Request.Context(), randomPoolSize)
+		}
+	default:
+		scope = "all"
+		fetch = func() ([]models.PostListItem, error) {
+			return h.DB.GetRandomPosts(c.Request.Context(), randomPoolSize)
+		}
+	}
+
 	var (
 		pool  []models.PostListItem
 		found bool
 	)
-	if v, ok := h.Cache.Posts.Get(randomPoolKey); ok {
+	if v, ok := h.Cache.Posts.Get(poolKey); ok {
 		if cached, ok := v.([]models.PostListItem); ok {
 			pool, found = cached, true
 		}
 	}
 	if !found {
-		posts, err := h.DB.GetRandomPosts(c.Request.Context(), randomPoolSize)
+		posts, err := fetch()
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 			return
 		}
 		pool = posts
 		// 池为空也缓存，避免空库/全定时未发布时反复打 DB
-		h.Cache.Posts.Set(randomPoolKey, pool, 60*time.Second)
+		h.Cache.Posts.Set(poolKey, pool, 60*time.Second)
 	}
 	// 复制后打乱，避免并发请求互相修改共享切片顺序
 	out := make([]models.PostListItem, len(pool))
 	copy(out, pool)
 	rand.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
-	if len(out) > 100 {
-		out = out[:100]
+	if len(out) > limit {
+		out = out[:limit]
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "posts": out})
+	c.JSON(http.StatusOK, gin.H{"success": true, "scope": scope, "posts": out})
 }
 
 // ---- GET /ov2/api/posts/picker-defaults ----
@@ -268,7 +307,7 @@ func (h *PostsHandler) Create(c *gin.Context) {
 		h.awardPostSpirit(c.Request.Context(), uid, postID)
 	}
 	h.Cache.Posts.DeletePrefix("posts:list:")
-	h.Cache.Posts.Delete(randomPoolKey)
+	h.Cache.Posts.DeletePrefix("posts:random:pool")
 	h.invalidateFeedCaches()
 	c.JSON(http.StatusCreated, gin.H{"success": true, "id": postID})
 }
@@ -324,7 +363,7 @@ func (h *PostsHandler) ProcessScheduledPublishes(ctx context.Context) {
 	}
 	// 定时帖转为可见：失效帖子列表、信息流、搜索与单帖详情缓存
 	h.Cache.Posts.DeletePrefix("posts:list:")
-	h.Cache.Posts.Delete(randomPoolKey)
+	h.Cache.Posts.DeletePrefix("posts:random:pool")
 	h.invalidateFeedCaches()
 	h.Cache.Search.DeletePrefix("search:")
 	for _, p := range pending {
@@ -343,6 +382,8 @@ func (h *PostsHandler) invalidatePostDetail(postID string) {
 // 信息流本身 TTL 30s，这里保证发帖/删帖/点赞后立刻能看到变化。
 func (h *PostsHandler) invalidateFeedCaches() {
 	h.Cache.Posts.DeletePrefix("feed:")
+	// 榜单（帖子热榜/用户榜）也会随发帖、删帖、封号变化
+	h.Cache.Posts.DeletePrefix("rankings:home:")
 }
 
 // ---- GET /ov2/api/posts/:id ----
@@ -456,7 +497,7 @@ func (h *PostsHandler) Like(c *gin.Context) {
 	}
 	h.invalidatePostDetail(id)
 	h.Cache.Posts.DeletePrefix("posts:list:")
-	h.Cache.Posts.Delete(randomPoolKey)
+	h.Cache.Posts.DeletePrefix("posts:random:pool")
 	h.invalidateFeedCaches()
 	c.JSON(http.StatusOK, gin.H{"success": true, "liked": liked, "likes": likes})
 }
@@ -531,7 +572,7 @@ func (h *PostsHandler) Delete(c *gin.Context) {
 	}
 	h.invalidatePostDetail(id)
 	h.Cache.Posts.DeletePrefix("posts:list:")
-	h.Cache.Posts.Delete(randomPoolKey)
+	h.Cache.Posts.DeletePrefix("posts:random:pool")
 	h.invalidateFeedCaches()
 	c.JSON(http.StatusOK, gin.H{"success": true})
 }

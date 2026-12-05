@@ -18,7 +18,7 @@ export default function PostCard({
   showTime?: boolean;
   showSpace?: boolean;
 }) {
-  const summary = (post.summary || "").replace(/<[^>]+>/g, "").substring(0, 100);
+  const summary = (post.summary || "").replace(/<[^>]+>/g, "").substring(0, 180);
   const isDraft = !!post.is_draft;
   const href = isDraft ? `/post/create?draft=${encodeURIComponent(post.id)}` : `/post/${post.id}`;
   const timeText = isDraft ? `编辑于 ${timeAgo(post.updated_at || post.created_at)}` : timeAgo(post.created_at);
@@ -49,7 +49,7 @@ export default function PostCard({
         <h3 className="post-card-title">{post.title.trim() || (isDraft ? "无标题草稿" : "")}</h3>
         <p className="post-card-summary">
           {summary || (isDraft ? "（还没有写正文）" : "")}
-          {summary.length >= 100 ? "..." : ""}
+          {summary.length >= 180 ? "..." : ""}
         </p>
         <div className="post-card-footer">
           {isDraft ? (

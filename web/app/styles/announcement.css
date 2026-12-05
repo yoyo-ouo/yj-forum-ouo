@@ -1,10 +1,10 @@
 /* ===== 首页公告条（components/AnnouncementBanner.tsx）===== */
-/* 仅首页渲染，位于 Header 与 .home-container 之间；宽度与首页容器对齐 */
+/* 仅首页渲染，位于 Header 与 .home-layout 之间；宽度与首页容器对齐 */
 
 .announcement-wrap {
-    max-width: 800px;
+    max-width: none;
     margin: 0 auto;
-    padding: 16px 20px 0;
+    padding: 12px 24px 0;
     box-sizing: border-box;
 }
 
@@ -16,7 +16,7 @@
     background: var(--color-bg-card);
     border: 1px solid var(--color-border-card);
     border-left: 4px solid var(--color-primary);
-    border-radius: 12px;
+    border-radius: 0;
     box-shadow: 0 2px 10px var(--color-shadow-search);
 }
 
@@ -94,5 +94,12 @@
     .announcement-close {
         width: 24px;
         height: 24px;
+    }
+}
+
+/* 桌面端：右侧为固定的世界频道入口按钮（48px），公告条预留空位 */
+@media (min-width: 701px) {
+    .announcement-wrap {
+        padding-right: 72px;
     }
 }
