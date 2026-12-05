@@ -45,6 +45,31 @@ func TestValidateReportPayload(t *testing.T) {
 	}
 }
 
+func TestShouldTrackPostView(t *testing.T) {
+	cases := []struct {
+		name     string
+		noTrack  bool
+		viewerID string
+		authorID string
+		want     bool
+	}{
+		{"普通读者浏览", false, "U2", "U1", true},
+		{"匿名访客浏览", false, "", "U1", true},
+		{"贴主本人浏览自己的帖子", false, "U1", "U1", false},
+		{"SEO 等服务端拉取", true, "", "U1", false},
+		{"SEO 拉取且作者本人", true, "U1", "U1", false},
+		{"登录访客但作者 ID 为空", false, "U2", "", true},
+		{"作者 ID 为空时不误杀匿名计数", false, "", "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := shouldTrackPostView(tc.noTrack, tc.viewerID, tc.authorID); got != tc.want {
+				t.Fatalf("shouldTrackPostView(%v,%q,%q) = %v, want %v", tc.noTrack, tc.viewerID, tc.authorID, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestIsSelfReport(t *testing.T) {
 	cases := []struct {
 		name     string

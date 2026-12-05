@@ -344,6 +344,7 @@ func (h *PostsHandler) invalidateFeedCaches() {
 
 // Detail 帖子详情（匿名缓存 post:detail:ID；登录用户实时返回含个人状态）。
 // track=0：SEO 等服务端拉取不计数、只读匿名缓存不写入；其余请求同一访客同帖 30 分钟内只计一次（匿名按 IP / 登录按 uid）。
+// 贴主本人查看自己的帖子不计数：浏览量只反映「别人读过」，作者反复打开检查排版/回帖不应虚增。
 func (h *PostsHandler) Detail(c *gin.Context) {
 	id := c.Param("id")
 	me := currentUserFromCookie(c, h.Sessions)
@@ -373,7 +374,7 @@ func (h *PostsHandler) Detail(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "帖子不存在"})
 		return
 	}
-	if !noTrack {
+	if shouldTrackPostView(noTrack, me, post.UserID) {
 		// 同一访客同帖 30 分钟内只计一次（匿名按 IP / 登录按 uid；进程内近似去重，容忍 NAT 与多实例误差）
 		voterKey := "ip:" + c.ClientIP()
 		if me != "" {
@@ -415,6 +416,16 @@ func (h *PostsHandler) Detail(c *gin.Context) {
 		c.Header("X-Cache", "BYPASS")
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// shouldTrackPostView 判断本次详情请求是否应计入浏览量。
+// track=0 的服务端拉取（SEO 等）不计数；能识别出访客就是作者本人时也不计数。
+// 匿名访客无法识别身份，仍按普通访客计数；作者 ID 为空（异常数据）时不误杀正常计数。
+func shouldTrackPostView(noTrack bool, viewerID, authorID string) bool {
+	if noTrack {
+		return false
+	}
+	return authorID == "" || viewerID != authorID
 }
 
 // ---- POST /ov2/api/posts/:id/like ----
