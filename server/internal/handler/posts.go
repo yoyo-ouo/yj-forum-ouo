@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -34,6 +35,10 @@ type PostsHandler struct {
 	Sessions *auth.SessionManager
 	Media    *media.Service
 	Altcha   *altcha.Service // nil 安全：未注入时跳过 ALTCHA 校验
+
+	// 搜索日志异步写入：有界队列 + 单 worker，避免每个搜索请求直接写库。
+	searchLogOnce sync.Once
+	searchLogCh   chan searchLogEntry
 }
 
 // ---- GET /ov2/api/posts ----

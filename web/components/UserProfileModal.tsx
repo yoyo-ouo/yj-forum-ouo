@@ -30,6 +30,7 @@ export default function UserProfileModal({
   const [mode, setMode] = useState<"detail" | "edit">(initialMode);
   const [name, setName] = useState(profile.name || "");
   const [intro, setIntro] = useState(profile.intro || "");
+  const [region, setRegion] = useState(profile.region || "");
   const [avatar, setAvatar] = useState(profile.avatar || "");
   const [avatarTab, setAvatarTab] = useState<"url" | "upload">("url");
   const [gender, setGender] = useState<number>(profile.gender ?? 0);
@@ -89,6 +90,7 @@ export default function UserProfileModal({
     const payload: Record<string, unknown> = {};
     if (cleanName !== profile.name) payload.Name = cleanName;
     if (intro !== (profile.intro || "")) payload.intro = intro;
+    if (region.trim() !== (profile.region || "")) payload.region = region.trim();
     if (gender !== (profile.gender ?? 0)) payload.gender = gender;
     if (bd !== (profile.age || "")) payload.age = bd;
     const avatarVal = avatar.trim();
@@ -146,6 +148,7 @@ export default function UserProfileModal({
             <div className="profile-detail-row"><span className="label">用户名</span><span className="value Username">{profile.name}</span></div>
             <div className="profile-detail-row"><span className="label">年龄</span><span className="value">{ageDisplay(profile.age)}</span></div>
             <div className="profile-detail-row"><span className="label">性别</span><span className="value">{profile.gender === 1 ? "男" : profile.gender === 2 ? "女" : "保密"}</span></div>
+            <div className="profile-detail-row"><span className="label">地区</span><span className="value">{profile.region || "-"}</span></div>
             <div className="profile-detail-row"><span className="label">注册时间</span><span className="value">{profile.created_at ? new Date(profile.created_at).toLocaleDateString("zh-CN") : "-"}</span></div>
           </div>
         </>
@@ -205,6 +208,17 @@ export default function UserProfileModal({
               <div className="profile-edit-group">
                 <label>简介</label>
                 <textarea className="profile-edit-input profile-edit-textarea" value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} placeholder="这个人很懒，什么都没留下~" maxLength={200} />
+              </div>
+              <div className="profile-edit-group">
+                <label>地区</label>
+                <input
+                  className="profile-edit-input"
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  maxLength={50}
+                  placeholder="例如：龙游、兰溪"
+                />
+                <div className="profile-edit-hint">常驻地区（公开）：现实城市或作品地名均可，50 字以内，可留空</div>
               </div>
               <div className="profile-edit-group">
                 <label>性别</label>

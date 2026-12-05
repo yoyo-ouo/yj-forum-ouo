@@ -120,6 +120,13 @@
     color: var(--color-primary, #3b82f6);
 }
 
+.profile-edit-hint {
+  margin-top: 5px;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
 .user-profile-intro {
     margin: 0 0 12px 0;
     color: var(--color-text-secondary);

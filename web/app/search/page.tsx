@@ -9,6 +9,8 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ListLoading, ListEmpty, LoadMoreButton } from "@/components/ui/ListState";
 import { guildApi, miscApi, ArticleSearchItem, Post, UserBrief } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
+import SearchSuggestPanel from "@/components/search/SearchSuggestPanel";
+import { pushSearchHistory } from "@/lib/search-history";
 
 function SearchInner() {
   const params = useSearchParams();
@@ -16,6 +18,8 @@ function SearchInner() {
   // 已提交（URL 中）的搜索词：文章结果以它为准（输入框实时值不触发请求）
   const urlKw = (params.get("k") || "").trim();
   const [kw, setKw] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<"all" | "posts" | "users" | "articles">("all");
   const [posts, setPosts] = useState<Post[]>([]);
   const [users, setUsers] = useState<UserBrief[]>([]);
@@ -112,6 +116,16 @@ function SearchInner() {
     const k = kw.trim();
     // 帖子/用户搜索最少 1 个字符（文章搜索结果页内要求 ≥2，见 searchArticles）
     if (k.length < 1) return;
+    pushSearchHistory(k);
+    setSearchOpen(false);
+    router.push(`/search?k=${encodeURIComponent(k)}`);
+  };
+
+  const handlePick = (keyword: string) => {
+    const k = keyword.trim();
+    if (!k) return;
+    setKw(k);
+    setSearchOpen(false);
     router.push(`/search?k=${encodeURIComponent(k)}`);
   };
 
@@ -156,15 +170,25 @@ function SearchInner() {
             type="text"
             id="search-page-input"
             className="search-page-input"
+            ref={searchInputRef}
             placeholder="输入搜索关键词..."
             autoComplete="off"
             value={kw}
             onChange={(e) => setKw(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
+            onFocus={() => setSearchOpen(true)}
           />
           <button type="button" id="search-page-btn" className="search-page-btn" aria-label="搜索" onClick={submit}>
             <i className="fa fa-search"></i>
           </button>
+          <SearchSuggestPanel
+            open={searchOpen}
+            query={kw}
+            variant="page"
+            inputRef={searchInputRef}
+            onPick={handlePick}
+            onSubmit={submit}
+            onClose={() => setSearchOpen(false)}
+          />
         </div>
       </div>
 

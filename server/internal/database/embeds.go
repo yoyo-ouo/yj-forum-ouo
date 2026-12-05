@@ -51,7 +51,8 @@ func (d *DB) GetEmbedPosts(ctx context.Context, ids []string) ([]models.EmbedPos
 		COALESCE(p.category, ''), p.created_at, COALESCE(g.name, '')
 		FROM posts p JOIN users u ON u.id = p.user_id
 		LEFT JOIN guilds g ON g.id = p.guild_id
-		WHERE p.id = ANY($1::text[]) AND p.status = 1 AND p.published_at <= NOW() AND u.is_banned = 0`, ids)
+		WHERE p.id = ANY($1::text[]) AND p.status = 1 AND p.published_at <= NOW()
+			AND u.is_banned = 0 AND u.deleted_at IS NULL`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +82,7 @@ func (d *DB) GetEmbedCharacters(ctx context.Context, ids []string) ([]models.Emb
 			FROM character_sheet_abilities a WHERE a.sheet_id = s.id), '')
 		FROM character_sheets s
 		LEFT JOIN users u ON u.id = s.user_id
-		WHERE s.id = ANY($1::text[]) AND s.status = 1`, ids)
+		WHERE s.id = ANY($1::text[]) AND s.status = 1 AND (s.user_id = '' OR u.deleted_at IS NULL)`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +119,8 @@ func (d *DB) GetEmbedArticles(ctx context.Context, ids []string) ([]models.Embed
 		FROM guild_articles a
 		LEFT JOIN users au ON au.id = a.author_user_id
 		LEFT JOIN guilds g ON g.id = a.guild_id
-		WHERE a.id = ANY($1::text[]) AND a.published_at <= NOW()`, ids)
+		WHERE a.id = ANY($1::text[]) AND a.published_at <= NOW()
+			AND (au.id IS NULL OR au.deleted_at IS NULL)`, ids)
 	if err != nil {
 		return nil, err
 	}

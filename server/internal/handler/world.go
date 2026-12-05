@@ -2,6 +2,7 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"yj-forum/server/internal/auth"
 	"yj-forum/server/internal/config"
 	"yj-forum/server/internal/database"
+	"yj-forum/server/internal/mention"
 	"yj-forum/server/internal/sanitize"
 	"yj-forum/server/internal/sse"
 )
@@ -89,9 +91,19 @@ func (h *WorldHandler) ListMessages(c *gin.Context) {
 	}
 	beforeID := worldParseID(c.Query("before_id"))
 	afterID := worldParseID(c.Query("after_id"))
+	aroundID := worldParseID(c.Query("around_id"))
 	limit := database.NormalizeWorldLimit(worldParseLimit(c.Query("limit")))
 
-	items, hasMore, err := h.DB.ListWorldMessages(c.Request.Context(), beforeID, afterID, limit)
+	var (
+		items   []database.WorldMessage
+		hasMore bool
+		err     error
+	)
+	if aroundID > 0 {
+		items, hasMore, err = h.DB.ListWorldMessagesAround(c.Request.Context(), aroundID, limit)
+	} else {
+		items, hasMore, err = h.DB.ListWorldMessages(c.Request.Context(), beforeID, afterID, limit)
+	}
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
@@ -140,6 +152,10 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 		return
 	}
+	if mention.Count(content) > mention.MaxPerContent {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "最多 @5 位用户"})
+		return
+	}
 	var parentID *int64
 	if req.ParentID != nil && *req.ParentID > 0 {
 		parentID = req.ParentID
@@ -160,6 +176,22 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "发送失败"})
 		return
 	}
+	// @提及：世界频道没有独立路由，通知里带 world_message_id 供前端打开浮窗定位。
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		actorName, actorAvatar := "", ""
+		if u, uerr := h.DB.GetUserByID(ctx, uid); uerr == nil && u != nil {
+			actorName, actorAvatar = u.Name, u.Avatar
+		}
+		notifyMentions(ctx, h.DB, mentionNotifyParams{
+			ActorID: uid, ActorName: actorName, ActorAvatar: actorAvatar,
+			Kind: "world", TargetID: strconv.FormatInt(id, 10), Content: content,
+			Excerpt:      truncateRunes(sanitize.StripTagsAndTrim(content), 200),
+			DedupePrefix: "mention_world", CreatedAt: time.Now().UTC(),
+		})
+	}()
+
 	// 创建响应同样附带 parent 摘要（与列表/SSE 保持一致；无引用时为 null）。
 	resp := gin.H{"success": true, "id": id, "parent": nil}
 	if parentID != nil {

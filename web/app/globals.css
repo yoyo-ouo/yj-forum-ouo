@@ -28,6 +28,9 @@
 @import "./styles/home.css";
 @import "./styles/forum-common.css";
 @import "./styles/search-page.css";
+@import "./styles/search-suggest.css";
+@import "./styles/mention.css";
+@import "./styles/newspaper.css";
 @import "./styles/post-detail.css";
 @import "./styles/post-comments.css";
 @import "./styles/forum-publish.css";

@@ -213,6 +213,7 @@ export default function CommentSection({
             placeholder={replyTo ? `回复 ${replyTo.name}…` : "写下你的评论…"}
             editorRef={editorRef}
             submitting={submitting}
+            allowMentions
             captcha
           />
         </div>

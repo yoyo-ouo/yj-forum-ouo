@@ -30,6 +30,7 @@ type apiHandlers struct {
 	embedsH                *EmbedsHandler
 	guidesH                *GuidesHandler
 	characterH             *CharacterSheetsHandler
+	newspaperH             *NewspaperHandler
 	captchaH               *CaptchaHandler
 	siteFeatureH           *SiteFeatureHandlers
 	messagesH              *MessageHandler
@@ -94,6 +95,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	embedsH := &EmbedsHandler{DB: db}
 	guidesH := &GuidesHandler{DB: db}
 	characterH := &CharacterSheetsHandler{DB: db, Sessions: sessions}
+	newspaperH := &NewspaperHandler{DB: db, Altcha: altchaSvc}
 
 	hub := sse.NewHub()
 	SetMessageHub(hub)
@@ -110,6 +112,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 		authH: authH, postsH: postsH, miscH: miscH, accountH: accountH,
 		siteH: siteH, guildsH: guildsH, mediaH: mediaH, embedsH: embedsH, guidesH: guidesH,
 		characterH: characterH,
+		newspaperH: newspaperH,
 		captchaH:   captchaH, siteFeatureH: siteFeatureH, messagesH: messagesH, worldH: worldH,
 		// 邮箱换绑两步验证共用同一 IP 频控桶（两侧使用同一实例才能共享计数）
 		emailChangeVerifyLimit: middleware.RateLimit("email_change_verify", 15, 5*time.Minute),
@@ -136,6 +139,7 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	authH, postsH, miscH, accountH := h.authH, h.postsH, h.miscH, h.accountH
 	siteH, guildsH, mediaH, embedsH, guidesH := h.siteH, h.guildsH, h.mediaH, h.embedsH, h.guidesH
 	characterH := h.characterH
+	newspaperH := h.newspaperH
 
 	api.GET("/healthz", func(c *gin.Context) {
 		c.JSON(200, gin.H{"ok": true, "service": "yj-forum"})
@@ -218,7 +222,22 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 	api.GET("/articles/:id", guildsH.Article)
 
 	// ---- 搜索 ----
-	api.GET("/search", postsH.Search)
+	api.GET("/search", authH.OptionalAuth(), middleware.RateLimit("search", 60, time.Minute), postsH.Search)
+	api.GET("/search/hot", middleware.RateLimit("search_hot", 120, time.Minute), postsH.SearchHot)
+	api.GET("/search/suggest", middleware.RateLimit("search_suggest", 240, time.Minute), postsH.SearchSuggest)
+
+	// ---- 论坛报 ----
+	api.GET("/newspaper/issues", newspaperH.ListIssues)
+	api.GET("/newspaper/issues/:id", newspaperH.IssueDetail)
+	// 投稿限流（L-05）：现有 RateLimit 中间件在进入 handler 前就计数，无法区分成功/失败，
+	// 校验失败、ALTCHA 失败、幂等 409 冲突、网络重试都会被计入；旧的 3 次/24h 会让正常用户
+	// 改几次稿就被锁死。若要做到「成功后才计数」需要中间件支持延迟记账（本次不引入），
+	// 因此改为较宽松的 10 次/24h，并给更新/撤回各加独立的 30 次/小时限流避免刷写放大。
+	api.POST("/newspaper/submissions", authH.AuthRequired(), middleware.RateLimit("newspaper_submit", 10, 24*time.Hour), newspaperH.CreateSubmission)
+	api.GET("/newspaper/submissions/mine", authH.AuthRequired(), newspaperH.MySubmissions)
+	api.GET("/newspaper/submissions/:id", authH.AuthRequired(), newspaperH.MySubmissionDetail)
+	api.PUT("/newspaper/submissions/:id", authH.AuthRequired(), middleware.RateLimit("newspaper_submit_update", 30, time.Hour), newspaperH.UpdateSubmission)
+	api.POST("/newspaper/submissions/:id/withdraw", authH.AuthRequired(), middleware.RateLimit("newspaper_submit_withdraw", 30, time.Hour), newspaperH.WithdrawSubmission)
 
 	// ---- 指南（公开读取）----
 	api.GET("/guides", guidesH.List)

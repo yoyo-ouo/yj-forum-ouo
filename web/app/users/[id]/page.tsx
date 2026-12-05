@@ -17,6 +17,7 @@ import { useToast } from "@/components/Toast";
 import CharacterSheetSection from "@/components/character/CharacterSheetSection";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { userApi, postApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem, LikeItem, ApiException, GuildMembership } from "@/lib/api";
+import { newspaperApi, type NewspaperSubmission } from "@/lib/api/newspaper";
 import { ageDisplay, contrastText, isScheduledPost, themeColor } from "@/lib/constants";
 import { useStore } from "@/lib/store";
 
@@ -25,6 +26,25 @@ function fmtDate(v?: string) {
   const d = new Date(v);
   if (isNaN(d.getTime())) return "-";
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function newspaperStatus(s: NewspaperSubmission): { label: string; cls: string; note?: string } {
+  if (s.status === 0) return { label: "待审核", cls: "np-st-pending" };
+  if (s.status === 2) return { label: "未通过", cls: "np-st-rejected", note: s.review_note || "可修改后重新投稿" };
+  if (s.status === 3) return { label: "已撤回", cls: "np-st-withdrawn" };
+  if (s.issue) {
+    if (s.issue.status === 1) return { label: `已发布 · 第 ${s.issue.issue_no} 期`, cls: "np-st-published" };
+    if (s.issue.status === 0) return { label: `已编排进第 ${s.issue.issue_no} 期 · 等待发布`, cls: "np-st-approved" };
+    return { label: `第 ${s.issue.issue_no} 期已下架`, cls: "np-st-withdrawn" };
+  }
+  return { label: "已过审 · 等待期刊发布", cls: "np-st-approved" };
+}
+
+function daysSince(iso?: string): number {
+  if (!iso) return 0;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return 0;
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 
 /** Asia/Shanghai 日期 YYYY-MM-DD（签到初始态与 last_sign_in 比对，与服务端签到日界一致） */
@@ -81,7 +101,11 @@ export default function UserPage() {
   // 移动端「编辑」按钮：直接打开编辑态；点名字/资料仍打开详情态
   const [profileModalEdit, setProfileModalEdit] = useState(false);
   const [showEmailChange, setShowEmailChange] = useState(false);
-  const [activeTab, setActiveTab] = useState<"posts" | "comments" | "likes">("posts");
+  const [activeTab, setActiveTab] = useState<"posts" | "comments" | "likes" | "submissions">("posts");
+  const [submissions, setSubmissions] = useState<NewspaperSubmission[] | null>(null);
+  const [submissionsError, setSubmissionsError] = useState("");
+  const [submissionsLoading, setSubmissionsLoading] = useState(false);
+  const submissionsInFlightRef = useRef(false);
   const [postView, setPostView] = useState<"posts" | "favorites" | "drafts">("posts");
   const [comments, setComments] = useState<ReplyItem[] | null>(null);
   const [commentsHasMore, setCommentsHasMore] = useState(false);
@@ -97,6 +121,38 @@ export default function UserPage() {
   const draftConfirmTimerRef = useRef<number | null>(null);
   // 谁赞了我（仅本人）：cursor 分页
   const [likes, setLikes] = useState<LikeItem[] | null>(null);
+
+  const loadSubmissions = useCallback(async () => {
+    if (submissionsInFlightRef.current) return;
+    submissionsInFlightRef.current = true;
+    setSubmissionsLoading(true);
+    setSubmissionsError("");
+    try {
+      const r = await newspaperApi.mine(1, 50);
+      setSubmissions(r.items || []);
+    } catch (e) {
+      setSubmissions([]);
+      setSubmissionsError(e instanceof ApiException ? e.message : "投稿加载失败");
+    } finally {
+      submissionsInFlightRef.current = false;
+      setSubmissionsLoading(false);
+    }
+  }, []);
+
+  const withdrawSubmission = useCallback(
+    async (id: number) => {
+      if (!window.confirm("确定撤回这篇稿件吗？撤回后可重新投稿。")) return;
+      try {
+        await newspaperApi.withdraw(id);
+        toast("稿件已撤回", "success");
+        setSubmissions(null);
+        await loadSubmissions();
+      } catch (e) {
+        toast(e instanceof ApiException ? e.message : "撤回失败", "error");
+      }
+    },
+    [loadSubmissions, toast]
+  );
   const [likesCursor, setLikesCursor] = useState("");
   const [likesHasMore, setLikesHasMore] = useState(false);
   const [likesLoading, setLikesLoading] = useState(false);
@@ -447,6 +503,16 @@ export default function UserPage() {
   const isSelfView = userId ? userId === id : isSelf;
   const effectivePostView = isSelfView ? postView : "posts";
 
+  // 审核邮件 / 投稿成功页通过 ?tab=submissions 直达「我的投稿」
+  useEffect(() => {
+    if (!isSelf) return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "submissions") {
+      setActiveTab("submissions");
+      if (submissions === null) void loadSubmissions();
+    }
+  }, [isSelf, loadSubmissions, submissions]);
+
   if (loading) return <div className="loading-text" style={{ padding: 40 }}>加载中...</div>;
   if (!profile) return <div className="loading-text" style={{ padding: 40 }}>用户不存在</div>;
 
@@ -500,6 +566,11 @@ export default function UserPage() {
               <span className="user-meta-item user-meta-clickable" id="user-profile-age" title="点击查看详情" onClick={() => setShowProfileModal(true)}>
                 <i className="fa fa-birthday-cake"></i> {ageDisplay(profile.age)}
               </span>
+              {profile.region && (
+                <span className="user-meta-item user-meta-clickable" id="user-profile-region" title="点击查看详情" onClick={() => setShowProfileModal(true)}>
+                  <i className="fa fa-map-marker"></i> {profile.region}
+                </span>
+              )}
               {profile.email_verified === 1 ? (
                 <span className="user-meta-item email-verified-badge" id="user-profile-email-verified-meta" title="邮箱已验证">
                   <i className="fa fa-envelope"></i> 已验证
@@ -628,6 +699,18 @@ export default function UserPage() {
               }}
             >
               <i className="fa fa-thumbs-up"></i> 谁赞了我
+            </button>
+          )}
+          {isSelf && (
+            <button
+              className={`profile-tab ${activeTab === "submissions" ? "active" : ""}`}
+              data-tab="submissions"
+              onClick={() => {
+                setActiveTab("submissions");
+                if (submissions === null) void loadSubmissions();
+              }}
+            >
+              <i className="fa fa-newspaper-o"></i> 我的投稿
             </button>
           )}
           {isSelf && (
@@ -899,7 +982,7 @@ export default function UserPage() {
               </>
             )}
           </div>
-        ) : (
+        ) : visibleTab === "likes" ? (
           <div className="user-comments-list">
             {likes === null ? (
               <p className="loading-text">加载中...</p>
@@ -971,6 +1054,77 @@ export default function UserPage() {
                   </div>
                 )}
               </>
+            )}
+          </div>
+        ) : (
+          <div
+            style={{
+              background: "var(--color-bg-card)",
+              border: "1px solid var(--color-border-card)",
+              borderRadius: 12,
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
+                padding: "14px 16px",
+                borderBottom: "1px solid var(--color-border-divider)",
+              }}
+            >
+              <div style={{ fontSize: 13, fontWeight: 700 }}>我的投稿</div>
+              <div style={{ fontSize: 11.5, color: "var(--color-text-tertiary)" }}>
+                过审只代表稿件可用，正式内容会在期刊发布时公开
+              </div>
+              <Link className="np-btn primary" style={{ marginLeft: "auto" }} href="/newspaper/submit">
+                新建投稿
+              </Link>
+            </div>
+            {submissionsLoading && submissions === null ? (
+              <p className="loading-text" style={{ padding: 18 }}>加载中...</p>
+            ) : submissionsError ? (
+              <p className="loading-text" style={{ padding: 18 }}>
+                {submissionsError}{" "}
+                <button type="button" className="user-likes-retry" onClick={() => void loadSubmissions()}>
+                  重试
+                </button>
+              </p>
+            ) : !submissions || submissions.length === 0 ? (
+              <p className="loading-text" style={{ padding: 18 }}>
+                还没有投稿。{" "}
+                <Link className="np-btn" href="/newspaper/submit">去投一篇</Link>
+              </p>
+            ) : (
+              submissions.map((s) => {
+                const st = newspaperStatus(s);
+                const waitingDays = s.status === 1 && !s.issue ? daysSince(s.updated_at || s.created_at) : 0;
+                return (
+                  <div className="np-sub-row" key={s.id}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="t">{s.title}</div>
+                      <div className="s">
+                        投稿于 {fmtDate(s.created_at)} · 栏目：{s.category}
+                      </div>
+                      {st.note && <div className={`note ${st.cls === "np-st-approved" ? "ok" : ""}`}>{st.note}</div>}
+                      {waitingDays > 30 && <div className="note ok">已等待 {waitingDays} 天</div>}
+                    </div>
+                    <span className={`np-status ${st.cls}`}>{st.label}</span>
+                    {(s.status === 0 || s.status === 2) && (
+                      <Link className="np-btn" href={`/newspaper/submit?edit=${s.id}`}>
+                        修改
+                      </Link>
+                    )}
+                    {(s.status === 0 || s.status === 1) && !s.issue && (
+                      <button type="button" className="np-btn" onClick={() => void withdrawSubmission(s.id)}>
+                        撤回
+                      </button>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         )}

@@ -20,6 +20,7 @@ func TestRegisterMessageRoutes(t *testing.T) {
 		"GET /ov2/api/messages/likes",
 		"GET /ov2/api/messages/comments",
 		"GET /ov2/api/messages/system",
+		"GET /ov2/api/messages/mentions",
 		"POST /ov2/api/messages/read",
 		"GET /ov2/api/messages/chat",
 		"POST /ov2/api/messages/chat",

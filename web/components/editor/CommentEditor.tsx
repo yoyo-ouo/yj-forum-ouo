@@ -11,12 +11,14 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useToast } from "@/components/Toast";
+import { useStore } from "@/lib/store";
 import Modal from "@/components/ui/Modal";
 import { ApiException, EmbedKind, mediaApi } from "@/lib/api";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
+import { createMentionExtension } from "./mention/mention";
 
 // emoji 面板（由原评论输入框迁入编辑器；Unicode 分类，10 类 / 252 个）
 const EMOJI_CATEGORIES: { name: string; icon: string; emojis: string[] }[] = [
@@ -152,6 +154,7 @@ export default function CommentEditor({
   maxImages = Number.POSITIVE_INFINITY,
   uploadScene = "comment_image",
   allowQuotePicker = true,
+  allowMentions = false,
   captcha = false,
 }: {
   value: string;
@@ -170,10 +173,13 @@ export default function CommentEditor({
   uploadScene?: string;
   /** 是否显示「插入引用」按钮（世界频道不支持引用卡片） */
   allowQuotePicker?: boolean;
+  /** 是否启用 @提及（评论与世界频道启用；管理团队私信不启用） */
+  allowMentions?: boolean;
   /** 是否在发送时自动完成 ALTCHA 人机验证（评论启用；世界频道/私信不启用） */
   captcha?: boolean;
 }) {
   const { toast } = useToast();
+  const { userId } = useStore();
   const [showEmoji, setShowEmoji] = useState(false);
   const [emojiCat, setEmojiCat] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -217,6 +223,7 @@ export default function CommentEditor({
       }),
       ResizableImage,
       EmbedNode,
+      ...(allowMentions ? [createMentionExtension({ currentUserId: userId ?? "" })] : []),
       Placeholder.configure({ placeholder }),
     ],
     content: value,
@@ -478,6 +485,17 @@ export default function CommentEditor({
               </div>
             )}
           </div>
+          {allowMentions && (
+            <button
+              type="button"
+              className="editor-tool"
+              title="提及用户"
+              aria-label="提及用户"
+              onClick={() => editor.chain().focus().insertContent("@").run()}
+            >
+              <i className="fa fa-at"></i>
+            </button>
+          )}
           {allowQuotePicker && (
             <>
               <span className="editor-sep"></span>
@@ -488,10 +506,11 @@ export default function CommentEditor({
                 aria-label="插入引用"
                 onClick={() => setPickerKind("user")}
               >
-                <i className="fa fa-at"></i>
+                <i className="fa fa-quote-left"></i>
               </button>
             </>
           )}
+          {allowMentions && <span className="comment-editor-hint">输入 @ 选择用户才会提醒</span>}
           <span className="comment-editor-count">
             <span className={plainLen > maxChars ? "over" : ""}>{plainLen}</span>/{maxChars}
           </span>

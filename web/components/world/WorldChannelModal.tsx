@@ -290,6 +290,8 @@ export interface WorldChannelModalProps {
   open: boolean;
   /** 关闭回调（桌面 X / ESC / 移动端返回键 / 顶部关闭） */
   onClose: () => void;
+  /** 打开后定位到某条消息（消息中心提及通知用） */
+  focusId?: number;
 }
 
 /**
@@ -297,7 +299,7 @@ export interface WorldChannelModalProps {
  * 桌面为独立浮动窗口（拖拽 + 可缩放 + 位置/尺寸记忆，不阻断底层页面），移动端为底部滑入近全屏。
  * 标题栏可手动切换实时（SSE）/ 轮询（5s GET），选择会持久化。
  */
-export default function WorldChannelModal({ open, onClose }: WorldChannelModalProps) {
+export default function WorldChannelModal({ open, onClose, focusId }: WorldChannelModalProps) {
   const isClient = useIsClient();
   const { user, userId } = useStore();
   const { toast } = useToast();
@@ -358,6 +360,8 @@ export default function WorldChannelModal({ open, onClose }: WorldChannelModalPr
   /** 当前 resize 的 window 级监听清理函数（避免指针移出窗口后丢失 pointerup） */
   const resizeCleanupRef = useRef<(() => void) | null>(null);
   const historyPushedRef = useRef(false);
+  /** 已定位过的 focusId：同一目标只滚动一次，避免新消息到达时把视口拉回 */
+  const focusScrolledRef = useRef<number | null>(null);
 
   const onCloseRef = useRef(onClose);
   const requestCloseRef = useRef<() => void>(() => {});
@@ -448,7 +452,10 @@ export default function WorldChannelModal({ open, onClose }: WorldChannelModalPr
     setLoading(true);
     setError("");
     try {
-      const response = await worldApi.list({ limit: WORLD_PAGE_SIZE });
+      const response = await worldApi.list({
+        limit: WORLD_PAGE_SIZE,
+        aroundId: focusId && focusId > 0 ? focusId : undefined,
+      });
       if (seq !== loadSeqRef.current) return;
       applyInitialPage(response);
     } catch (err) {
@@ -460,7 +467,7 @@ export default function WorldChannelModal({ open, onClose }: WorldChannelModalPr
         setLoading(false);
       }
     }
-  }, [applyInitialPage]);
+  }, [applyInitialPage, focusId]);
 
   /** 向上边界加载 200 条并保持滚动位置 */
   const loadOlder = useCallback(async () => {
@@ -610,6 +617,25 @@ export default function WorldChannelModal({ open, onClose }: WorldChannelModalPr
       setSending(false);
     }
   }, [draft, refreshAfter, scrollToBottom, toast, user]);
+
+  // 提及跳转：列表就绪后滚动到目标消息并短暂高亮；仅当 focusId 首次出现/变化时定位一次
+  useEffect(() => {
+    if (!open) {
+      // 关闭后重置，下次打开同一目标仍能重新定位
+      focusScrolledRef.current = null;
+      return;
+    }
+    if (!focusId || focusScrolledRef.current === focusId) return;
+    const timer = window.setTimeout(() => {
+      const el = scrollRef.current?.querySelector<HTMLElement>(`[data-message-id="${focusId}"]`);
+      if (!el) return; // 目标尚未进入列表：保持未定位，等 messages 更新后再试
+      focusScrolledRef.current = focusId;
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.classList.add("world-msg-focus");
+      window.setTimeout(() => el.classList.remove("world-msg-focus"), 2200);
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [open, focusId, messages]);
 
   // 打开：加载首屏（桌面/移动端一致）
   useEffect(() => {
@@ -1199,6 +1225,7 @@ export default function WorldChannelModal({ open, onClose }: WorldChannelModalPr
             maxImages={WORLD_MAX_IMAGES}
             uploadScene="world_message"
             allowQuotePicker={false}
+            allowMentions
           />
         </div>
 

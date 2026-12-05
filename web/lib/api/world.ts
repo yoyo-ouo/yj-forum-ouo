@@ -35,6 +35,8 @@ export interface WorldMessage {
 export interface WorldListParams {
   beforeId?: number | null;
   afterId?: number | null;
+  /** 以某条消息为锚点加载上下文（消息中心提及通知跳转用） */
+  aroundId?: number | null;
   limit?: number;
 }
 
@@ -107,10 +109,11 @@ export const worldApi = {
    * - `afterId`：该 id 之后的增量（升序，SSE 断线补拉/轮询降级）；
    * - 都不传：最新一页（降序）。
    */
-  list: ({ beforeId, afterId, limit }: WorldListParams = {}) => {
+  list: ({ beforeId, afterId, aroundId, limit }: WorldListParams = {}) => {
     const qs = new URLSearchParams();
     if (beforeId && beforeId > 0) qs.set("before_id", String(Math.floor(beforeId)));
     if (afterId && afterId > 0) qs.set("after_id", String(Math.floor(afterId)));
+    if (aroundId && aroundId > 0) qs.set("around_id", String(Math.floor(aroundId)));
     qs.set("limit", String(normalizeLimit(limit)));
     return request<WorldMessagesResponse>(`/world/messages?${qs.toString()}`);
   },

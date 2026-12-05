@@ -84,9 +84,10 @@ export default function MessageList({
     const budget: Record<FeedItem["kind"], number> = {
       like: unreadSnapshot.likes,
       comment: unreadSnapshot.comments,
+      mention: unreadSnapshot.mentions,
       system: unreadSnapshot.system,
     };
-    const used: Record<FeedItem["kind"], number> = { like: 0, comment: 0, system: 0 };
+    const used: Record<FeedItem["kind"], number> = { like: 0, comment: 0, mention: 0, system: 0 };
     for (const item of items) {
       if (used[item.kind] < budget[item.kind]) set.add(item.key);
       used[item.kind] += 1;

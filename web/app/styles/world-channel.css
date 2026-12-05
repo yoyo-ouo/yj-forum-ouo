@@ -331,6 +331,22 @@
 }
 
 /* 单条消息：左右布局（本人靠右） */
+.world-msg-focus {
+  animation: worldMsgFocus 2.2s ease;
+}
+
+@keyframes worldMsgFocus {
+  0%,
+  100% {
+    background: transparent;
+  }
+  15%,
+  70% {
+    background: rgba(106, 140, 137, 0.18);
+    box-shadow: inset 3px 0 0 var(--color-text-accent);
+  }
+}
+
 .world-msg {
     display: flex;
     align-items: flex-start;

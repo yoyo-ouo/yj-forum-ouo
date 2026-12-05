@@ -8,6 +8,7 @@ import Modal from "./ui/Modal";
 export interface MessageUnread {
   likes: number;
   comments: number;
+  mentions: number;
   system: number;
   chat: number;
 }
@@ -31,7 +32,7 @@ export default function ConsoleModal({
   const router = useRouter();
   const { theme, setTheme } = useStore();
 
-  const unreadTotal = unread ? unread.likes + unread.comments + unread.system + unread.chat : 0;
+  const unreadTotal = unread ? unread.likes + unread.comments + unread.mentions + unread.system + unread.chat : 0;
   const unreadBadge = unreadTotal > 99 ? "99+" : String(unreadTotal);
 
   // 导航类入口：先关闭弹窗再跳转（沿用原下拉逻辑）
@@ -62,6 +63,10 @@ export default function ConsoleModal({
         <button className="console-tile" type="button" onClick={() => go("/guide")}>
           <i className="fa fa-map-o"></i>
           <span>论坛指南</span>
+        </button>
+        <button className="console-tile" type="button" onClick={() => go("/newspaper")}>
+          <i className="fa fa-newspaper-o"></i>
+          <span>论坛报</span>
         </button>
         <button className="console-tile" type="button" onClick={() => go("/download")}>
           <i className="fa fa-download"></i>

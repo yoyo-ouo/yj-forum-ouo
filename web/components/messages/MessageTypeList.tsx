@@ -6,9 +6,10 @@ import type { MessageSummary } from "@/lib/api/messages";
 import { MESSAGE_TYPE_META, MESSAGE_TYPE_ORDER, type MessageType } from "./types";
 
 function unreadOf(type: MessageType, unread: MessageSummary): number {
-  if (type === "all") return unread.likes + unread.comments + unread.system;
+  if (type === "all") return unread.likes + unread.comments + unread.mentions + unread.system;
   if (type === "likes") return unread.likes;
   if (type === "comments") return unread.comments;
+  if (type === "mentions") return unread.mentions;
   if (type === "system") return unread.system;
   return unread.chat;
 }

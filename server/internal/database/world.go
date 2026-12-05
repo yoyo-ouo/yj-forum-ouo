@@ -144,6 +144,28 @@ func (d *DB) ListWorldMessages(ctx context.Context, beforeID, afterID int64, lim
 	return items, hasMore, nil
 }
 
+// ListWorldMessagesAround 以 aroundID 为锚点加载其之前（含自身）的一页消息，
+// 用于消息中心提及通知跳回被 @ 的那条；返回降序与默认列表一致。
+func (d *DB) ListWorldMessagesAround(ctx context.Context, aroundID int64, limit int) ([]WorldMessage, bool, error) {
+	limit = NormalizeWorldLimit(limit)
+	if aroundID <= 0 {
+		return d.ListWorldMessages(ctx, 0, 0, limit)
+	}
+	rows, err := d.Query(ctx, `SELECT `+worldMessageColumns+` FROM world_messages
+		WHERE status = 1 AND id <= $1 ORDER BY id DESC LIMIT $2`, aroundID, limit+1)
+	if err != nil {
+		return nil, false, err
+	}
+	items, hasMore, err := scanWorldMessages(rows, limit)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := d.attachWorldParents(ctx, items); err != nil {
+		return nil, false, err
+	}
+	return items, hasMore, nil
+}
+
 // ListWorldAfterID 增量拉取 id 之后的消息（升序；供 poller / SSE 补发使用）。
 func (d *DB) ListWorldAfterID(ctx context.Context, id int64, limit int) ([]WorldMessage, error) {
 	if id < 0 {

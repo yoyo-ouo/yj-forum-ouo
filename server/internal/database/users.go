@@ -12,12 +12,12 @@ import (
 
 // 注：gender/age/intro/prefix 可为 NULL（历史数据，如个别账号 prefix 未写），读取时统一 COALESCE 兜底；
 // last_sign_in 可空（未签到），扫描后格式化为 YYYY-MM-DD
-const userCols = `id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, deleted_at`
+const userCols = `id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), COALESCE(region, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, deleted_at`
 
 func scanUser(row interface{ Scan(...any) error }) (*models.User, error) {
 	var u models.User
 	var createdAt, lastLogin, lastSignIn *time.Time
-	err := row.Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Spirit, &lastSignIn,
+	err := row.Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Region, &u.Spirit, &lastSignIn,
 		&u.Prefix, &u.IsBanned, &u.EmailVerified, &createdAt, &lastLogin, &u.DeletedAt)
 	if err != nil {
 		return nil, err
@@ -40,9 +40,9 @@ func (d *DB) GetUserByName(ctx context.Context, name string) (*models.User, stri
 	var u models.User
 	var pwd string
 	var createdAt, lastLogin, lastSignIn *time.Time
-	err := d.QueryRow(ctx, `SELECT id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, password
+	err := d.QueryRow(ctx, `SELECT id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), COALESCE(region, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, password
 		FROM users WHERE name=$1`, name).
-		Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Spirit, &lastSignIn,
+		Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Region, &u.Spirit, &lastSignIn,
 			&u.Prefix, &u.IsBanned, &u.EmailVerified, &createdAt, &lastLogin, &pwd)
 	if err != nil {
 		return nil, "", err
@@ -60,9 +60,9 @@ func (d *DB) GetUserByEmail(ctx context.Context, email string) (*models.User, st
 	var u models.User
 	var pwd string
 	var createdAt, lastLogin, lastSignIn *time.Time
-	err := d.QueryRow(ctx, `SELECT id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, password
+	err := d.QueryRow(ctx, `SELECT id, name, avatar, email, COALESCE(gender, 0), COALESCE(age, ''), COALESCE(intro, ''), COALESCE(region, ''), spirit, last_sign_in, COALESCE(prefix, ''), is_banned, email_verified, created_at, last_login, password
 		FROM users WHERE email=$1`, email).
-		Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Spirit, &lastSignIn,
+		Scan(&u.ID, &u.Name, &u.Avatar, &u.Email, &u.Gender, &u.Age, &u.Intro, &u.Region, &u.Spirit, &lastSignIn,
 			&u.Prefix, &u.IsBanned, &u.EmailVerified, &createdAt, &lastLogin, &pwd)
 	if err != nil {
 		return nil, "", err

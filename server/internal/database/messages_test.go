@@ -124,3 +124,16 @@ func TestCommentMessagesCursorPagination(t *testing.T) {
 		t.Fatalf("评论消息总数 = %d，期望 4（3 评论 + 1 回复）", len(ids))
 	}
 }
+
+func TestValidMessageCategory(t *testing.T) {
+	for _, c := range []string{"likes", "comments", "mentions", "system"} {
+		if !ValidMessageCategory(c) {
+			t.Errorf("%q 应为合法分类", c)
+		}
+	}
+	for _, c := range []string{"", "chat", "all", "MENTIONS"} {
+		if ValidMessageCategory(c) {
+			t.Errorf("%q 不应为合法分类", c)
+		}
+	}
+}

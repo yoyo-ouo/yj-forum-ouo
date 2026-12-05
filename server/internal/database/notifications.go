@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,12 +16,13 @@ import (
 
 // 通知类型（消息中心分类映射见 UnreadCounts）。
 const (
-	NotificationPostLike     = "post_like"
-	NotificationCommentLike  = "comment_like"
+	NotificationPostLike      = "post_like"
+	NotificationCommentLike   = "comment_like"
 	NotificationCharacterLike = "character_like"
-	NotificationPostComment  = "post_comment"
-	NotificationCommentReply = "comment_reply"
-	NotificationSystem       = "system"
+	NotificationPostComment   = "post_comment"
+	NotificationCommentReply  = "comment_reply"
+	NotificationMention       = "mention"
+	NotificationSystem        = "system"
 )
 
 // NotificationInput 创建一条站内通知。
@@ -35,6 +37,9 @@ type NotificationInput struct {
 	ContextCommentID string
 	Payload          map[string]any
 	DedupeKey        string
+	// CreatedAt 为空时使用当前时间；评论/世界频道提及应传入内容本身的创建时间，
+	// 保证「列表最新时间」与「已读时间」同源，未读数不会清不掉。
+	CreatedAt time.Time
 }
 
 // normalizeDedupeKey 将去重键限制在列宽 160 内；超长时使用 sha256 摘要，避免截断碰撞。
@@ -52,6 +57,10 @@ func (d *DB) CreateNotificationTx(ctx context.Context, tx pgx.Tx, in Notificatio
 	if in.UserID == "" || in.Type == "" {
 		return 0, false, fmt.Errorf("notification: user_id/type 不能为空")
 	}
+	createdAt := in.CreatedAt
+	if createdAt.IsZero() {
+		createdAt = time.Now().UTC()
+	}
 	payload := []byte("{}")
 	if len(in.Payload) > 0 {
 		payload, err = json.Marshal(in.Payload)
@@ -60,12 +69,12 @@ func (d *DB) CreateNotificationTx(ctx context.Context, tx pgx.Tx, in Notificatio
 		}
 	}
 	err = tx.QueryRow(ctx, `INSERT INTO notifications
-		(user_id, type, actor_id, target_type, target_id, context_post_id, context_comment_id, payload, dedupe_key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
+		(user_id, type, actor_id, target_type, target_id, context_post_id, context_comment_id, payload, dedupe_key, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
 		ON CONFLICT (dedupe_key) WHERE dedupe_key <> '' DO NOTHING
 		RETURNING id`,
 		in.UserID, in.Type, in.ActorID, in.TargetType, in.TargetID, in.ContextPostID, in.ContextCommentID,
-		payload, normalizeDedupeKey(in.DedupeKey)).Scan(&id)
+		payload, normalizeDedupeKey(in.DedupeKey), createdAt).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
 	}
@@ -87,10 +96,11 @@ func (d *DB) CreateNotification(ctx context.Context, in NotificationInput) (int6
 	return id, created, err
 }
 
-// UnreadCounts 消息中心四类未读数。只统计各类 last_read_at 之后产生的消息。
+// UnreadCounts 消息中心未读数。只统计各类 last_read_at 之后产生的消息。
 type UnreadCounts struct {
 	Likes    int `json:"likes"`
 	Comments int `json:"comments"`
+	Mentions int `json:"mentions"`
 	System   int `json:"system"`
 	Chat     int `json:"chat"`
 }
@@ -143,8 +153,11 @@ func (d *DB) UnreadCounts(ctx context.Context, userID string) (UnreadCounts, err
 		+
 		(SELECT COUNT(*) FROM notifications n
 			WHERE n.user_id = $1 AND n.type = 'system'
-			AND n.created_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'system'), `+epoch+`))`,
-		userID).Scan(&counts.Likes, &counts.Comments, &counts.System)
+			AND n.created_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'system'), `+epoch+`)),
+		(SELECT COUNT(*) FROM notifications n
+			WHERE n.user_id = $1 AND n.type = 'mention'
+			AND n.created_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'mentions'), `+epoch+`))`,
+		userID).Scan(&counts.Likes, &counts.Comments, &counts.System, &counts.Mentions)
 	if err != nil {
 		return counts, err
 	}
@@ -156,10 +169,10 @@ func (d *DB) UnreadCounts(ctx context.Context, userID string) (UnreadCounts, err
 	return counts, nil
 }
 
-// validMessageCategory 可标记已读的消息分类（chat 走 chat_members，不在此表）。
-func validMessageCategory(category string) bool {
+// ValidMessageCategory 可标记已读的消息分类（chat 走 chat_members，不在此表）。
+func ValidMessageCategory(category string) bool {
 	switch category {
-	case "likes", "comments", "system":
+	case "likes", "comments", "mentions", "system":
 		return true
 	}
 	return false
@@ -167,7 +180,7 @@ func validMessageCategory(category string) bool {
 
 // MarkRead 更新某类消息的已读时间（只前进不后退）。
 func (d *DB) MarkRead(ctx context.Context, userID, category string, lastReadAt time.Time) error {
-	if !validMessageCategory(category) {
+	if !ValidMessageCategory(category) {
 		return fmt.Errorf("message: 非法分类 %q", category)
 	}
 	if lastReadAt.IsZero() {
@@ -313,6 +326,93 @@ func (d *DB) ListSystem(ctx context.Context, userID, cursor string, limit int) (
 	if len(items) > 0 {
 		last := items[len(items)-1]
 		next = SystemCursor(last.CreatedAt, last.Source, last.ID)
+	}
+	return items, hasMore, next, nil
+}
+
+// CountMentionsSince 统计某 actor 在指定时间之后产生的提及通知数（风控用）。
+func (d *DB) CountMentionsSince(ctx context.Context, actorID string, since time.Time) (int, error) {
+	var n int
+	err := d.QueryRow(ctx, `SELECT COUNT(*) FROM notifications
+		WHERE actor_id = $1 AND type = 'mention' AND created_at > $2`, actorID, since).Scan(&n)
+	return n, err
+}
+
+// MentionMessage 消息中心「提及」条目。
+type MentionMessage struct {
+	ID             int64     `json:"id"`
+	ActorID        string    `json:"actor_id"`
+	ActorName      string    `json:"actor_name"`
+	ActorAvatar    string    `json:"actor_avatar"`
+	Kind           string    `json:"kind"` // comment | world
+	TargetType     string    `json:"target_type"`
+	TargetID       string    `json:"target_id"`
+	PostID         string    `json:"post_id"`
+	PostTitle      string    `json:"post_title"`
+	CommentID      string    `json:"comment_id"`
+	WorldMessageID string    `json:"world_message_id"`
+	Excerpt        string    `json:"excerpt"`
+	CreatedAt      time.Time `json:"created_at"`
+}
+
+// ListMentionMessages 提及消息，按 (created_at,id) 游标倒序分页。
+func (d *DB) ListMentionMessages(ctx context.Context, userID, cursor string, limit int) ([]MentionMessage, bool, string, error) {
+	limit = normalizeLimit(limit, 20, 50)
+	var (
+		cursorTime time.Time
+		cursorID   int64
+	)
+	if strings.TrimSpace(cursor) != "" {
+		t, _, rowID, ok := decodeMessageCursor(cursor)
+		if !ok {
+			return nil, false, "", fmt.Errorf("message: 非法提及消息游标")
+		}
+		id, err := strconv.ParseInt(rowID, 10, 64)
+		if err != nil {
+			return nil, false, "", fmt.Errorf("message: 非法提及消息游标")
+		}
+		cursorTime, cursorID = t, id
+	}
+	rows, err := d.Query(ctx, `SELECT n.id, n.actor_id, COALESCE(u.name, ''), COALESCE(u.avatar, ''),
+			COALESCE(n.payload->>'kind', n.target_type), n.target_type, n.target_id,
+			n.context_post_id, COALESCE(n.payload->>'post_title', ''), n.context_comment_id,
+			COALESCE(n.payload->>'excerpt', ''), n.created_at
+		FROM notifications n
+		LEFT JOIN users u ON u.id = n.actor_id
+		WHERE n.user_id = $1 AND n.type = 'mention'
+			AND ($2 = '' OR (n.created_at, n.id) < ($3, $4))
+		ORDER BY n.created_at DESC, n.id DESC
+		LIMIT $5`, userID, strings.TrimSpace(cursor), cursorTime, cursorID, limit+1)
+	if err != nil {
+		return nil, false, "", err
+	}
+	defer rows.Close()
+	items := []MentionMessage{}
+	for rows.Next() {
+		var m MentionMessage
+		if err := rows.Scan(&m.ID, &m.ActorID, &m.ActorName, &m.ActorAvatar, &m.Kind, &m.TargetType,
+			&m.TargetID, &m.PostID, &m.PostTitle, &m.CommentID, &m.Excerpt, &m.CreatedAt); err != nil {
+			return nil, false, "", err
+		}
+		if m.Kind == "world" {
+			m.WorldMessageID = m.TargetID
+		}
+		if m.CommentID == "" && m.Kind == "comment" {
+			m.CommentID = m.TargetID
+		}
+		items = append(items, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, "", err
+	}
+	hasMore := len(items) > limit
+	if hasMore {
+		items = items[:limit]
+	}
+	next := ""
+	if len(items) > 0 {
+		last := items[len(items)-1]
+		next = encodeMessageCursor(last.CreatedAt, "mention", strconv.FormatInt(last.ID, 10))
 	}
 	return items, hasMore, next, nil
 }

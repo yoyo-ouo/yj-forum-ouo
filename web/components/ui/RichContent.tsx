@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { MouseEvent } from "react";
+import { useRouter } from "next/navigation";
 import type { Root } from "react-dom/client";
 import { QuoteCard, QuoteCardSkeleton } from "@/components/quote/QuoteCards";
 import { EmbedSpec, embedKey, loadEmbeds, parseEmbedElement } from "@/lib/embed";
@@ -50,6 +52,18 @@ function scheduleUnmount(roots: Root[]) {
 export default function RichContent({ content, className = "" }: { content?: string | null; className?: string }) {
   // 自动追加 rich-content：启用 styles/rich-content.css 的正文基础排版（列表符号 / 标题 / 表格等）
   const rootClassName = ["rich-content", className].filter(Boolean).join(" ");
+  const router = useRouter();
+
+  // @提及锚点：避免整页刷新，统一走 Next 客户端路由；只接受 /users/{id} 形态。
+  const handleClick = (e: MouseEvent<HTMLDivElement>) => {
+    const link = (e.target as HTMLElement).closest('a[data-mention="1"]');
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (/^\/users\/[A-Za-z0-9_-]{1,64}$/.test(href)) {
+      e.preventDefault();
+      router.push(href);
+    }
+  };
 
   const html = useMemo(() => {
     if (!content) return "";
@@ -155,5 +169,12 @@ export default function RichContent({ content, className = "" }: { content?: str
     };
   }, [html]);
 
-  return <div ref={ref} className={rootClassName} dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div
+      ref={ref}
+      className={rootClassName}
+      onClick={handleClick}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }

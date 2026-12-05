@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"yj-forum/server/internal/database"
+	"yj-forum/server/internal/mention"
 	"yj-forum/server/internal/models"
 	"yj-forum/server/internal/sanitize"
 )
@@ -148,6 +149,10 @@ func (h *PostsHandler) CreateComment(c *gin.Context) {
 	}
 	// 富文本净化（与发帖一致）；纯文本需 1-500 字，纯图片/纯引用卡视为有效
 	content := sanitize.SanitizeRichContent(strings.TrimSpace(req.Content))
+	if mention.Count(content) > mention.MaxPerContent {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "最多 @5 位用户"})
+		return
+	}
 	// 内容节点上限（净化后计数）：防超大 DOM 结构拖垮渲染与存储
 	if strings.Count(content, "<img") > 20 || strings.Count(content, "data-embed=") > 10 {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "图片/引用数量过多"})
@@ -226,14 +231,18 @@ func (h *PostsHandler) notifyComment(comment *models.Comment) {
 		targetUserID = postAuthorID
 	}
 
-	if targetUserID != "" && targetUserID != comment.UserID {
-		excerpt := truncateRunes(sanitize.StripTagsAndTrim(comment.Content), 200)
-		authorName := comment.UserName
-		if authorName == "" {
-			if u, err := h.DB.GetUserByID(ctx, comment.UserID); err == nil && u != nil {
-				authorName = u.Name
-			}
+	excerpt := truncateRunes(sanitize.StripTagsAndTrim(comment.Content), 200)
+	authorName := comment.UserName
+	if authorName == "" {
+		if u, err := h.DB.GetUserByID(ctx, comment.UserID); err == nil && u != nil {
+			authorName = u.Name
 		}
+	}
+	createdAt := time.Now().UTC()
+	if comment.CreatedAt != nil {
+		createdAt = *comment.CreatedAt
+	}
+	if targetUserID != "" && targetUserID != comment.UserID {
 		notifID, created, err := h.DB.CreateNotification(ctx, database.NotificationInput{
 			UserID: targetUserID, Type: notifType, ActorID: comment.UserID,
 			TargetType: "comment", TargetID: comment.ID,
@@ -261,6 +270,15 @@ func (h *PostsHandler) notifyComment(comment *models.Comment) {
 	if postAuthorID != "" && postAuthorID != comment.UserID && postAuthorID != targetUserID {
 		PushUnreadEvent(ctx, h.DB, postAuthorID)
 	}
+
+	// @提及：排除作者、帖子作者与已收到评论/回复通知的人。
+	notifyMentions(ctx, h.DB, mentionNotifyParams{
+		ActorID: comment.UserID, ActorName: authorName, ActorAvatar: comment.UserAvatar,
+		Kind: "comment", TargetID: comment.ID, PostID: comment.PostID, PostTitle: postTitle,
+		CommentID: comment.ID, Content: comment.Content, Excerpt: excerpt,
+		DedupePrefix: "mention", SkipUserID: targetUserID, PostAuthorID: postAuthorID,
+		CreatedAt: createdAt,
+	})
 }
 
 func parentIDString(parent *string) string {

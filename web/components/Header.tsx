@@ -14,6 +14,8 @@ import Modal from "./ui/Modal";
 import { UserAvatar } from "./ui/UserAvatar";
 import ConsoleModal, { type MessageUnread } from "./ConsoleModal";
 import { WorldChannelLauncher } from "./world/WorldChannelLauncher";
+import SearchSuggestPanel from "./search/SearchSuggestPanel";
+import { pushSearchHistory } from "@/lib/search-history";
 
 // 世界频道窗口带 TipTap/ProseMirror（共用评论编辑器），按需加载：
 // 旧写法在 Header 里静态 import，导致每个页面首屏都下载整套富文本编辑器。
@@ -34,6 +36,7 @@ export default function Header() {
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   // 顶部栏下拉菜单："" = 收起，"user" 对应用户菜单（控制台改为弹窗）
   const [openMenu, setOpenMenu] = useState<"" | "user">("");
   const [showMobileMenu, setShowMobileMenu] = useState(false);
@@ -43,13 +46,16 @@ export default function Header() {
   const [showWorld, setShowWorld] = useState(false);
   // 首次打开后才挂载世界频道窗口（首次点击前不下载它的 chunk）
   const [worldMounted, setWorldMounted] = useState(false);
-  const openWorld = useCallback(() => {
+  const [focusWorldId, setFocusWorldId] = useState<number | undefined>(undefined);
+  const openWorld = useCallback((messageId?: number) => {
     setWorldMounted(true);
+    setFocusWorldId(messageId);
     setShowWorld(true);
   }, []);
   // 消息中心未读数（GET /messages/summary）：仅登录后拉取
-  const [unread, setUnread] = useState<MessageUnread>({ likes: 0, comments: 0, system: 0, chat: 0 });
+  const [unread, setUnread] = useState<MessageUnread>({ likes: 0, comments: 0, mentions: 0, system: 0, chat: 0 });
   const menuRef = useRef<HTMLUListElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const searchLayerInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -66,6 +72,7 @@ export default function Header() {
   useEffect(() => {
     setShowMobileMenu(false);
     setShowSearchLayer(false);
+    setSearchOpen(false);
   }, [pathname]);
 
   // 抽屉 / 搜索弹层打开时锁定背景滚动，ESC 关闭
@@ -77,6 +84,7 @@ export default function Header() {
       if (e.key === "Escape") {
         setShowMobileMenu(false);
         setShowSearchLayer(false);
+        setSearchOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -103,6 +111,7 @@ export default function Header() {
         setUnread({
           likes: Number(data.likes) || 0,
           comments: Number(data.comments) || 0,
+          mentions: Number(data.mentions) || 0,
           system: Number(data.system) || 0,
           chat: Number(data.chat) || 0,
         });
@@ -125,21 +134,42 @@ export default function Header() {
     };
   }, [user, pathname]);
 
+  // 消息中心提及通知 → 打开世界频道并定位到对应消息
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<{ messageId?: number }>).detail;
+      openWorld(detail?.messageId);
+    };
+    window.addEventListener("ouo:open-world", handler);
+    return () => window.removeEventListener("ouo:open-world", handler);
+  }, [openWorld]);
+
   // OAuth 授权等页不显示全局导航栏（Header 保持挂载，仅不渲染内容，避免导航时品牌图重载）
   if (pathname.startsWith("/oauth")) return null;
 
   // /search 页隐藏桌面搜索框（页内已有搜索入口）
   const isSearchPage = pathname.startsWith("/search");
   // 未登录不展示未读徽标（登出会整页刷新，无需在副作用里重置状态）
-  const unreadTotal = user ? unread.likes + unread.comments + unread.system + unread.chat : 0;
+  const unreadTotal = user ? unread.likes + unread.comments + unread.mentions + unread.system + unread.chat : 0;
   const unreadBadge = unreadTotal > 99 ? "99+" : String(unreadTotal);
 
   const doSearch = () => {
     const k = search.trim();
     if (k) {
+      pushSearchHistory(k);
       router.push(`/search?k=${encodeURIComponent(k)}`);
       setShowSearchLayer(false);
+      setSearchOpen(false);
     }
+  };
+
+  const handleSearchPick = (keyword: string) => {
+    const k = keyword.trim();
+    if (!k) return;
+    setSearch(k);
+    router.push(`/search?k=${encodeURIComponent(k)}`);
+    setShowSearchLayer(false);
+    setSearchOpen(false);
   };
 
   const showEasterEgg = async () => {
@@ -194,16 +224,26 @@ export default function Header() {
               <label htmlFor="search_input">
                 <input
                   id="search_input"
+                  ref={searchInputRef}
                   placeholder="搜索帖子、用户、文章..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && doSearch()}
+                  onFocus={() => setSearchOpen(true)}
                 />
               </label>
               <button id="search_button" onClick={doSearch}>
                 <img alt="search_Button_ICON" src="/assets/img/search.svg" id="search_Button_ICON" />
               </button>
             </div>
+            <SearchSuggestPanel
+              open={searchOpen}
+              query={search}
+              variant="desktop"
+              inputRef={searchInputRef}
+              onPick={handleSearchPick}
+              onSubmit={doSearch}
+              onClose={() => setSearchOpen(false)}
+            />
           </div>
         )}
         <div className="header-right">
@@ -212,7 +252,7 @@ export default function Header() {
             className="header-btn header-world-toggle"
             type="button"
             aria-label="世界频道"
-            onClick={openWorld}
+            onClick={() => openWorld()}
           >
             <i className="fa fa-globe"></i>
           </button>
@@ -226,7 +266,10 @@ export default function Header() {
             className="header-btn header-search-toggle"
             type="button"
             aria-label="搜索"
-            onClick={() => setShowSearchLayer(true)}
+            onClick={() => {
+              setShowSearchLayer(true);
+              setSearchOpen(true);
+            }}
           >
             <i className="fa fa-search"></i>
           </button>
@@ -337,6 +380,7 @@ export default function Header() {
               {unreadTotal > 0 && <span className="mobile-menu-badge">{unreadBadge}</span>}
             </Link>
             <Link className="mobile-menu-item" href="/huiguan" onClick={() => setShowMobileMenu(false)}><i className="fa fa-home"></i> 会馆</Link>
+            <Link className="mobile-menu-item" href="/newspaper" onClick={() => setShowMobileMenu(false)}><i className="fa fa-newspaper-o"></i> 论坛报</Link>
             <button className="mobile-menu-item" onClick={() => { setShowMobileMenu(false); openWorld(); }}><i className="fa fa-globe"></i> 世界频道</button>
             <div className="mobile-menu-divider"></div>
             {/* 工具与服务 */}
@@ -368,30 +412,49 @@ export default function Header() {
 
       {/* 移动端全屏搜索弹层 */}
       {showSearchLayer && (
-        <div className="search-layer" onClick={() => setShowSearchLayer(false)}>
+        <div
+          className="search-layer"
+          onClick={() => {
+            setShowSearchLayer(false);
+            setSearchOpen(false);
+          }}
+        >
           <div className="search-layer-bar-wrap" onClick={(e) => e.stopPropagation()}>
-            <button
-              className="search-layer-close"
-              type="button"
-              aria-label="关闭搜索"
-              onClick={() => setShowSearchLayer(false)}
-            >
-              &times;
-            </button>
-            <div className="search-layer-bar">
-              <i className="fa fa-search search-layer-icon"></i>
-              <input
-                ref={searchLayerInputRef}
-                className="search-layer-input"
-                placeholder="搜索帖子、用户、文章..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && doSearch()}
-              />
+            <div className="search-layer-top">
+              <button
+                className="search-layer-back"
+                type="button"
+                aria-label="返回"
+                onClick={() => {
+                  setShowSearchLayer(false);
+                  setSearchOpen(false);
+                }}
+              >
+                <i className="fa fa-arrow-left" />
+              </button>
+              <div className="search-layer-bar">
+                <input
+                  ref={searchLayerInputRef}
+                  className="search-layer-input"
+                  placeholder="搜索帖子、用户、文章..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onFocus={() => setSearchOpen(true)}
+                />
+              </div>
               <button className="search-layer-submit" type="button" onClick={doSearch}>
                 搜索
               </button>
             </div>
+            <SearchSuggestPanel
+              open={searchOpen}
+              query={search}
+              variant="mobile"
+              inputRef={searchLayerInputRef}
+              onPick={handleSearchPick}
+              onSubmit={doSearch}
+              onClose={() => setSearchOpen(false)}
+            />
           </div>
         </div>
       )}
@@ -399,7 +462,13 @@ export default function Header() {
       {/* 世界频道：桌面端右上角悬浮入口（组件内 CSS 在 ≤700px 自动隐藏，移动端走顶部栏图标/抽屉） */}
       <WorldChannelLauncher onOpen={openWorld} />
       {/* 世界频道窗口（受控）：桌面拖拽窗口 / 移动端底部全屏；首次打开后才挂载 */}
-      {worldMounted && <WorldChannelModal open={showWorld} onClose={() => setShowWorld(false)} />}
+      {worldMounted && (
+        <WorldChannelModal
+          open={showWorld}
+          onClose={() => setShowWorld(false)}
+          focusId={focusWorldId}
+        />
+      )}
 
       {/* 控制台弹窗（桌面端「控制台」按钮） */}
       <ConsoleModal

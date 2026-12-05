@@ -42,6 +42,7 @@ function summaryOf(data: Partial<StreamUnreadPayload> | null | undefined): Messa
   return {
     likes: Number(data?.likes) || 0,
     comments: Number(data?.comments) || 0,
+    mentions: Number(data?.mentions) || 0,
     system: Number(data?.system) || 0,
     chat: Number(data?.chat) || 0,
   };

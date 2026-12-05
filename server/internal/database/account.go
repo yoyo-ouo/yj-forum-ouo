@@ -32,7 +32,7 @@ func (d *DB) AnonymizeUser(ctx context.Context, userID, defaultAvatar string) (s
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE users SET name='已注销账户', email='deleted+'||id||'@deleted.invalid', avatar=$2,
-			password=$3, gender=0, age='', intro='', prefix='', spirit=0, email_verified=0, deleted_at=NOW()
+			password=$3, gender=0, age='', intro='', prefix='', region='', spirit=0, email_verified=0, deleted_at=NOW()
 			WHERE id=$1`, userID, defaultAvatar, string(hash)); err != nil {
 			return err
 		}
@@ -47,6 +47,8 @@ func (d *DB) AnonymizeUser(ctx context.Context, userID, defaultAvatar string) (s
 			// 草稿是私人未发布内容：匿名化后不应继续留在库里；先清媒体引用再删草稿
 			`DELETE FROM media_references WHERE owner_type='post_draft' AND owner_id IN (SELECT id FROM post_drafts WHERE user_id=$1)`,
 			`DELETE FROM post_drafts WHERE user_id=$1`,
+			// 搜索行为属于个人数据：匿名化后不再保留账号关联
+			`DELETE FROM search_logs WHERE user_id=$1`,
 		} {
 			if _, err := tx.Exec(ctx, q, userID); err != nil {
 				return err
@@ -106,6 +108,9 @@ func (d *DB) PurgeUser(ctx context.Context, userID string) (string, error) {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM version_votes WHERE voter_id=$1`, userID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM search_logs WHERE user_id=$1`, userID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM verify_codes WHERE email=$1`, oldEmail); err != nil {

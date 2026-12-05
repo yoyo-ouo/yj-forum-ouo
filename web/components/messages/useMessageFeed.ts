@@ -10,6 +10,7 @@ import {
   MESSAGE_PAGE_SIZE,
   type CommentMessage,
   type LikeMessage,
+  type MentionMessage,
   type MessageCategory,
   type SystemMessage,
   messagesApi,
@@ -19,6 +20,7 @@ import {
   categoryOfFeedItem,
   commentToFeedItem,
   likeToFeedItem,
+  mentionToFeedItem,
   mergeFeedItems,
   systemToFeedItem,
   type FeedItem,
@@ -36,8 +38,8 @@ interface CategoryPage {
 type CursorMap = Record<MessageCategory, string>;
 type MoreMap = Record<MessageCategory, boolean>;
 
-const EMPTY_CURSORS: CursorMap = { likes: "", comments: "", system: "" };
-const EMPTY_MORE: MoreMap = { likes: false, comments: false, system: false };
+const EMPTY_CURSORS: CursorMap = { likes: "", comments: "", mentions: "", system: "" };
+const EMPTY_MORE: MoreMap = { likes: false, comments: false, mentions: false, system: false };
 
 function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "加载失败，请稍后重试";
@@ -47,7 +49,7 @@ function errorText(err: unknown): string {
 async function fetchAllPage(cursors: CursorMap): Promise<CategoryPage[]> {
   try {
     const r = await messagesApi.all(
-      { likes: cursors.likes, comments: cursors.comments, system: cursors.system },
+      { likes: cursors.likes, comments: cursors.comments, mentions: cursors.mentions, system: cursors.system },
       MESSAGE_PAGE_SIZE
     );
     return [
@@ -66,6 +68,13 @@ async function fetchAllPage(cursors: CursorMap): Promise<CategoryPage[]> {
         error: "",
       },
       {
+        category: "mentions",
+        items: (r.mentions.items || []).map((m: MentionMessage) => mentionToFeedItem(m)),
+        hasMore: !!r.mentions.has_more,
+        next: r.mentions.next_cursor || "",
+        error: "",
+      },
+      {
         category: "system",
         items: (r.system.items || []).map((m: SystemMessage) => systemToFeedItem(m)),
         hasMore: !!r.system.has_more,
@@ -75,7 +84,7 @@ async function fetchAllPage(cursors: CursorMap): Promise<CategoryPage[]> {
     ];
   } catch (err) {
     const message = errorText(err);
-    return (["likes", "comments", "system"] as MessageCategory[]).map((category) => ({
+    return (["likes", "comments", "mentions", "system"] as MessageCategory[]).map((category) => ({
       category,
       items: [],
       hasMore: false,
@@ -102,6 +111,16 @@ async function fetchCategoryPage(category: MessageCategory, cursor: string): Pro
       return {
         category,
         items: (r.items || []).map((m: CommentMessage) => commentToFeedItem(m)),
+        hasMore: !!r.has_more,
+        next: r.next_cursor || "",
+        error: "",
+      };
+    }
+    if (category === "mentions") {
+      const r = await messagesApi.mentions(cursor, MESSAGE_PAGE_SIZE);
+      return {
+        category,
+        items: (r.items || []).map((m: MentionMessage) => mentionToFeedItem(m)),
         hasMore: !!r.has_more,
         next: r.next_cursor || "",
         error: "",
@@ -147,7 +166,7 @@ export function useMessageFeed(
   const cursorsRef = useRef<CursorMap>({ ...EMPTY_CURSORS });
   const moreRef = useRef<MoreMap>({ ...EMPTY_MORE });
   const loadingMoreRef = useRef(false);
-  const lastReadAtRef = useRef<Record<MessageCategory, string>>({ likes: "", comments: "", system: "" });
+  const lastReadAtRef = useRef<Record<MessageCategory, string>>({ likes: "", comments: "", mentions: "", system: "" });
   const lastRefreshRef = useRef(refreshToken);
   const onReadRef = useRef(onRead);
 

@@ -29,7 +29,7 @@ import {
 import { useMessageFeed } from "./useMessageFeed";
 import { useMessageStream, type MessageStreamStatus } from "./useMessageStream";
 
-const EMPTY_SUMMARY: MessageSummary = { likes: 0, comments: 0, system: 0, chat: 0 };
+const EMPTY_SUMMARY: MessageSummary = { likes: 0, comments: 0, mentions: 0, system: 0, chat: 0 };
 
 function connectionLabel(status: MessageStreamStatus): string {
   if (status === "open") return "实时连接已建立";
@@ -71,6 +71,7 @@ export default function MessageCenter() {
       const counts: MessageSummary = {
         likes: Number(r.likes) || 0,
         comments: Number(r.comments) || 0,
+        mentions: Number(r.mentions) || 0,
         system: Number(r.system) || 0,
         chat: Number(r.chat) || 0,
       };

@@ -33,6 +33,7 @@ export interface User {
   gender?: number;
   age?: string;
   intro?: string;
+  region?: string;
   prefix?: string;
   email_verified?: number;
   created_at?: string;

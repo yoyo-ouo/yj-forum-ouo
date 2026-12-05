@@ -23,6 +23,13 @@ func (h *PostsHandler) Search(c *gin.Context) {
 		typ = "both"
 	}
 	page, pageSize := parsePage(c)
+	// 只统计顶栏/搜索页发起的站点搜索（both 的第 1 页），不统计引用选择器等分页请求。
+	// 入队前限制日志关键词长度（搜索本身仍使用原始 k），避免超长串进入异步队列/worker。
+	// 跳过浏览器顶层导航（地址栏/外站链接触发，Sec-Fetch-Mode=navigate），
+	// 避免第三方页面用 <a href="/search?k=..."> 把关键词写进受害者账号。
+	if typ == "both" && page == 1 && c.GetHeader("Sec-Fetch-Mode") != "navigate" {
+		h.enqueueSearchLog(c, truncateSearchKeywordRunes(k, searchLogMaxKeywordRunes))
+	}
 	key := "search:" + k + ":" + typ + ":" + itoa(page) + ":" + itoa(pageSize)
 	if v, ok := h.Cache.Search.Get(key); ok {
 		c.Header("X-Cache", "HIT")

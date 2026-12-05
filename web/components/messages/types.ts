@@ -7,12 +7,13 @@ import type {
   ChatMessage,
   CommentMessage,
   LikeMessage,
+  MentionMessage,
   MessageCategory,
   StreamNotificationItem,
   SystemMessage,
 } from "@/lib/api/messages";
 
-export type MessageType = "all" | "likes" | "comments" | "system" | "chat";
+export type MessageType = "all" | "likes" | "comments" | "mentions" | "system" | "chat";
 
 export interface MessageTypeMeta {
   label: string;
@@ -22,8 +23,8 @@ export interface MessageTypeMeta {
   empty: string;
 }
 
-/** 侧栏类型顺序：全部（聚合）/ 赞 / 评论 / 管理团队 / 系统。 */
-export const MESSAGE_TYPE_ORDER: MessageType[] = ["all", "likes", "comments", "chat", "system"];
+/** 侧栏类型顺序：全部（聚合）/ 赞 / 评论 / 提及 / 管理团队 / 系统。 */
+export const MESSAGE_TYPE_ORDER: MessageType[] = ["all", "likes", "comments", "mentions", "chat", "system"];
 
 export const MESSAGE_TYPE_META: Record<MessageType, MessageTypeMeta> = {
   all: {
@@ -47,6 +48,13 @@ export const MESSAGE_TYPE_META: Record<MessageType, MessageTypeMeta> = {
     subtitle: "帖子下的新评论与对你的回复",
     empty: "还没有评论消息",
   },
+  mentions: {
+    label: "提及",
+    icon: "fa-at",
+    title: "提及我的",
+    subtitle: "评论区与世界频道里的 @",
+    empty: "还没有人 @ 你",
+  },
   chat: {
     label: "管理团队",
     icon: "fa-comments",
@@ -63,10 +71,11 @@ export const MESSAGE_TYPE_META: Record<MessageType, MessageTypeMeta> = {
   },
 };
 
-/** 三类通知统一后的列表条目。 */
+/** 四类通知统一后的列表条目。 */
 export type FeedItem =
   | { kind: "like"; key: string; created_at: string; like: LikeMessage }
   | { kind: "comment"; key: string; created_at: string; comment: CommentMessage }
+  | { kind: "mention"; key: string; created_at: string; mention: MentionMessage }
   | { kind: "system"; key: string; created_at: string; system: SystemMessage };
 
 /** 赞消息去重键：同一操作者对同一目标只保留一条。 */
@@ -92,6 +101,15 @@ export function commentToFeedItem(m: CommentMessage): FeedItem {
   return { kind: "comment", key: commentFeedKey(m), created_at: m.created_at, comment: m };
 }
 
+/** 提及消息去重键：一条通知只显示一次。 */
+export function mentionFeedKey(m: MentionMessage): string {
+  return `mention:${m.id}`;
+}
+
+export function mentionToFeedItem(m: MentionMessage): FeedItem {
+  return { kind: "mention", key: mentionFeedKey(m), created_at: m.created_at, mention: m };
+}
+
 export function systemToFeedItem(m: SystemMessage): FeedItem {
   return { kind: "system", key: systemFeedKey(m), created_at: m.created_at, system: m };
 }
@@ -100,6 +118,7 @@ export function systemToFeedItem(m: SystemMessage): FeedItem {
 export function categoryOfFeedItem(item: FeedItem): MessageCategory {
   if (item.kind === "like") return "likes";
   if (item.kind === "comment") return "comments";
+  if (item.kind === "mention") return "mentions";
   return "system";
 }
 
@@ -122,8 +141,9 @@ export function mergeFeedItems(existing: FeedItem[], incoming: FeedItem[]): Feed
 export function categoriesOfType(type: MessageType): MessageCategory[] {
   if (type === "likes") return ["likes"];
   if (type === "comments") return ["comments"];
+  if (type === "mentions") return ["mentions"];
   if (type === "system") return ["system"];
-  if (type === "all") return ["likes", "comments", "system"];
+  if (type === "all") return ["likes", "comments", "mentions", "system"];
   return [];
 }
 
@@ -176,6 +196,25 @@ export function notificationToFeedItem(item: StreamNotificationItem): FeedItem |
       post_title: item.post_title || "",
       excerpt: item.excerpt || item.comment_excerpt || "",
       parent_id: item.parent_id || "",
+      created_at: createdAt,
+    });
+  }
+
+  if (item.type === "mention") {
+    const kind = item.kind === "world" ? "world" : "comment";
+    return mentionToFeedItem({
+      id: item.id,
+      actor_id: item.actor_id || "",
+      actor_name: item.actor_name || "匿名",
+      actor_avatar: item.actor_avatar || "",
+      kind,
+      target_type: item.target_type || kind,
+      target_id: item.target_id || "",
+      post_id: item.post_id || "",
+      post_title: item.post_title || "",
+      comment_id: item.comment_id || "",
+      world_message_id: item.world_message_id || "",
+      excerpt: item.excerpt || item.comment_excerpt || "",
       created_at: createdAt,
     });
   }

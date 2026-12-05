@@ -12,6 +12,7 @@ type User struct {
 	Gender        int        `json:"gender"`
 	Age           string     `json:"age"`
 	Intro         string     `json:"intro"`
+	Region        string     `json:"region"`
 	Spirit        int        `json:"spirit"`       // 灵力值（签到累计）
 	LastSignIn    string     `json:"last_sign_in"` // 最近签到日期（YYYY-MM-DD，未签到为空）
 	Prefix        string     `json:"prefix"`

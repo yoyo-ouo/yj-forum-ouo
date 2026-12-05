@@ -1,0 +1,101 @@
+/* @提及：编辑器下拉、正文锚点与消息中心条目共用 */
+.mention-popup {
+  position: fixed;
+  z-index: 2000;
+  min-width: 240px;
+  max-width: 280px;
+  background: var(--color-bg-dropdown);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px var(--color-shadow-card);
+  padding: 6px;
+  overflow: hidden;
+}
+
+.mention-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.mention-list-title {
+  padding: 4px 8px 6px;
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+}
+
+.mention-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  padding: 6px 8px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+}
+
+.mention-item:hover,
+.mention-item.active {
+  background: var(--color-bg-item-hover);
+}
+
+.mention-item img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  clip-path: circle(50%);
+  object-fit: cover;
+  flex: none;
+}
+
+.mention-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-prefix {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+}
+
+.mention-empty {
+  padding: 12px 10px;
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+
+.rich-content a[data-mention],
+.comment-text a[data-mention],
+.comment-editor-body a[data-mention],
+.world-message-text a[data-mention],
+.msg-chat-text a[data-mention] {
+  color: var(--color-text-accent);
+  background: rgba(106, 140, 137, 0.12);
+  border-radius: 4px;
+  padding: 0 3px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rich-content a[data-mention]:hover,
+.comment-text a[data-mention]:hover,
+.comment-editor-body a[data-mention]:hover,
+.world-message-text a[data-mention]:hover,
+.msg-chat-text a[data-mention]:hover {
+  background: rgba(106, 140, 137, 0.22);
+}
+
+.comment-editor-hint {
+  font-size: 10.5px;
+  color: var(--color-text-tertiary);
+  margin-right: 8px;
+}

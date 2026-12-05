@@ -4,6 +4,7 @@
 // 点击赞/评论条目使用 router.push 同标签跳转到帖子对应评论锚点。
 
 import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import RichContent from "@/components/ui/RichContent";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { timeAgo } from "@/lib/constants";
@@ -12,6 +13,7 @@ import type { FeedItem } from "./types";
 const KIND_LABEL: Record<FeedItem["kind"], string> = {
   like: "赞",
   comment: "评论",
+  mention: "提及",
   system: "系统",
 };
 
@@ -38,12 +40,18 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
       if (/^https?:\/\//i.test(link) || link.startsWith("mailto:")) window.location.href = link;
       else router.push(link);
     };
+    const onClick = (e: MouseEvent<HTMLDivElement>) => {
+      // 正文里的链接自带跳转语义：命中内部 <a> 时不再执行外层 open，避免双重跳转
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("a")) return;
+      open();
+    };
     return (
       <div
         className={`msg-item msg-item-system${unread ? " is-unread" : ""}${link ? " is-link" : ""}`}
         role={link ? "link" : undefined}
         tabIndex={link ? 0 : undefined}
-        onClick={open}
+        onClick={onClick}
         onKeyDown={(e) => {
           if (link && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
@@ -66,6 +74,50 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
         </div>
         {link && <i className="fa fa-angle-right msg-item-arrow" aria-hidden="true"></i>}
       </div>
+    );
+  }
+
+  if (item.kind === "mention") {
+    const m = item.mention;
+    const isWorld = m.kind === "world";
+    const href = !isWorld && m.post_id ? postHref(m.post_id, m.comment_id) : "";
+    const action = isWorld ? "在世界频道 @ 了你" : "在评论中 @ 了你";
+    const open = () => {
+      if (isWorld) {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("ouo:open-world", {
+              detail: { messageId: Number(m.world_message_id) || undefined },
+            })
+          );
+        }
+        return;
+      }
+      if (href) router.push(href);
+    };
+    return (
+      <button
+        type="button"
+        className={`msg-item${unread ? " is-unread" : ""} is-link`}
+        aria-label={`${m.actor_name || "匿名"} ${action}${m.post_title ? `：${m.post_title}` : ""}`}
+        onClick={open}
+      >
+        <span className="msg-item-avatar">
+          <UserAvatar src={m.actor_avatar} alt={`${m.actor_name || "匿名"} 的头像`} userId={m.actor_id} />
+        </span>
+        <span className="msg-item-main">
+          <span className="msg-item-head">
+            <span className="msg-item-name">{m.actor_name || "匿名"}</span>
+            {showKind && <span className="msg-kind">{KIND_LABEL.mention}</span>}
+            <span className="msg-item-action">{action}</span>
+            <span className="msg-item-time">{timeAgo(item.created_at)}</span>
+            {unread && <span className="msg-item-dot" aria-label="未读" />}
+          </span>
+          {m.post_title && <span className="msg-item-title">{m.post_title}</span>}
+          {m.excerpt && <span className="msg-item-excerpt">{m.excerpt}</span>}
+        </span>
+        <i className="fa fa-angle-right msg-item-arrow" aria-hidden="true" />
+      </button>
     );
   }
 

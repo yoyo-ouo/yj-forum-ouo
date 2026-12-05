@@ -90,6 +90,7 @@ export default function RichTextEditor({
   placeholder = "在此输入内容…",
   stickyToolbar = true,
   contentMaxHeight,
+  uploadScene = "post_image",
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -98,6 +99,8 @@ export default function RichTextEditor({
   stickyToolbar?: boolean;
   /** 正文编辑区最大高度（px），配合 stickyToolbar=false 使用；超出后在框内滚动 */
   contentMaxHeight?: number;
+  /** 图片上传场景（默认 post_image；论坛报投稿用 newspaper_image） */
+  uploadScene?: string;
 }) {
   const { toast } = useToast();
   const [linkOpen, setLinkOpen] = useState(false);
@@ -268,7 +271,7 @@ export default function RichTextEditor({
     }
     setUploading(true);
     try {
-      const r = await mediaApi.upload(file);
+      const r = await mediaApi.upload(file, uploadScene);
       // 站内相对路径（论坛站直通）
       editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}` }).run();
     } catch (err) {

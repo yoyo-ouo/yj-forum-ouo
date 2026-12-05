@@ -54,6 +54,24 @@ func TestSanitizeRichContentDropsLongEmbedID(t *testing.T) {
 	}
 }
 
+// 提及锚点：合法的 href + data-mention="1" 保留；非法值、span 形态被剔除。
+func TestSanitizeRichContentKeepsMentionAnchor(t *testing.T) {
+	in := `<p><a href="/users/RL123" data-mention="1">@小黑</a>` +
+		`<a href="/users/RL123" data-mention="0">@伪造</a>` +
+		`<span data-mention="1">@span</span></p>`
+	out := SanitizeRichContent(in)
+	for _, want := range []string{`href="/users/RL123"`, `data-mention="1"`, `@小黑`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("合法提及应保留 %q，实际输出：%s", want, out)
+		}
+	}
+	for _, bad := range []string{`data-mention="0"`, `<span`} {
+		if strings.Contains(out, bad) {
+			t.Errorf("非法提及形态应剔除 %q，实际输出：%s", bad, out)
+		}
+	}
+}
+
 // script / 事件属性 / style 应被剔除。
 func TestSanitizeRichContentStripsXSS(t *testing.T) {
 	in := `<p onclick="alert(1)">x</p><script>alert(2)</script><style>p{color:red}</style>` +
@@ -119,5 +137,21 @@ func TestStripTagsAndTrim(t *testing.T) {
 		if got := StripTagsAndTrim(tc.in); got != tc.want {
 			t.Errorf("StripTagsAndTrim(%q) = %q，期望 %q", tc.in, got, tc.want)
 		}
+	}
+}
+
+// 提及锚点只允许与 /users/{id} 共存；协议相对链接移除 href。
+func TestSanitizeRichContentHardenAnchors(t *testing.T) {
+	valid := SanitizeRichContent(`<p><a href="/users/RL123" data-mention="1">@小黑</a></p>`)
+	if !strings.Contains(valid, `data-mention="1"`) || !strings.Contains(valid, `href="/users/RL123"`) {
+		t.Errorf("合法提及应保留 href 与 data-mention，实际：%s", valid)
+	}
+	foreign := SanitizeRichContent(`<p><a href="https://evil.example" data-mention="1">@小黑</a></p>`)
+	if strings.Contains(foreign, `data-mention`) {
+		t.Errorf("外链不应保留 data-mention，实际：%s", foreign)
+	}
+	proto := SanitizeRichContent(`<p><a href="//evil.example/x">点我</a></p>`)
+	if strings.Contains(proto, `href=`) {
+		t.Errorf("协议相对链接应移除 href，实际：%s", proto)
 	}
 }

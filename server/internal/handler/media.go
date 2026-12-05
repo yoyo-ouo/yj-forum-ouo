@@ -34,6 +34,7 @@ var allowedMediaScenes = map[string]struct{}{
 	"chat_message":     {},
 	"character_avatar": {},
 	"character_image":  {},
+	"newspaper_image":  {},
 }
 
 // sceneMeta 返回 owner_type 与默认 visibility。
@@ -47,6 +48,10 @@ func sceneMeta(scene string) (string, string) {
 		return "chat", "private"
 	case "character_avatar", "character_image":
 		return "character", "public"
+	case "newspaper_image":
+		// L-08：投稿审核前不应公开可读。unlisted = 仅上传者本人与后台可读；
+		// 稿件被编入已发布期刊后，canView 会按“已发布”对全部读者放行（见 IsNewspaperMediaPublished）。
+		return "newspaper", "unlisted"
 	default:
 		return "post", "public"
 	}
@@ -326,6 +331,15 @@ func (h *MediaHandler) canView(c *gin.Context, asset *database.MediaAsset) bool 
 	if asset.Visibility == "public" {
 		return true
 	}
+	ctx := c.Request.Context()
+	// 论坛报投稿图片以 unlisted 上传：未发布前仅上传者（下方 uid 校验）与后台可见；
+	// 稿件被编入已发布期刊后，期刊正文快照仍引用同一媒体，需对全部读者（含匿名）放行，
+	// 否则已发布期刊里的配图会 404。
+	if asset.OwnerType == "newspaper" {
+		if ok, err := h.DB.IsNewspaperMediaPublished(ctx, asset.ID); err == nil && ok {
+			return true
+		}
+	}
 	uid := CurrentUser(c)
 	if uid == "" {
 		return false
@@ -333,7 +347,6 @@ func (h *MediaHandler) canView(c *gin.Context, asset *database.MediaAsset) bool 
 	if asset.UploaderUserID != "" && asset.UploaderUserID == uid {
 		return true
 	}
-	ctx := c.Request.Context()
 	switch asset.OwnerType {
 	case "chat":
 		if asset.OwnerID == "" {

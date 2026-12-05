@@ -85,6 +85,7 @@ func RegisterMessageRoutes(api *gin.RouterGroup, h *MessageHandler) {
 	g.GET("/all", h.All)
 	g.GET("/likes", h.Likes)
 	g.GET("/comments", h.Comments)
+	g.GET("/mentions", h.Mentions)
 	g.GET("/system", h.System)
 	g.GET("/chat", h.ChatList)
 	g.POST("/chat", h.ChatSend)
@@ -122,7 +123,7 @@ func (h *MessageHandler) Summary(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": true, "likes": counts.Likes, "comments": counts.Comments,
-		"system": counts.System, "chat": counts.Chat,
+		"mentions": counts.Mentions, "system": counts.System, "chat": counts.Chat,
 	})
 }
 
@@ -150,11 +151,17 @@ func (h *MessageHandler) All(c *gin.Context) {
 		messagePageError(c, err)
 		return
 	}
+	mentions, mentionsMore, mentionsNext, err := h.DB.ListMentionMessages(ctx, uid, c.Query("mentions_cursor"), limit)
+	if err != nil {
+		messagePageError(c, err)
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"success": true,
+		"success":  true,
 		"likes":    gin.H{"items": likes, "has_more": likesMore, "next_cursor": likesNext},
 		"comments": gin.H{"items": comments, "has_more": commentsMore, "next_cursor": commentsNext},
+		"mentions": gin.H{"items": mentions, "has_more": mentionsMore, "next_cursor": mentionsNext},
 		"system":   gin.H{"items": system, "has_more": systemMore, "next_cursor": systemNext},
 	})
 }
@@ -192,6 +199,18 @@ func (h *MessageHandler) Comments(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "items": items, "has_more": hasMore, "next_cursor": next})
 }
 
+// ---- GET /messages/mentions ----
+
+func (h *MessageHandler) Mentions(c *gin.Context) {
+	uid := CurrentUser(c)
+	items, hasMore, next, err := h.DB.ListMentionMessages(c.Request.Context(), uid, c.Query("cursor"), messageLimit(c))
+	if err != nil {
+		messagePageError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "items": items, "has_more": hasMore, "next_cursor": next})
+}
+
 // ---- GET /messages/system ----
 
 func (h *MessageHandler) System(c *gin.Context) {
@@ -218,8 +237,8 @@ func (h *MessageHandler) Read(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "参数错误"})
 		return
 	}
-	if req.Category != "likes" && req.Category != "comments" && req.Category != "system" {
-		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "category 需为 likes/comments/system"})
+	if !database.ValidMessageCategory(req.Category) {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "category 需为 likes/comments/mentions/system"})
 		return
 	}
 	// 以服务端请求时刻为上限：前端传回的 created_at 会经 JS Date 截断到毫秒，
@@ -410,7 +429,7 @@ func messageLimit(c *gin.Context) int {
 }
 
 func unreadData(counts database.UnreadCounts) gin.H {
-	return gin.H{"success": true, "likes": counts.Likes, "comments": counts.Comments, "system": counts.System, "chat": counts.Chat}
+	return gin.H{"success": true, "likes": counts.Likes, "comments": counts.Comments, "mentions": counts.Mentions, "system": counts.System, "chat": counts.Chat}
 }
 
 // ---- SSE 推送（posts/comments 复用） ----

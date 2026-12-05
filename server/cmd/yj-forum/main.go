@@ -141,6 +141,9 @@ func main() {
 				if err := db.CleanOldPostPublishKeys(ctx, time.Now().Add(-30*24*time.Hour)); err != nil {
 					log.Printf("[DB] 清理发布幂等映射失败: %v", err)
 				}
+				if err := db.CleanOldSearchLogs(ctx, time.Now().Add(-90*24*time.Hour)); err != nil {
+					log.Printf("[DB] 清理搜索日志失败: %v", err)
+				}
 			case <-mediaTicker.C:
 				// 每轮 GC 单独限时 5 分钟，避免卡住整个后台循环。
 				gcCtx, gcCancel := context.WithTimeout(ctx, 5*time.Minute)

@@ -3,11 +3,22 @@ import DOMPurify from "dompurify";
 // ===== HTML 净化（Markdown 与 RichContent 共用）=====
 // 与 legacy _sanitizeHtml + 链接改写保持一致；本文件被客户端组件使用。
 
+/** 站内 @提及链接只接受 /users/{id} 形态（与 RichContent 点击判定保持一致） */
+const MENTION_HREF_RE = /^\/users\/[A-Za-z0-9_-]{1,64}$/;
+
 /** 与 legacy _isExternalLink 一致：相对路径放行，同域 yjlt.top 放行，其余外部链接改写 */
 export function isExternalLink(href: string): boolean {
   if (!href) return false;
-  if (href.charAt(0) === "/" || href.charAt(0) === "#" || href.charAt(0) === "?") return false;
-  const m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):\/\/([^/?#]+)/.exec(href);
+  // 浏览器解析 URL 前会丢弃首部空白/控制字符；先归一化，避免 "  //evil.com" 绕过判定
+  const h = href.replace(/^[\u0000-\u0020]+/, "");
+  if (!h) return false;
+  // 协议相对链接（//evil.com；浏览器把反斜杠也当斜杠，如 /\evil.com）：会请求外部主机，按外链处理
+  if (/^[\\/]{2}/.test(h)) {
+    const host = h.slice(2).split(/[\\/?#]/, 1)[0].toLowerCase();
+    return !(host === "yjlt.top" || host.endsWith(".yjlt.top"));
+  }
+  if (h.charAt(0) === "/" || h.charAt(0) === "#" || h.charAt(0) === "?") return false;
+  const m = /^([a-zA-Z][a-zA-Z0-9+.\-]*):\/\/([^/?#]+)/.exec(h);
   if (!m) return false;
   const host = m[2].toLowerCase();
   if (host === "yjlt.top" || host.endsWith(".yjlt.top")) return false;
@@ -33,6 +44,11 @@ function ensureHook() {
     if (node.tagName === "A") {
       const href = node.getAttribute("href") || "";
       if (href.toLowerCase().startsWith("javascript:")) return;
+      // data-mention 只对合法站内用户主页链接生效；其余（包括字段缺失/被改写）按普通链接处理，
+      // 避免非 /users/{id} 的链接借助提及样式与点击路径绕过外链过渡页
+      if (node.hasAttribute("data-mention") && !MENTION_HREF_RE.test(href)) {
+        node.removeAttribute("data-mention");
+      }
       if (isExternalLink(href)) {
         node.setAttribute("href", "/GoTo?to=" + encodeURIComponent(href));
         node.setAttribute("rel", "nofollow noopener noreferrer");

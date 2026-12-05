@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
@@ -120,6 +121,7 @@ type updateProfileReq struct {
 	Gender          *int    `json:"gender"`
 	Age             *string `json:"age"`
 	Intro           *string `json:"intro"`
+	Region          *string `json:"region"`
 	Avatar          *string `json:"avatar"`
 	Password        *string `json:"password"`
 	CurrentPassword *string `json:"current_password"`
@@ -173,6 +175,14 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 		}
 		fields["intro"] = intro
 	}
+	if req.Region != nil {
+		region, err := validateProfileRegion(*req.Region)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+			return
+		}
+		fields["region"] = region
+	}
 	if req.Avatar != nil && *req.Avatar != "" {
 		avatar := strings.TrimSpace(*req.Avatar)
 		if !validAvatarURL(avatar) {
@@ -224,14 +234,17 @@ func (h *AuthHandler) UpdateMe(c *gin.Context) {
 
 // 资料字段限制。
 const (
-	profileIntroMaxRunes = 200
-	profileAgeMaxRunes   = 32
+	profileIntroMaxRunes  = 200
+	profileAgeMaxRunes    = 32
+	profileRegionMaxRunes = 50
 )
 
 var (
 	errProfileIntroTooLong  = errors.New("简介不能超过200字")
 	errProfileGenderInvalid = errors.New("性别取值无效")
 	errProfileAgeTooLong    = errors.New("年龄不能超过32个字符")
+	errProfileRegionTooLong = errors.New("地区不能超过50个字符")
+	errProfileRegionInvalid = errors.New("地区包含非法字符")
 )
 
 // validateProfileIntro 归一化简介：去首尾空白，超过 200 字报错。
@@ -251,6 +264,22 @@ func validateProfileGender(gender int) error {
 	default:
 		return errProfileGenderInvalid
 	}
+}
+
+// validateProfileRegion 归一化地区：去首尾空白，最多 50 字符；
+// 纯文本字段，拒绝标签字符、控制字符与零宽字符。
+func validateProfileRegion(raw string) (string, error) {
+	region := strings.TrimSpace(raw)
+	if utf8.RuneCountInString(region) > profileRegionMaxRunes {
+		return "", errProfileRegionTooLong
+	}
+	for _, r := range region {
+		if r == '<' || r == '>' || unicode.IsControl(r) ||
+			r == '\u200b' || r == '\u200c' || r == '\u200d' || r == '\ufeff' {
+			return "", errProfileRegionInvalid
+		}
+	}
+	return region, nil
 }
 
 // validateProfileAge 年龄为自由文本，长度最多 32 个字符。

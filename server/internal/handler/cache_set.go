@@ -14,6 +14,7 @@ type CacheSet struct {
 	UserInfo   *cache.Cache // 300s / 1800s
 	Guilds     *cache.Cache // 30s
 	Search     *cache.Cache // 120s / 600s
+	SearchMeta *cache.Cache // 热搜/联想 30-60s
 	Comments   *cache.Cache // 60s / 300s
 	ViewDedup  *cache.Cache // 浏览去重 30min
 }
@@ -26,6 +27,7 @@ func NewCacheSet() *CacheSet {
 		UserInfo:   cache.New(200, 300*time.Second),
 		Guilds:     cache.New(100, 30*time.Second),
 		Search:     cache.New(100, 120*time.Second),
+		SearchMeta: cache.New(500, 60*time.Second),
 		Comments:   cache.New(200, 60*time.Second),
 		ViewDedup:  cache.New(10000, 30*time.Minute),
 	}
@@ -79,6 +81,7 @@ func (s *CacheSet) Stats() map[string]cache.Stats {
 		"user_info":   s.UserInfo.Stats(),
 		"guilds":      s.Guilds.Stats(),
 		"search":      s.Search.Stats(),
+		"search_meta": s.SearchMeta.Stats(),
 		"comments":    s.Comments.Stats(),
 		"view_dedup":  s.ViewDedup.Stats(),
 	}

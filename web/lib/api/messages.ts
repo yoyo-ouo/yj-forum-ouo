@@ -43,6 +43,23 @@ export interface CommentMessage {
   created_at: string;
 }
 
+/** 提及消息：评论或世界频道中的 @。 */
+export interface MentionMessage {
+  id: number;
+  actor_id: string;
+  actor_name: string;
+  actor_avatar: string;
+  kind: "comment" | "world";
+  target_type: string;
+  target_id: string;
+  post_id: string;
+  post_title: string;
+  comment_id: string;
+  world_message_id: string;
+  excerpt: string;
+  created_at: string;
+}
+
 /** 系统消息：广播通知或 per-user system 通知。 */
 export interface SystemMessage {
   id: number;
@@ -65,10 +82,11 @@ export interface ChatMessage {
   created_at: string;
 }
 
-/** 四类未读数（summary 与 SSE unread 事件共用）。 */
+/** 消息未读数（summary 与 SSE unread 事件共用）。 */
 export interface MessageSummary {
   likes: number;
   comments: number;
+  mentions: number;
   system: number;
   chat: number;
 }
@@ -85,11 +103,12 @@ export interface MessagePage<T> extends MessagePageData<T> {
   success: boolean;
 }
 
-/** GET /messages/all：点赞/评论/系统三路一次返回。 */
+/** GET /messages/all：点赞/评论/提及/系统四路一次返回。 */
 export interface AllMessagesResponse {
   success: boolean;
   likes: MessagePageData<LikeMessage>;
   comments: MessagePageData<CommentMessage>;
+  mentions: MessagePageData<MentionMessage>;
   system: MessagePageData<SystemMessage>;
 }
 
@@ -99,7 +118,7 @@ export interface MessageSummaryResponse extends MessageSummary {
 }
 
 /** 可标记已读的通知分类（chat 使用 /messages/chat/read）。 */
-export type MessageCategory = "likes" | "comments" | "system";
+export type MessageCategory = "likes" | "comments" | "mentions" | "system";
 
 /** POST /messages/read 请求体。 */
 export interface MarkMessageReadInput {
@@ -147,6 +166,8 @@ export interface StreamNotificationItem {
   excerpt?: string;
   comment_excerpt?: string;
   parent_id?: string;
+  kind?: string;
+  world_message_id?: string;
   title?: string;
   body_html?: string;
   link?: string;
@@ -200,13 +221,14 @@ export const messagesApi = {
 
   /** 「全部」聚合：一条请求返回点赞/评论/系统三路分页（各自 cursor）。 */
   all: (
-    cursors: { likes?: string; comments?: string; system?: string } = {},
+    cursors: { likes?: string; comments?: string; mentions?: string; system?: string } = {},
     limit = MESSAGE_PAGE_SIZE
   ) => {
     const qs = new URLSearchParams();
     qs.set("limit", String(normalizeLimit(limit)));
     if (cursors.likes) qs.set("likes_cursor", cursors.likes);
     if (cursors.comments) qs.set("comments_cursor", cursors.comments);
+    if (cursors.mentions) qs.set("mentions_cursor", cursors.mentions);
     if (cursors.system) qs.set("system_cursor", cursors.system);
     return request<AllMessagesResponse>(`/messages/all?${qs.toString()}`);
   },
@@ -218,6 +240,10 @@ export const messagesApi = {
   /** 评论/回复消息。 */
   comments: (cursor?: string, limit = MESSAGE_PAGE_SIZE) =>
     request<MessagePage<CommentMessage>>(`/messages/comments?${pageQuery(cursor, limit)}`),
+
+  /** 提及消息（评论 / 世界频道）。 */
+  mentions: (cursor?: string, limit = MESSAGE_PAGE_SIZE) =>
+    request<MessagePage<MentionMessage>>(`/messages/mentions?${pageQuery(cursor, limit)}`),
 
   /** 系统消息（广播 + per-user）。 */
   system: (cursor?: string, limit = MESSAGE_PAGE_SIZE) =>
