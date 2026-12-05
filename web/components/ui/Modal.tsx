@@ -9,11 +9,11 @@ const lockState = globalThis as unknown as {
   /** 弹窗栈：仅栈顶弹窗响应 ESC（避免叠加弹窗被同时关闭） */
   __yjModalStack?: symbol[];
 };
-function lockBodyScroll() {
+export function lockBodyScroll() {
   lockState.__yjModalLockCount = (lockState.__yjModalLockCount || 0) + 1;
   document.body.style.overflow = "hidden";
 }
-function unlockBodyScroll() {
+export function unlockBodyScroll() {
   lockState.__yjModalLockCount = Math.max(0, (lockState.__yjModalLockCount || 0) - 1);
   if (lockState.__yjModalLockCount === 0) document.body.style.overflow = "";
 }
