@@ -149,7 +149,9 @@ func (d *DB) UnreadCounts(ctx context.Context, userID string) (UnreadCounts, err
 				AND c.created_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'comments'), `+epoch+`)
 		) unread_comments),
 		(SELECT COUNT(*) FROM broadcast_notices b
-			WHERE b.published_at <= NOW() AND b.published_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'system'), `+epoch+`))
+			WHERE b.published_at <= NOW()
+			AND b.type <> 'changelog'
+			AND b.published_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'system'), `+epoch+`))
 		+
 		(SELECT COUNT(*) FROM notifications n
 			WHERE n.user_id = $1 AND n.type = 'system'
@@ -222,6 +224,7 @@ func (d *DB) BroadcastList(ctx context.Context, cursor string, limit int) ([]Bro
 	rows, err := d.Query(ctx, `SELECT id, type, title, body_html, link, published_at
 		FROM broadcast_notices
 		WHERE ($1 = 0 OR id < $1) AND published_at <= NOW()
+			AND type <> 'changelog'
 		ORDER BY id DESC LIMIT $2`, cursorID, limit+1)
 	if err != nil {
 		return nil, false, err
@@ -291,6 +294,7 @@ func (d *DB) ListSystem(ctx context.Context, userID, cursor string, limit int) (
 			SELECT b.id, 'broadcast'::text AS source, b.type, b.title, b.body_html, b.link, b.published_at AS created_at
 			FROM broadcast_notices b
 			WHERE b.published_at <= NOW()
+				AND b.type <> 'changelog'
 			UNION ALL
 			SELECT n.id, 'user'::text AS source, n.type,
 				COALESCE(n.payload->>'title', ''), COALESCE(n.payload->>'body_html', ''), COALESCE(n.payload->>'link', ''),

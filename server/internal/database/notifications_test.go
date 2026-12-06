@@ -143,3 +143,69 @@ func TestCreateNotificationDedupeAndUnread(t *testing.T) {
 		t.Fatalf("system 未读 = %d，期望 2", counts.System)
 	}
 }
+
+func TestSystemExcludesChangelogBroadcast(t *testing.T) {
+	db := testDB(t)
+	uid := newTestUser(t, db)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	before, err := db.UnreadCounts(ctx, uid)
+	if err != nil {
+		t.Fatalf("unread before: %v", err)
+	}
+	title := "changelog-test-" + itoa(int(time.Now().UnixNano()))
+	var changelogID int64
+	if err := db.QueryRow(ctx, `INSERT INTO broadcast_notices (type, title, body_html, link)
+		VALUES ('changelog', $1, '<p>更新</p>', '/changelog?id=1') RETURNING id`, title).Scan(&changelogID); err != nil {
+		t.Fatalf("insert changelog: %v", err)
+	}
+	afterChangelog, err := db.UnreadCounts(ctx, uid)
+	if err != nil {
+		t.Fatalf("unread after changelog: %v", err)
+	}
+	if afterChangelog.System != before.System {
+		t.Fatalf("changelog 计入未读：before=%d after=%d", before.System, afterChangelog.System)
+	}
+
+	noticeTitle := "notice-test-" + itoa(int(time.Now().UnixNano()))
+	var noticeID int64
+	if err := db.QueryRow(ctx, `INSERT INTO broadcast_notices (type, title, body_html, link)
+		VALUES ('notice', $1, '<p>公告</p>', '/notice') RETURNING id`, noticeTitle).Scan(&noticeID); err != nil {
+		t.Fatalf("insert notice: %v", err)
+	}
+	afterNotice, err := db.UnreadCounts(ctx, uid)
+	if err != nil {
+		t.Fatalf("unread after notice: %v", err)
+	}
+	if afterNotice.System != before.System+1 {
+		t.Fatalf("普通公告未计入未读：before=%d after=%d", before.System, afterNotice.System)
+	}
+
+	list, _, _, err := db.ListSystem(ctx, uid, "", 50)
+	if err != nil {
+		t.Fatalf("list system: %v", err)
+	}
+	seenNotice := false
+	for _, item := range list {
+		if item.ID == changelogID && item.Source == "broadcast" {
+			t.Fatalf("changelog 出现在系统消息列表：%+v", item)
+		}
+		if item.ID == noticeID && item.Source == "broadcast" {
+			seenNotice = true
+		}
+	}
+	if !seenNotice {
+		t.Fatalf("普通公告未出现在系统消息列表")
+	}
+
+	broadcasts, _, err := db.BroadcastList(ctx, "", 50)
+	if err != nil {
+		t.Fatalf("broadcast list: %v", err)
+	}
+	for _, item := range broadcasts {
+		if item.ID == changelogID {
+			t.Fatalf("changelog 出现在 BroadcastList：%+v", item)
+		}
+	}
+}
