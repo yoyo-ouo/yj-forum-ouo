@@ -123,7 +123,7 @@ type worldCreateReq struct {
 	ParentID    *int64 `json:"parent_id"`
 }
 
-// CreateMessage 发布消息：富文本净化、禁 data-embed、纯文本 1-2000 字、最多 9 张图。
+// CreateMessage 发布消息：富文本净化、禁 data-embed、纯文本 0-2000 字（可纯图片）、最多 9 张图。
 // 广播由 poller 统一完成（避免 handler/poller 双写导致重复推送）。
 func (h *WorldHandler) CreateMessage(c *gin.Context) {
 	uid := CurrentUser(c)
@@ -220,7 +220,7 @@ func validateWorldContent(raw string) (string, error) {
 	}
 	plain := strings.TrimSpace(html.UnescapeString(sanitize.StripTagsAndTrim(sanitized)))
 	n := utf8.RuneCountInString(plain)
-	if n == 0 {
+	if n == 0 && !strings.Contains(lower, "<img") {
 		return "", errWorldContentEmpty
 	}
 	if n > worldMaxContentRunes {
