@@ -160,52 +160,79 @@ func TestSystemExcludesChangelogBroadcast(t *testing.T) {
 		VALUES ('changelog', $1, '<p>更新</p>', '/changelog?id=1') RETURNING id`, title).Scan(&changelogID); err != nil {
 		t.Fatalf("insert changelog: %v", err)
 	}
-	afterChangelog, err := db.UnreadCounts(ctx, uid)
-	if err != nil {
-		t.Fatalf("unread after changelog: %v", err)
-	}
-	if afterChangelog.System != before.System {
-		t.Fatalf("changelog 计入未读：before=%d after=%d", before.System, afterChangelog.System)
-	}
-
 	noticeTitle := "notice-test-" + itoa(int(time.Now().UnixNano()))
 	var noticeID int64
 	if err := db.QueryRow(ctx, `INSERT INTO broadcast_notices (type, title, body_html, link)
 		VALUES ('notice', $1, '<p>公告</p>', '/notice') RETURNING id`, noticeTitle).Scan(&noticeID); err != nil {
 		t.Fatalf("insert notice: %v", err)
 	}
-	afterNotice, err := db.UnreadCounts(ctx, uid)
+	t.Cleanup(func() {
+		_, _ = db.Exec(context.Background(), `DELETE FROM broadcast_notices WHERE id IN ($1, $2)`, changelogID, noticeID)
+	})
+
+	// Web 默认口径：changelog 与普通公告都计入未读。
+	afterDefault, err := db.UnreadCounts(ctx, uid)
 	if err != nil {
-		t.Fatalf("unread after notice: %v", err)
+		t.Fatalf("unread default: %v", err)
 	}
-	if afterNotice.System != before.System+1 {
-		t.Fatalf("普通公告未计入未读：before=%d after=%d", before.System, afterNotice.System)
+	if afterDefault.System != before.System+2 {
+		t.Fatalf("默认未读=(%d)，期望 %d", afterDefault.System, before.System+2)
+	}
+	// APP 口径：排除 changelog，只保留普通公告。
+	afterFiltered, err := db.UnreadCountsFiltered(ctx, uid, true)
+	if err != nil {
+		t.Fatalf("unread filtered: %v", err)
+	}
+	if afterFiltered.System != before.System+1 {
+		t.Fatalf("APP 未读=(%d)，期望 %d", afterFiltered.System, before.System+1)
 	}
 
 	list, _, _, err := db.ListSystem(ctx, uid, "", 50)
 	if err != nil {
-		t.Fatalf("list system: %v", err)
+		t.Fatalf("list system default: %v", err)
 	}
-	seenNotice := false
+	seenChangelog, seenNotice := false, false
 	for _, item := range list {
 		if item.ID == changelogID && item.Source == "broadcast" {
-			t.Fatalf("changelog 出现在系统消息列表：%+v", item)
+			seenChangelog = true
+		}
+		if item.ID == noticeID && item.Source == "broadcast" {
+			seenNotice = true
+		}
+	}
+	if !seenChangelog || !seenNotice {
+		t.Fatalf("默认系统列表应同时包含 changelog 与普通公告：changelog=%v notice=%v", seenChangelog, seenNotice)
+	}
+
+	filteredList, _, _, err := db.ListSystemFiltered(ctx, uid, "", 50, true)
+	if err != nil {
+		t.Fatalf("list system filtered: %v", err)
+	}
+	seenNotice = false
+	for _, item := range filteredList {
+		if item.ID == changelogID && item.Source == "broadcast" {
+			t.Fatalf("APP 系统列表不应出现 changelog：%+v", item)
 		}
 		if item.ID == noticeID && item.Source == "broadcast" {
 			seenNotice = true
 		}
 	}
 	if !seenNotice {
-		t.Fatalf("普通公告未出现在系统消息列表")
+		t.Fatalf("APP 系统列表缺少普通公告")
 	}
 
+	// Web 的 BroadcastList 保持原样，仍包含 changelog。
 	broadcasts, _, err := db.BroadcastList(ctx, "", 50)
 	if err != nil {
 		t.Fatalf("broadcast list: %v", err)
 	}
+	seenChangelog = false
 	for _, item := range broadcasts {
 		if item.ID == changelogID {
-			t.Fatalf("changelog 出现在 BroadcastList：%+v", item)
+			seenChangelog = true
 		}
+	}
+	if !seenChangelog {
+		t.Fatalf("Web BroadcastList 应保留 changelog")
 	}
 }
