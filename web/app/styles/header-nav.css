@@ -62,13 +62,32 @@
     top: 50%;
     transform: translate(-50%, -50%);
     width: 560px;
-    /* 视口不足时为两侧 logo / 按钮组预留空间：搜索框收缩而不是压住两侧 */
-    max-width: calc(100% - 720px);
+    /* 视口不足时为两侧预留空间：搜索框以视口中线为对称轴，两侧必须同时让出各自的占位，
+       故预留量为「两侧较宽者 × 2」= (右padding + 右按钮组) × 2 = (40 + 398) × 2 ≈ 880。
+       上游写死 720 少于实际所需，故任何宽度都会压住右侧按钮组（见 #23）。 */
+    max-width: calc(100% - 880px);
     min-width: 180px;
     display: flex;
     justify-content: center;
     padding: 0;
     z-index: 1;
+}
+
+/* 视口窄于 1060px 时，绝对居中在几何上已无解：
+   对称预留需 880 + 搜索框最小 180 = 1060，否则必然压住右侧按钮组。
+   此区间改为参与 flex 布局，由 flex 保证三者不重叠（搜索框允许收缩，不会横向溢出）。
+   注意 1060px 是「对称预留 + min-width」的临界值，不是经验值。 */
+@media (max-width: 1060px) {
+    #header .header-center {
+        position: relative;
+        left: auto;
+        top: auto;
+        transform: none;
+        flex: 1 1 auto;
+        /* 关键：允许收缩到低于 min-width，避免两侧被 flex-shrink:0 顶住时挤出横向滚动条 */
+        min-width: 0;
+        max-width: 560px;
+    }
 }
 
 #header #search {
@@ -375,9 +394,10 @@
         padding: 0 20px;
     }
     #header .header-center {
-        /* 900 以下：进一步让位两侧按钮，搜索框按可用宽度缩小 */
-        max-width: calc(100% - 560px);
-        min-width: 160px;
+        /* 900 以下：可用宽度由 flex 自动分配，不再使用 calc(100% - 560px) 这类预算。
+           这里不能设 min-width 下限：701~834 区间两侧固定宽度之和已达 634，
+           任何下限都会把搜索框顶出 #header 造成横向溢出。 */
+        min-width: 0;
     }
     #header #search {
         max-width: 100%;
