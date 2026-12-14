@@ -5,6 +5,11 @@
     flex-direction: column;
 }
 
+/* 正文包装：格式轮盘的定位上下文（锚在正文框上，不把工具条/提示文案算进垂直居中） */
+.rich-editor-content-wrap {
+    position: relative;
+}
+
 /* 吸附容器：工具条 + 选项条（图片宽度条/引用样式条）整体吸附在顶栏（70px）下方；
    z-index 必须低于顶栏（100）；≤480px 顶栏降为 60px。背景不透明，悬浮时补阴影 */
 .rich-editor-sticky {
@@ -317,4 +322,156 @@
 
 .embed-node-selected .quote-card {
     background: var(--color-bg-item-hover);
+}
+
+/* ======================== 格式轮盘（单击 Command / Ctrl 唤出） ======================== */
+/* 抽屉锚定在编辑器正文框右缘、垂直居中：宽 0 → 整圆，轮盘自右缘向左滑出，浮在正文上不挤占布局。
+   圆心落在正文框右缘内，指针方向（NEEDLE_DEG=270，9 点钟）指向正文内部，被指扇区即当前选择。
+   z-index 低于吸附工具条（90）与顶栏（100）。 */
+.rich-editor-radial {
+    --radial-size: 240px;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    z-index: 80;
+    width: 0;
+    height: var(--radial-size);
+    overflow: hidden;
+    transform: translateY(-50%);
+    pointer-events: none;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rich-editor-radial.open {
+    width: var(--radial-size);
+    pointer-events: auto;
+}
+
+.rich-editor-radial-drawer {
+    position: absolute;
+    inset: 0;
+}
+
+/* 底盘：半透明卡片 + 模糊，正文透出但可辨；配色走令牌，三套主题自适应 */
+.rich-editor-radial-disc {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--radial-size);
+    height: var(--radial-size);
+    border: 1px solid var(--color-border-primary);
+    border-radius: 50%;
+    background: var(--color-bg-dropdown);
+    box-shadow: 0 8px 24px var(--color-shadow-dropdown);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.rich-editor-radial-rotor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--radial-size);
+    height: var(--radial-size);
+    transform-origin: 50% 50%;
+}
+
+.rich-editor-radial-wheel {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+/* 扇区：四种透明度做邻接区分（替代原型里的 pastel hsl），悬停/命中逐级加深 */
+.rich-editor-radial-sector path {
+    stroke: var(--color-bg-card);
+    stroke-width: 2;
+    transition: fill 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
+}
+
+.rich-editor-radial-sector[data-tone="0"] path {
+    fill: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+.rich-editor-radial-sector[data-tone="1"] path {
+    fill: color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.rich-editor-radial-sector[data-tone="2"] path {
+    fill: color-mix(in srgb, var(--color-primary) 20%, transparent);
+}
+
+.rich-editor-radial-sector[data-tone="3"] path {
+    fill: color-mix(in srgb, var(--color-primary) 26%, transparent);
+}
+
+.rich-editor-radial-sector:hover path {
+    fill: color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+/* 指针当前瞄准的扇区（↑/↓ 与点击都会改变它，Enter 作用于此） */
+.rich-editor-radial-sector.is-current path {
+    fill: color-mix(in srgb, var(--color-primary) 38%, transparent);
+    stroke: var(--color-primary);
+    stroke-width: 3;
+}
+
+.rich-editor-radial-label {
+    font-size: 12px;
+    font-weight: 500;
+    fill: var(--color-text-secondary);
+    pointer-events: none;
+    user-select: none;
+}
+
+.rich-editor-radial-sector.is-current .rich-editor-radial-label {
+    font-weight: 600;
+    fill: var(--color-text-primary);
+}
+
+/* 已应用格式的标记点 */
+.rich-editor-radial-dot {
+    fill: var(--color-primary);
+    stroke: var(--color-bg-card);
+    stroke-width: 1.5;
+    pointer-events: none;
+}
+
+/* 表情面板：直接复用评论编辑器的 .comment-emoji-panel 卡片视觉（网格/分类页签同款），
+   这里只把定位从「相对表情按钮上方」改成「编辑器右下角」，并限制不溢出编辑器 */
+.rich-editor-emoji-pop.comment-emoji-panel {
+    right: 8px;
+    bottom: 12px;
+    width: 320px;
+    max-width: calc(100% - 16px);
+    z-index: 80;
+}
+
+@media (max-width: 640px) {
+    .rich-editor-radial {
+        --radial-size: 200px;
+    }
+}
+
+@media (max-width: 480px) {
+    .rich-editor-radial {
+        --radial-size: 168px;
+    }
+
+    /* 视口内缩后 SVG 等比缩放，字号需回补，避免文字过小 */
+    .rich-editor-radial-label {
+        font-size: 13px;
+    }
+}
+
+/* 减少动态偏好：抽屉不做宽度过渡，旋转由组件内 rAF 直接吸附 */
+@media (prefers-reduced-motion: reduce) {
+    .rich-editor-radial {
+        transition: none;
+    }
+
+    .rich-editor-radial-sector path {
+        transition: none;
+    }
 }
