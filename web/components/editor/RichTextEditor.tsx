@@ -21,6 +21,8 @@ import { ApiException, EmbedKind, mediaApi } from "@/lib/api";
 import { USER_EMBED_FIELDS } from "@/lib/embed";
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
+import RadialFormatPalette, { type RadialFormatItem } from "./RadialFormatPalette";
+import { EMOJI_CATEGORIES } from "./emojiData";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
 
 /** 图片约束（与服务端一致） */
@@ -111,6 +113,11 @@ export default function RichTextEditor({
   const [widthDraft, setWidthDraft] = useState<string | null>(null);
   // 吸附状态：哨兵滚过顶栏（70px）后为吸附容器补阴影
   const [stuck, setStuck] = useState(false);
+  // 格式轮盘（单击 ⌘/Ctrl 唤出）与表情面板（轮盘「表情」扇区的落点）
+  const [radialOpen, setRadialOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [emojiCat, setEmojiCat] = useState(0);
+  const emojiWrapRef = useRef<HTMLDivElement>(null);
   const stickySentinelRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // 记录编辑器最近一次的产出：外部 value 与之相同则不回灌（避免光标跳动）
@@ -285,6 +292,45 @@ export default function RichTextEditor({
   const insertEmbed = (kind: EmbedKind, id: string) => {
     editor?.chain().focus().insertContent({ type: "embed", attrs: { embedType: kind, embedId: id } }).run();
     setPickerKind(null);
+  };
+
+  /** 插入表情（Unicode 字符，随正文一并保存） */
+  const insertEmoji = (emoji: string) => {
+    editor?.chain().focus().insertContent(emoji).run();
+    setEmojiOpen(false);
+  };
+
+  // 表情面板：点击面板外部收起（与评论编辑器一致）
+  useEffect(() => {
+    if (!emojiOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (emojiWrapRef.current && !emojiWrapRef.current.contains(e.target as Node)) setEmojiOpen(false);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [emojiOpen]);
+
+  /** 轮盘扇区：只放四项高频行内格式（其余仍在工具条上） */
+  const radialItems: RadialFormatItem[] = [
+    { key: "bold", label: "加粗", active: st.bold },
+    { key: "italic", label: "斜体", active: st.italic },
+    { key: "underline", label: "下划线", active: st.underline },
+    { key: "emoji", label: "表情" },
+  ];
+
+  /** 轮盘应用：行内格式直接切换；表情让位给表情面板 */
+  const applyRadial = (key: string) => {
+    if (!editor) return;
+    if (key === "emoji") {
+      setRadialOpen(false);
+      setEmojiCat(0);
+      setEmojiOpen(true);
+      return;
+    }
+    const chain = editor.chain().focus();
+    if (key === "bold") chain.toggleBold().run();
+    else if (key === "italic") chain.toggleItalic().run();
+    else if (key === "underline") chain.toggleUnderline().run();
   };
 
   return (
@@ -504,12 +550,57 @@ export default function RichTextEditor({
         </>
       )}
 
-      <EditorContent
-        editor={editor}
-        className={`rich-editor-content${stickyToolbar ? "" : " is-bounded"}`}
-      />
+      <div className="rich-editor-content-wrap">
+        <EditorContent
+          editor={editor}
+          className={`rich-editor-content${stickyToolbar ? "" : " is-bounded"}`}
+        />
+
+        {/* 格式轮盘：单击 ⌘ / Ctrl 唤出，↑/↓ 切换、Enter 应用、Esc 收起 */}
+        {editor && (
+          <RadialFormatPalette
+            items={radialItems}
+            open={radialOpen}
+            onOpenChange={setRadialOpen}
+            onApply={applyRadial}
+          />
+        )}
+
+        {/* 表情面板（轮盘「表情」扇区应用后展开；分类页签与评论编辑器同款） */}
+        {emojiOpen && (
+          <div ref={emojiWrapRef} className="comment-emoji-panel rich-editor-emoji-pop">
+            <div className="comment-emoji-grid">
+              {EMOJI_CATEGORIES[emojiCat].emojis.map((e) => (
+                <button
+                  type="button"
+                  className="comment-emoji-item"
+                  key={e}
+                  onClick={() => insertEmoji(e)}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+            <div className="comment-emoji-tabs">
+              {EMOJI_CATEGORIES.map((c, i) => (
+                <button
+                  type="button"
+                  className={`comment-emoji-tab ${i === emojiCat ? "active" : ""}`}
+                  key={c.name}
+                  onClick={() => setEmojiCat(i)}
+                  title={c.name}
+                >
+                  <span className="comment-emoji-tab-icon">{c.icon}</span>
+                  <span className="comment-emoji-tab-label">{c.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       <p className="form-editor-tips rich-editor-tips">
-        支持标题（H1-H4）、列表、引用、行内代码/代码块、分割线、链接、图片与引用卡片；点击图片可调整宽度，点击引用卡片可调整版式/尺寸/对齐（不会跳转），图片与引用会随正文一并保存。
+        支持标题（H1-H4）、列表、引用、行内代码/代码块、分割线、链接、图片与引用卡片；点击图片可调整宽度，点击引用卡片可调整版式/尺寸/对齐（不会跳转），图片与引用会随正文一并保存。正文聚焦时单击 Command / Ctrl 唤出格式轮盘。
       </p>
 
       <input
