@@ -23,15 +23,6 @@ type RankingGuild struct {
 	HasLogo     bool   `json:"has_logo"`
 }
 
-// RankingUser 用户榜条目（按已发布帖子的总浏览量排序）。
-type RankingUser struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Avatar    string `json:"avatar"`
-	Views     int64  `json:"views"`
-	PostCount int    `json:"post_count"`
-}
-
 // RankingIssue 期刊榜条目（按稿件数排序）。
 type RankingIssue struct {
 	ID          int64      `json:"id"`
@@ -41,10 +32,9 @@ type RankingIssue struct {
 	PublishedAt *time.Time `json:"published_at"`
 }
 
-// Rankings 首页侧栏榜单聚合（一次请求返回四类榜单）。
+// Rankings 首页侧栏榜单聚合（一次请求返回三类榜单）。
 type Rankings struct {
 	Posts  []RankingPost  `json:"posts"`
 	Guilds []RankingGuild `json:"guilds"`
-	Users  []RankingUser  `json:"users"`
 	Issues []RankingIssue `json:"issues"`
 }

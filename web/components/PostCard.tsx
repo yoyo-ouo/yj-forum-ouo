@@ -13,15 +13,20 @@ export default function PostCard({
   post,
   showTime = true,
   showSpace = true,
+  variant = "default",
 }: {
   post: Post;
   showTime?: boolean;
   showSpace?: boolean;
+  /** 首页布局：用户名与标题同一行（用户名在左、标题在右） */
+  variant?: "default" | "home";
 }) {
+  const isHome = variant === "home";
   const summary = (post.summary || "").replace(/<[^>]+>/g, "").substring(0, 180);
   const isDraft = !!post.is_draft;
   const href = isDraft ? `/post/create?draft=${encodeURIComponent(post.id)}` : `/post/${post.id}`;
   const timeText = isDraft ? `编辑于 ${timeAgo(post.updated_at || post.created_at)}` : timeAgo(post.created_at);
+  const titleText = post.title.trim() || (isDraft ? "无标题草稿" : "");
 
   return (
     <Link className={`post-card${isDraft ? " post-card-draft" : ""}`} href={href}>
@@ -37,16 +42,41 @@ export default function PostCard({
               <i className="fa fa-file-text-o" aria-hidden="true"></i> 草稿
             </span>
           )}
+          {isHome && (
+            <span className="post-card-tag-sep" aria-hidden="true">
+              |
+            </span>
+          )}
           <CategoryBadge category={post.category} />
-          {showSpace && <SpaceBadge name={post.guild_name} color={post.guild_theme_color} />}
-          {!isDraft && (
+          {showSpace && (
+            <>
+              {isHome && (
+                <span className="post-card-tag-sep" aria-hidden="true">
+                  |
+                </span>
+              )}
+              <SpaceBadge name={post.guild_name} color={post.guild_theme_color} />
+            </>
+          )}
+          {!isHome && !isDraft && (
             <span className="post-card-author Username">
               <UserName name={post.user_name} />
             </span>
           )}
-          {showTime && <span className="post-card-time">{timeText}</span>}
+          {!isHome && showTime && <span className="post-card-time">{timeText}</span>}
         </div>
-        <h3 className="post-card-title">{post.title.trim() || (isDraft ? "无标题草稿" : "")}</h3>
+        {isHome ? (
+          <>
+            <h3 className="post-card-title">{titleText}</h3>
+            {!isDraft && (
+              <span className="post-card-author Username">
+                <UserName name={post.user_name} />
+              </span>
+            )}
+          </>
+        ) : (
+          <h3 className="post-card-title">{titleText}</h3>
+        )}
         <p className="post-card-summary">
           {summary || (isDraft ? "（还没有写正文）" : "")}
           {summary.length >= 180 ? "..." : ""}
@@ -70,6 +100,7 @@ export default function PostCard({
                 <i className="fa fa-comment" aria-hidden="true"></i>
                 <span className="sr-only">评论</span> {post.comment_count ?? 0}
               </span>
+              {isHome && showTime && <span className="post-card-time">{timeText}</span>}
             </>
           )}
         </div>

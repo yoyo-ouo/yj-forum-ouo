@@ -17,12 +17,12 @@ type RankingsHandler struct {
 	Cache *CacheSet
 }
 
-const rankingsCacheKey = "rankings:home:v1"
+const rankingsCacheKey = "rankings:home:v2"
 
-// Home GET /ov2/api/rankings?limit=5
-// 一次返回四类榜单（帖子热榜 / 会馆榜 / 用户榜 / 期刊榜），减少首页请求数。
+// Home GET /ov2/api/rankings?limit=4
+// 一次返回三类榜单（帖子热榜 / 会馆榜 / 期刊榜），减少首页请求数。
 func (h *RankingsHandler) Home(c *gin.Context) {
-	limit := 5
+	limit := 4
 	if v, err := strconv.Atoi(c.Query("limit")); err == nil && v > 0 {
 		limit = v
 	}
@@ -47,11 +47,6 @@ func (h *RankingsHandler) Home(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
 	}
-	users, err := h.DB.RankingUsers(ctx, limit)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
-		return
-	}
 	issues, err := h.DB.RankingIssues(ctx, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
@@ -59,7 +54,7 @@ func (h *RankingsHandler) Home(c *gin.Context) {
 	}
 
 	resp := gin.H{"success": true, "data": models.Rankings{
-		Posts: posts, Guilds: guilds, Users: users, Issues: issues,
+		Posts: posts, Guilds: guilds, Issues: issues,
 	}}
 	h.Cache.Posts.Set(key, resp, 60*time.Second)
 	c.Header("X-Cache", "MISS")

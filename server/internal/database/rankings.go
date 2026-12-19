@@ -9,7 +9,7 @@ import (
 // RankingPosts 帖子热榜：已发布帖子按浏览量倒序（同分看点赞与发布时间）。
 func (d *DB) RankingPosts(ctx context.Context, limit int) ([]models.RankingPost, error) {
 	if limit < 1 || limit > 20 {
-		limit = 5
+		limit = 4
 	}
 	rows, err := d.Query(ctx, `SELECT p.id, p.title, p.views, p.likes, u.name, COALESCE(g.name, '')
 		FROM posts p
@@ -36,7 +36,7 @@ func (d *DB) RankingPosts(ctx context.Context, limit int) ([]models.RankingPost,
 // RankingGuilds 会馆榜：按成员数（含角色卡成员）倒序。
 func (d *DB) RankingGuilds(ctx context.Context, limit int) ([]models.RankingGuild, error) {
 	if limit < 1 || limit > 20 {
-		limit = 5
+		limit = 4
 	}
 	rows, err := d.Query(ctx, `SELECT g.id, g.slug, g.name, COALESCE(g.theme_color, ''),
 		(COALESCE((SELECT COUNT(*) FROM guild_members m WHERE m.guild_id = g.id), 0) +
@@ -60,38 +60,10 @@ func (d *DB) RankingGuilds(ctx context.Context, limit int) ([]models.RankingGuil
 	return items, rows.Err()
 }
 
-// RankingUsers 用户榜：按已发布帖子的总浏览量倒序（同分看发帖数）。
-func (d *DB) RankingUsers(ctx context.Context, limit int) ([]models.RankingUser, error) {
-	if limit < 1 || limit > 20 {
-		limit = 5
-	}
-	rows, err := d.Query(ctx, `SELECT u.id, u.name, u.avatar,
-		COALESCE(SUM(p.views), 0)::bigint AS total_views, COUNT(p.id)::int AS post_count
-		FROM users u
-		JOIN posts p ON p.user_id = u.id AND p.status = 1 AND p.published_at <= NOW()
-		WHERE u.is_banned = 0
-		GROUP BY u.id, u.name, u.avatar
-		ORDER BY total_views DESC, post_count DESC, u.id ASC
-		LIMIT $1`, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []models.RankingUser{}
-	for rows.Next() {
-		var it models.RankingUser
-		if err := rows.Scan(&it.ID, &it.Name, &it.Avatar, &it.Views, &it.PostCount); err != nil {
-			return nil, err
-		}
-		items = append(items, it)
-	}
-	return items, rows.Err()
-}
-
 // RankingIssues 期刊榜：按稿件数倒序（期刊暂无独立浏览量数据）。
 func (d *DB) RankingIssues(ctx context.Context, limit int) ([]models.RankingIssue, error) {
 	if limit < 1 || limit > 20 {
-		limit = 5
+		limit = 4
 	}
 	rows, err := d.Query(ctx, `SELECT i.id, i.issue_no, i.title, COALESCE(c.cnt, 0)::int, i.published_at
 		FROM newspaper_issues i

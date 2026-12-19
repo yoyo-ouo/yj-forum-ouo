@@ -2,29 +2,28 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { newspaperApi, type NewspaperIssueSummary } from "@/lib/api/newspaper";
+import NewspaperCard from "@/components/NewspaperCard";
+import { ListEmpty, ListLoading } from "@/components/ui/ListState";
 import { ApiException } from "@/lib/api";
-import { issueCoverDate } from "@/lib/newspaper";
+import { newspaperApi, type NewspaperIssueSummary } from "@/lib/api/newspaper";
 
-function fmtDate(raw?: string | null): string {
-  if (!raw) return "-";
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return "-";
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const PAGE_SIZE = 12;
 
+/** 论坛报：与首页同风格的扁平单列列表（一行一刊） */
 export default function NewspaperPage() {
   const [issues, setIssues] = useState<NewspaperIssueSummary[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async (nextPage: number, append: boolean) => {
-    setLoading(true);
+    if (append) setLoadingMore(true);
+    else setLoading(true);
     setError("");
     try {
-      const r = await newspaperApi.list(nextPage, 12);
+      const r = await newspaperApi.list(nextPage, PAGE_SIZE);
       setIssues((prev) => (append ? [...prev, ...(r.items || [])] : r.items || []));
       setHasMore(!!r.has_more);
       setPage(nextPage);
@@ -32,6 +31,7 @@ export default function NewspaperPage() {
       setError(err instanceof ApiException ? err.message : "论坛报加载失败");
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   }, []);
 
@@ -42,72 +42,67 @@ export default function NewspaperPage() {
   }, [load]);
 
   return (
-    <div className="np-page">
-      <div className="np-masthead">
-        <div className="np-kicker">YJLT FORUM JOURNAL</div>
-        <h1>妖精论坛报</h1>
-        <p>记录论坛里的故事、考据与回声 · 由论坛成员共同书写</p>
+    <div className="home-list-page">
+      <div className="home-main">
+        <div className="home-section-head">
+          <h1 className="home-section-title">
+            <i className="fa fa-newspaper-o" aria-hidden="true"></i>
+            <span>妖精论坛报</span>
+            <span className="home-section-desc">记录论坛里的故事、考据与回声</span>
+          </h1>
+          <Link className="home-section-more" href="/newspaper/submit" aria-label="我要投稿">
+            <i className="fa fa-pencil" aria-hidden="true"></i> 我要投稿
+          </Link>
+        </div>
+
+        {loading ? (
+          <ListLoading className="home-section-state" />
+        ) : issues.length === 0 ? (
+          <div className="home-section-state">
+            <ListEmpty
+              className="home-section-empty-text"
+              text={error || "还没有发布的期刊，敬请期待。"}
+            />
+            {error && (
+              <button type="button" className="home-load-more-btn" onClick={() => void load(1, false)}>
+                <i className="fa fa-refresh" aria-hidden="true"></i> 重试
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="home-card-grid">
+              {issues.map((issue) => (
+                <NewspaperCard key={issue.id} issue={issue} />
+              ))}
+            </div>
+            <div className="home-section-actions">
+              <button
+                type="button"
+                className="home-load-more-btn"
+                disabled={loadingMore || (!hasMore && !error)}
+                onClick={() => void load(page + 1, true)}
+              >
+                {loadingMore ? (
+                  <>
+                    <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 加载中…
+                  </>
+                ) : error ? (
+                  <>
+                    <i className="fa fa-refresh" aria-hidden="true"></i> 重新加载
+                  </>
+                ) : !hasMore ? (
+                  "没有更多了"
+                ) : (
+                  <>
+                    <i className="fa fa-plus" aria-hidden="true"></i> 加载更早期刊
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        )}
       </div>
-
-      <div className="np-toolbar">
-        <span className="np-pill">月刊 · 每期收录多篇投稿</span>
-        <span className="np-spacer" />
-        <Link className="np-btn" href="/newspaper/submit">
-          <i className="fa fa-pencil" aria-hidden="true" /> 我要投稿
-        </Link>
-      </div>
-
-      {error && issues.length === 0 ? (
-        <div className="np-empty" role="alert">
-          {error}{" "}
-          <button type="button" className="np-btn" onClick={() => void load(1, false)}>
-            重试
-          </button>
-        </div>
-      ) : issues.length === 0 && !loading ? (
-        <div className="np-empty">还没有发布的期刊，敬请期待。</div>
-      ) : (
-        <div className="np-grid">
-          {issues.map((issue) => (
-            <Link key={issue.id} className="np-card" href={`/newspaper/${issue.id}`}>
-              <div className="np-cover">
-                {issue.cover_media_id ? (
-                  <img src={`/ov2/api/media/${issue.cover_media_id}`} alt={`${issue.title} 封面`} loading="lazy" />
-                ) : null}
-                <span className="np-cover-date">{issueCoverDate(issue)}</span>
-                <span className="np-cover-no">第 {String(issue.issue_no).padStart(3, "0")} 期</span>
-              </div>
-              <div className="np-card-body">
-                <h2>{issue.title}</h2>
-                {issue.summary && <p>{issue.summary}</p>}
-                <div className="np-card-meta">
-                  <span>{issue.item_count} 篇稿件</span>
-                  <span className="np-pill">已发布</span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* 加载更多失败：保留已加载列表，仅在底部提示并提供重试 */}
-      {error && issues.length > 0 && (
-        <div className="np-note" role="alert" style={{ textAlign: "center" }}>
-          {error}{" "}
-          <button type="button" className="np-btn" onClick={() => void load(page + 1, true)}>
-            重试
-          </button>
-        </div>
-      )}
-
-      {loading && <div className="np-empty" role="status">加载中…</div>}
-      {hasMore && !loading && !error && (
-        <div style={{ textAlign: "center", marginTop: 22 }}>
-          <button type="button" className="np-btn" onClick={() => void load(page + 1, true)}>
-            加载更早期刊
-          </button>
-        </div>
-      )}
     </div>
   );
 }

@@ -13,11 +13,11 @@ import { newspaperApi } from "@/lib/api/newspaper";
 import type { NewspaperIssueSummary } from "@/lib/api/newspaper";
 import { usePagedList } from "@/lib/use-paged-list";
 
-// 各分区每次加载的条数：帖子 24 / 会馆帖子 8 / 期刊 4 / 会馆文章 4
-const POSTS_STEP = 24;
-const GUILD_POSTS_STEP = 8;
-const ISSUES_PAGE_SIZE = 4;
-const ARTICLES_STEP = 4;
+// 各分区每次加载（获取）的条数统一为 12 条
+const POSTS_STEP = 12;
+const GUILD_POSTS_STEP = 12;
+const ISSUES_PAGE_SIZE = 12;
+const ARTICLES_STEP = 12;
 
 /** 分区通用状态：加载态、加载更多、耗尽与重试 */
 type SectionState = {
@@ -220,7 +220,7 @@ export default function HomePage() {
   const { start: startIssues } = issues;
   const { start: startArticles } = articles;
 
-  // 右侧榜单：仅在桌面端（侧栏可见，>1180px）请求；手机/平板不发这个请求
+  // 左侧榜单：桌面端展示在内容左侧，窄屏堆叠在内容之后；首屏直接请求
   const [rankings, setRankings] = useState<RankingsData | null>(null);
   const [rankingsLoading, setRankingsLoading] = useState(true);
   const [rankingsError, setRankingsError] = useState(false);
@@ -228,39 +228,23 @@ export default function HomePage() {
   const [rankingsRetry, setRankingsRetry] = useState(0);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const mq = window.matchMedia("(min-width: 1181px)");
     let cancelled = false;
-    let requested = false;
-
-    const load = () => {
-      if (requested) return;
-      requested = true;
-      rankingsApi
-        .home(5)
-        .then((r) => {
-          if (!cancelled) setRankings(r.data);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setRankings(null);
-            setRankingsError(true);
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setRankingsLoading(false);
-        });
-    };
-
-    // 首屏只在桌面端请求；从窄屏拉宽到桌面时再补一次（requested 保证不重复）
-    if (mq.matches) load();
-    const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) load();
-    };
-    mq.addEventListener("change", onChange);
+    rankingsApi
+      .home(4)
+      .then((r) => {
+        if (!cancelled) setRankings(r.data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRankings(null);
+          setRankingsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRankingsLoading(false);
+      });
     return () => {
       cancelled = true;
-      mq.removeEventListener("change", onChange);
     };
   }, [rankingsRetry]);
 
@@ -294,7 +278,7 @@ export default function HomePage() {
             state={posts}
           >
             {posts.items.map((p) => (
-              <PostCard key={p.id} post={p} showSpace={false} />
+              <PostCard key={p.id} post={p} showSpace={false} variant="home" />
             ))}
           </FeedSection>
 
@@ -307,7 +291,7 @@ export default function HomePage() {
             state={guildPosts}
           >
             {guildPosts.items.map((p) => (
-              <PostCard key={p.id} post={p} showSpace />
+              <PostCard key={p.id} post={p} showSpace variant="home" />
             ))}
           </FeedSection>
 
@@ -333,7 +317,7 @@ export default function HomePage() {
             state={articles}
           >
             {articles.items.map((it) => (
-              <ArticleCard key={it.id} item={it} showSpace />
+              <ArticleCard key={it.id} item={it} showSpace variant="home" />
             ))}
           </FeedSection>
         </div>

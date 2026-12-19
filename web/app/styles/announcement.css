@@ -2,9 +2,10 @@
 /* 仅首页渲染，位于 Header 与 .home-layout 之间；宽度与首页容器对齐 */
 
 .announcement-wrap {
-    max-width: none;
+    /* 与首页内容同宽（首页 .home-layout 限制为 1200px） */
+    max-width: 1200px;
     margin: 0 auto;
-    padding: 12px 24px 0;
+    padding: 12px 28px 0;
     box-sizing: border-box;
 }
 
@@ -67,7 +68,7 @@
 
 @media (max-width: 768px) {
     .announcement-wrap {
-        padding: 10px 12px 0;
+        padding: 10px 14px 0;
     }
 
     .announcement-banner {
@@ -96,8 +97,8 @@
     }
 }
 
-/* 桌面端：右侧为固定的世界频道入口按钮（48px），公告条预留空位 */
-@media (min-width: 701px) {
+/* 桌面端：右侧为固定的世界频道入口按钮（48px），视口不足以让出居中留白时预留空位 */
+@media (min-width: 701px) and (max-width: 1240px) {
     .announcement-wrap {
         padding-right: 72px;
     }

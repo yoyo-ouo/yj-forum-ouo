@@ -1,40 +1,95 @@
-/* ======================== 首页（左内容 + 右榜单） ======================== */
+/* ======================== 首页（左榜单 + 右内容） ======================== */
 .home-layout {
     --color-text-tertiary: #5F7573;
+    /* 限制首页实际内容宽度（顶部栏等全宽元素不受影响） */
+    max-width: 1200px;
     width: 100%;
     margin: 0 auto;
     padding: 26px 28px 52px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 22px;
-    align-items: start;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
 }
 
+/* 内容在右列；DOM 顺序保持内容在前，窄屏堆叠时内容自然排在榜单之前 */
 .home-main {
+    grid-column: 2;
+    grid-row: 1;
     min-width: 0;
+    background: var(--color-bg-card);
 }
+
+/* 独立列表页（全部帖子 / 会馆帖子 / 论坛报 / 会馆广场）：沿用首页扁平列表风格 */
+.home-list-page {
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 26px 28px 52px;
+}
+
+.home-list-page .home-main {
+    grid-column: auto;
+    grid-row: auto;
+}
+
+/* 全部帖子 / 会馆帖子：列表主体铺满顶栏与页脚之间的高度 */
+.app-main:has(> .home-list-page--fill) {
+    display: flex;
+    flex-direction: column;
+}
+
+.home-list-page.home-list-page--fill {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.home-list-page--fill .home-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 页脚不再额外留 40px 顶外边距，列表主体直接铺到页脚上沿 */
+.app-main:has(> .home-list-page--fill) + #footer {
+    margin-top: 0;
+}
+
+/* 列表页吸顶标题行（全部帖子 / 会馆帖子）：滚动时维持在视口中（顶栏下方） */
+.home-list-page--sticky .home-section-head {
+    position: sticky;
+    top: 70px;
+    z-index: 30;
+    background: linear-gradient(var(--color-bg-card), var(--color-bg-card)), var(--color-bg-body);
+    border-bottom: 1px solid var(--color-border-divider);
+}
+
+.home-list-page--sticky .home-card-grid > :first-child {
+    border-top: none;
+}
+
 
 html.night-mode .home-layout {
     --color-text-tertiary: #9FBAC4;
 }
 
+/* 榜单在左列：完整展开，不做内部滚动；与右列共用同一背景并贴在一起 */
 .home-sidebar {
-    position: sticky;
-    top: 86px;
+    grid-column: 1;
+    grid-row: 1;
     min-width: 0;
-    max-height: calc(100vh - 102px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    padding-right: 2px;
+    background: var(--color-bg-card);
 }
 
 .home-section {
-    margin-bottom: 42px;
+    margin-bottom: 0;
 }
 
-.home-section:last-child {
-    margin-bottom: 8px;
+.home-section + .home-section {
+    border-top: 1px solid var(--color-border-divider);
 }
 
 .home-section-head {
@@ -43,7 +98,8 @@ html.night-mode .home-layout {
     justify-content: space-between;
     gap: 10px 14px;
     flex-wrap: wrap;
-    margin-bottom: 15px;
+    margin-bottom: 0;
+    padding: 16px 18px 10px;
 }
 
 .home-section-title {
@@ -92,11 +148,11 @@ html.night-mode .home-layout {
     line-height: 1;
 }
 
-/* 响应式横版卡片网格：宽屏三列 / 中屏两列 / 移动端单列 */
+/* 卡片列表：每行一列，卡片间无间距、无圆角，贴在一起 */
 .home-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
 }
 
 .home-card-grid > * {
@@ -108,13 +164,57 @@ html.night-mode .home-layout {
     box-sizing: border-box;
 }
 
-/* 首页卡片：头像/头部在上，摘要通栏靠左底部信息靠右并贴底 */
+/* 首页列表卡片（帖子/文章/期刊）：统一背景、直角、无外边距，贴合成连续列表 */
+.home-main .post-card,
+.home-main .news-card {
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--color-border-divider);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.home-main .post-card:hover,
+.home-main .news-card:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--color-border-divider);
+    background: var(--color-bg-item-hover);
+}
+
+/* 首页卡片标签：去掉背景，与标题同字号，作为纯文字用 | 与标题及其他标签分隔 */
+.home-main .post-card-category,
+.home-main .space-badge,
+.home-main .article-badge {
+    background: transparent !important;
+    color: var(--color-text-secondary) !important;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: calc(17px * 1.4);
+    padding: 0;
+    border-radius: 0;
+}
+
+/* 首页会馆标签不显示小房子图标 */
+.home-main .space-badge i {
+    display: none;
+}
+
+.home-main .post-card-tag-sep {
+    color: var(--color-text-tertiary);
+    font-size: 17px;
+    font-weight: 400;
+    line-height: calc(17px * 1.4);
+    user-select: none;
+}
+
+/* 首页卡片：无头像；用户名（左）与标题（右）、tag（标题右侧）同行 → 摘要 → 底部统计+时间 */
 .home-main .post-card {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    column-gap: 14px;
-    row-gap: 6px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 4px;
     height: 100%;
 }
 
@@ -122,47 +222,72 @@ html.night-mode .home-layout {
     display: contents;
 }
 
+/* 首页列表不显示头像 */
 .home-main .post-card-left {
+    display: none;
+}
+
+/* 用户名在左，位于原 tag 位置；与标题同字号，行高对齐标题单行 */
+.home-main .post-card-author {
     grid-column: 1;
-    grid-row: 1 / span 2;
-    align-self: start;
-}
-
-.home-main .post-card-header {
-    grid-column: 2;
     grid-row: 1;
-    min-width: 0;
-    margin-bottom: 0;
+    align-self: start;
+    justify-self: start;
+    max-width: 160px;
+    font-size: 17px;
+    line-height: calc(17px * 1.4);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
+/* 标题右对齐 */
 .home-main .post-card-title {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 1;
+    align-self: start;
+    min-width: 0;
+    margin: 0;
+    text-align: right;
+}
+
+/* tag 组移到标题右侧；盒高对齐标题单行行高，标题换行时仍与首行居中 */
+.home-main .post-card-header {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    min-height: calc(17px * 1.4);
     min-width: 0;
     margin-bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
 }
 
 .home-main .post-card-summary {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 2;
     min-width: 0;
     margin-top: 2px;
     margin-bottom: 0;
     align-self: start;
-}
-
-/* 首页卡片允许摘要最多 6 行 */
-.home-main .post-card-summary {
     -webkit-line-clamp: 6;
 }
 
+/* 底部统计行：统计靠左，时间（margin-left:auto）靠右 */
 .home-main .post-card-footer {
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 3;
     justify-content: flex-end;
     gap: 16px;
     margin-top: 2px;
     align-self: end;
+}
+
+.home-main .post-card-footer .post-card-time {
+    margin-left: auto;
 }
 
 .home-section-state {
@@ -179,7 +304,7 @@ html.night-mode .home-layout {
 .home-section-actions {
     display: flex;
     justify-content: center;
-    padding-top: 20px;
+    padding: 14px 18px 18px;
 }
 
 .home-load-more-btn {
@@ -285,6 +410,7 @@ html.night-mode .home-layout {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    text-align: right;
 }
 
 .news-card-summary {
@@ -312,12 +438,16 @@ html.night-mode .home-layout {
     .home-layout {
         padding: 18px 14px 42px;
     }
-    .home-section {
-        margin-bottom: 34px;
+    .home-list-page {
+        padding: 18px 14px 42px;
+    }
+    .home-list-page.home-list-page--fill {
+        padding-top: 0;
+        padding-bottom: 0;
     }
     .home-card-grid {
         grid-template-columns: minmax(0, 1fr);
-        gap: 10px;
+        gap: 0;
     }
     .home-section-title {
         font-size: 17px;
@@ -329,19 +459,27 @@ html.night-mode .home-layout {
 
 
 
-/* ======================== 右侧榜单 ======================== */
+/* ======================== 左侧榜单 ======================== */
 .rank-stack {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 0;
+    /* 页面滚动后榜单超出顶部栏时，固定在顶栏下方视口内（父列已到底部时随之滚走） */
+    position: sticky;
+    top: 86px;
 }
 
+/* 榜单卡：与列表共用统一背景，直角无边框，贴合在一起 */
 .rank-card {
-    background: var(--color-bg-card);
-    border: 1px solid var(--color-border-card);
-    border-radius: 14px;
-    box-shadow: 0 2px 10px var(--color-shadow-search);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
     padding: 16px 16px 10px;
+}
+
+.rank-card + .rank-card {
+    border-top: 1px solid var(--color-border-divider);
 }
 
 .rank-card-head {
@@ -390,7 +528,7 @@ html.night-mode .home-layout {
     align-items: center;
     gap: 9px;
     padding: 9px 2px;
-    border-radius: 8px;
+    border-radius: 0;
     text-decoration: none;
     color: inherit;
     transition: background 0.2s ease;
@@ -465,7 +603,12 @@ html.night-mode .home-layout {
 
 .rank-guild-logo {
     flex: 0 0 22px;
-    border-radius: 6px;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
     overflow: hidden;
 }
 
@@ -473,6 +616,9 @@ html.night-mode .home-layout {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    border-radius: 50%;
+    -webkit-clip-path: circle(50%);
+    clip-path: circle(50%);
     display: block;
 }
 
@@ -506,10 +652,10 @@ html.night-mode .home-layout {
     align-items: center;
     gap: 10px;
     padding: 18px 16px;
-    background: var(--color-bg-card);
-    border: 1px solid var(--color-border-card);
-    border-radius: 14px;
-    box-shadow: 0 2px 10px var(--color-shadow-search);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
     text-align: center;
     font-size: 12.5px;
     color: var(--color-text-secondary);
@@ -548,19 +694,82 @@ html.night-mode .home-layout {
     background: var(--color-bg-item-hover);
 }
 
-/* 窄屏（平板/手机）：隐藏右侧榜单，内容单列 */
-@media (max-width: 1180px) {
+/* 窄屏（平板/手机）：单列堆叠，内容在前、榜单在后完整展示，两块同样贴合 */
+@media (max-width: 900px) {
     .home-layout {
         display: block;
     }
     .home-sidebar {
-        display: none;
+        border-top: 1px solid var(--color-border-divider);
+    }
+    .rank-stack {
+        position: static;
     }
 }
 
-/* 桌面端右侧为固定悬浮的世界频道入口（48px），给内容预留空位避免遮挡榜单 */
-@media (min-width: 701px) {
+/* 桌面端右侧为固定悬浮的世界频道入口（48px），视口不足以让出居中留白时给内容预留空位 */
+@media (min-width: 701px) and (max-width: 1240px) {
     .home-layout {
         padding-right: 72px;
+    }
+}
+
+@media (min-width: 701px) and (max-width: 1000px) {
+    .home-list-page {
+        padding-right: 72px;
+    }
+}
+
+/* 移动端窄屏（≤640px）：卡片头部改为两行左右分布
+   第一行：作者（左）与标题（右）；第二行：会馆/空间（左）与分类 tag（右） */
+@media (max-width: 640px) {
+    .home-main .post-card {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+        column-gap: 10px;
+        row-gap: 4px;
+    }
+    .home-main .post-card-author {
+        grid-column: 1;
+        grid-row: 1;
+        align-self: start;
+        max-width: 140px;
+        font-size: 17px;
+        line-height: calc(17px * 1.4);
+    }
+    .home-main .post-card-title {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+        font-size: 17px;
+        text-wrap: balance;
+    }
+    .home-main .post-card-header {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        align-self: start;
+        min-height: 0;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 2px 8px;
+    }
+    .home-main .post-card-tag-sep {
+        display: none;
+    }
+    .home-main .space-badge {
+        order: 1;
+    }
+    .home-main .post-card-category,
+    .home-main .article-badge {
+        order: 2;
+        margin-left: auto;
+    }
+    .home-main .post-card-summary {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+    .home-main .post-card-footer {
+        grid-column: 1 / -1;
+        grid-row: 4;
     }
 }

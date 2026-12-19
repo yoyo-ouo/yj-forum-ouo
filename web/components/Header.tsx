@@ -317,9 +317,9 @@ export default function Header() {
           <nav className="header-nav" aria-label="主导航">
             <ul ref={menuRef}>
               <li className="header-collapsible">
-                <Link className="header-btn" href="/guilds/posts">
+                <Link className="header-btn" href="/huiguan">
                   <i className="fa fa-home" aria-hidden="true"></i>
-                  <span>会馆帖</span>
+                  <span>会馆广场</span>
                 </Link>
               </li>
               {/* 控制台：次级功能与偏好设置收纳（弹窗）；内有消息中心，未读时按钮显示总数徽标 */}
@@ -458,7 +458,7 @@ export default function Header() {
                 </>
               )}
             </Link>
-            <Link className="mobile-menu-item" href="/guilds/posts" onClick={() => setShowMobileMenu(false)}><i className="fa fa-home" aria-hidden="true"></i> 会馆帖子</Link>
+            <Link className="mobile-menu-item" href="/huiguan" onClick={() => setShowMobileMenu(false)}><i className="fa fa-home" aria-hidden="true"></i> 会馆广场</Link>
             <Link className="mobile-menu-item" href="/newspaper" onClick={() => setShowMobileMenu(false)}><i className="fa fa-newspaper-o" aria-hidden="true"></i> 论坛报</Link>
             <button className="mobile-menu-item" type="button" onClick={() => { setShowMobileMenu(false); openWorld(); }}><i className="fa fa-globe" aria-hidden="true"></i> 世界频道</button>
             <div className="mobile-menu-divider"></div>

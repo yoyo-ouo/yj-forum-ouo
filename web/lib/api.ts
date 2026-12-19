@@ -167,6 +167,7 @@ export interface GuildListItem {
   intro: string;
   theme_color: string;
   member_count: number;
+  post_count?: number;
   has_logo: boolean;
   logo_version: number;
   /** 会馆 logo 的媒体 ID（MD 开头，媒体直出 /ov2/api/media/<id>；旧数据为空） */
@@ -792,14 +793,6 @@ export interface RankingGuild {
   has_logo: boolean;
 }
 
-export interface RankingUser {
-  id: string;
-  name: string;
-  avatar: string;
-  views: number;
-  post_count: number;
-}
-
 export interface RankingIssue {
   id: number;
   issue_no: number;
@@ -811,7 +804,6 @@ export interface RankingIssue {
 export interface RankingsData {
   posts: RankingPost[];
   guilds: RankingGuild[];
-  users: RankingUser[];
   issues: RankingIssue[];
 }
 
@@ -826,9 +818,9 @@ export const articleApi = {
   random: (limit = 12) => request<{ items: FeedItem[] }>(`/articles/random?limit=${limit}`),
 };
 
-// ---- 首页榜单（四类榜单一次返回） ----
+// ---- 首页榜单（三类榜单一次返回） ----
 export const rankingsApi = {
-  home: (limit = 5) => request<{ data: RankingsData }>(`/rankings?limit=${limit}`),
+  home: (limit = 4) => request<{ data: RankingsData }>(`/rankings?limit=${limit}`),
 };
 
 // ---- 引用卡片 ----

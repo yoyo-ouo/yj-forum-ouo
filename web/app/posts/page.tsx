@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import PostCard from "@/components/PostCard";
-import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import { ListEmpty, ListLoading } from "@/components/ui/ListState";
 import { postApi, type Post } from "@/lib/api";
 import { usePagedList } from "@/lib/use-paged-list";
 
-const PAGE_SIZE = 16;
+const PAGE_SIZE = 12;
 
-/** 全部帖子：GET /posts（全站帖子集合，含会馆帖） */
+/** 全部帖子：GET /posts（全站帖子集合，含会馆帖；与首页列表同风格） */
 export default function AllPostsPage() {
   const list = usePagedList<Post>((page) =>
     postApi.list(page, PAGE_SIZE).then((r) => ({ items: r.posts, has_more: r.has_more }))
@@ -21,39 +21,67 @@ export default function AllPostsPage() {
   }, [start]);
 
   return (
-    <div className="forum-container">
-      <div className="forum-header">
-        <h1 className="forum-title">全部帖子</h1>
-        <p className="forum-subtitle">全站最新的帖子</p>
-        <Link href="/post/create" className="forum-create-btn">
-          <i className="fa fa-pencil" aria-hidden="true"></i> 发布帖子
-        </Link>
-      </div>
+    <div className="home-list-page home-list-page--fill home-list-page--sticky">
+      <div className="home-main">
+        <div className="home-section-head">
+          <h1 className="home-section-title">
+            <i className="fa fa-paper-plane-o" aria-hidden="true"></i>
+            <span>全部帖子</span>
+            <span className="home-section-desc">全站最新的帖子</span>
+          </h1>
+          <Link className="home-section-more" href="/post/create" aria-label="发布帖子">
+            <i className="fa fa-pencil" aria-hidden="true"></i> 发布帖子
+          </Link>
+        </div>
 
-      <div className="forum-post-list">
         {list.loading ? (
-          <ListLoading />
-        ) : list.failed && list.items.length === 0 ? (
-          <ListError text="加载失败，请重试" onRetry={list.retry} />
+          <ListLoading className="home-section-state" />
         ) : list.items.length === 0 ? (
-          <div className="articles-empty">
-            <ListEmpty text="暂无帖子" />
+          <div className="home-section-state">
+            <ListEmpty
+              className="home-section-empty-text"
+              text={list.failed ? "加载失败，请重试" : "暂无帖子"}
+            />
+            {list.failed && (
+              <button type="button" className="home-load-more-btn" onClick={list.retry}>
+                <i className="fa fa-refresh" aria-hidden="true"></i> 重试
+              </button>
+            )}
           </div>
         ) : (
-          list.items.map((p) => <PostCard key={p.id} post={p} showSpace />)
+          <>
+            <div className="home-card-grid">
+              {list.items.map((p) => (
+                <PostCard key={p.id} post={p} showSpace variant="home" />
+              ))}
+            </div>
+            <div className="home-section-actions">
+              <button
+                type="button"
+                className="home-load-more-btn"
+                disabled={list.loadingMore || (!list.hasMore && !list.failed)}
+                onClick={list.failed ? list.retry : list.more}
+              >
+                {list.loadingMore ? (
+                  <>
+                    <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 加载中…
+                  </>
+                ) : list.failed ? (
+                  <>
+                    <i className="fa fa-refresh" aria-hidden="true"></i> 重新加载
+                  </>
+                ) : !list.hasMore ? (
+                  "没有更多了"
+                ) : (
+                  <>
+                    <i className="fa fa-plus" aria-hidden="true"></i> 加载更多
+                  </>
+                )}
+              </button>
+            </div>
+          </>
         )}
       </div>
-
-      {list.failed && list.items.length > 0 && (
-        <div className="forum-load-more">
-          <button type="button" onClick={list.retry}>
-            重新加载
-          </button>
-        </div>
-      )}
-      {list.hasMore && !list.loading && !list.failed && (
-        <LoadMoreButton loading={list.loadingMore} onClick={list.more} />
-      )}
     </div>
   );
 }

@@ -382,7 +382,7 @@ func (h *PostsHandler) invalidatePostDetail(postID string) {
 // 信息流本身 TTL 30s，这里保证发帖/删帖/点赞后立刻能看到变化。
 func (h *PostsHandler) invalidateFeedCaches() {
 	h.Cache.Posts.DeletePrefix("feed:")
-	// 榜单（帖子热榜/用户榜）也会随发帖、删帖、封号变化
+	// 榜单（帖子热榜等）也会随发帖、删帖、封号变化
 	h.Cache.Posts.DeletePrefix("rankings:home:")
 }
 
