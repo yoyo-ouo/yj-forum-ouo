@@ -1,8 +1,10 @@
 import Mention, { type MentionNodeAttrs } from "@tiptap/extension-mention";
+import { PluginKey } from "@tiptap/pm/state";
 import { ReactRenderer } from "@tiptap/react";
 import type { SuggestionOptions, SuggestionProps } from "@tiptap/suggestion";
 import { miscApi } from "@/lib/api";
 import MentionList, { type MentionListHandle } from "./MentionList";
+import { bindSuggestionDismiss, markSuggestionPopup } from "../suggestionPopup";
 
 export interface MentionUser {
   id: string;
@@ -24,10 +26,12 @@ interface CreateMentionOptions {
  *  <a href="/users/{id}" data-mention="1">@昵称</a>
  */
 export function createMentionExtension({ currentUserId }: CreateMentionOptions) {
+  const pluginKey = new PluginKey("mentionSuggestion");
   const suggestion: Omit<SuggestionOptions<MentionUser, MentionNodeAttrs>, "editor"> = {
     char: "@",
     allowSpaces: false,
     startOfLine: false,
+    pluginKey,
     items: async ({ query }) => {
       const q = query.trim();
       if (!q) return [];
@@ -44,6 +48,7 @@ export function createMentionExtension({ currentUserId }: CreateMentionOptions) 
     render: () => {
       let component: ReactRenderer<MentionListHandle, MentionListProps> | null = null;
       let popup: HTMLDivElement | null = null;
+      let cleanupDismiss: (() => void) | null = null;
 
       const position = (props: SuggestionProps<MentionUser, MentionNodeAttrs>) => {
         if (!popup) return;
@@ -69,9 +74,16 @@ export function createMentionExtension({ currentUserId }: CreateMentionOptions) 
           });
           popup = document.createElement("div");
           popup.className = "mention-popup";
+          markSuggestionPopup(popup, props.editor);
           popup.appendChild(component.element);
           document.body.appendChild(popup);
           position(props);
+          cleanupDismiss?.();
+          cleanupDismiss = bindSuggestionDismiss({
+            editor: props.editor,
+            pluginKey,
+            getPopup: () => popup,
+          });
         },
         onUpdate: (props) => {
           component?.updateProps(props);
@@ -82,6 +94,8 @@ export function createMentionExtension({ currentUserId }: CreateMentionOptions) 
           return component?.ref?.onKeyDown(props) ?? false;
         },
         onExit: () => {
+          cleanupDismiss?.();
+          cleanupDismiss = null;
           popup?.remove();
           popup = null;
           component?.destroy();

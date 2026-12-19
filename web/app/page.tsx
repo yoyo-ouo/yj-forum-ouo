@@ -149,7 +149,6 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
 
 /** 分区壳：左侧标题 + 查看全部 + 卡片网格 + 加载更多 */
 function FeedSection({
-  icon,
   title,
   desc,
   moreHref,
@@ -158,7 +157,6 @@ function FeedSection({
   errorText,
   children,
 }: {
-  icon: string;
   title: string;
   desc: string;
   moreHref: string;
@@ -173,7 +171,7 @@ function FeedSection({
 
   return (
     <section className="home-section">
-      {/* 首页专用标题行：左「查看全部」；右「描述 → 标题 → 图标」（列表页保持原排列） */}
+      {/* 首页专用标题行：左「查看全部」；右「描述 → 标题」（列表页保持原排列） */}
       <div className="home-section-head home-section-head--home">
         <Link className="home-section-more" href={moreHref} aria-label={`查看全部：${title}`}>
           查看全部 <i className="fa fa-angle-right" aria-hidden="true"></i>
@@ -181,7 +179,6 @@ function FeedSection({
         <div className="home-section-right">
           <span className="home-section-desc">{desc}</span>
           <h2 className="home-section-title">{title}</h2>
-          <i className={`fa ${icon} home-section-icon`} aria-hidden="true"></i>
         </div>
       </div>
 
@@ -338,7 +335,6 @@ export default function HomePage() {
         <div className="home-main">
           <h1 className="sr-only">妖精论坛</h1>
           <FeedSection
-            icon="fa-paper-plane-o"
             title="帖子"
             desc="公共空间的新鲜分享"
             moreHref="/posts"
@@ -351,7 +347,6 @@ export default function HomePage() {
           </FeedSection>
 
           <FeedSection
-            icon="fa-home"
             title="会馆帖子"
             desc="来自各个会馆的讨论"
             moreHref="/guilds/posts"
@@ -364,7 +359,6 @@ export default function HomePage() {
           </FeedSection>
 
           <FeedSection
-            icon="fa-newspaper-o"
             title="期刊"
             desc="论坛报 · 最新一期在前"
             moreHref="/newspaper"
@@ -378,7 +372,6 @@ export default function HomePage() {
           </FeedSection>
 
           <FeedSection
-            icon="fa-book"
             title="会馆文章"
             desc="随机翻阅会馆执笔"
             moreHref="/articles"

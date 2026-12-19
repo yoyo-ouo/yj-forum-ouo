@@ -773,11 +773,6 @@ html.kb-nav .comment-editor-body:focus-visible {
     margin: 8px 0;
 }
 
-/* 评论底部标签输入（CommentEditor showTags） */
-.comment-editor-tags {
-    margin-top: 8px;
-}
-
 /* 评论展示的标签（随评论内容展示） */
 .comment-tags {
     display: flex;

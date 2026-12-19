@@ -161,8 +161,10 @@ func (h *PostsHandler) CreateComment(c *gin.Context) {
 	}
 	plain := sanitize.StripTagsAndTrim(content)
 	plainLen := len([]rune(plain))
+	// 纯标签（a[data-tag]）不算正文；blockquote/pre/code 内的 #标签 仍计入正文。
+	visible := sanitize.StripTagsAndTrimIgnoringTagAnchors(content)
 	hasRichMedia := strings.Contains(content, "<img") || strings.Contains(content, "data-embed")
-	if plainLen > 500 || (plainLen == 0 && !hasRichMedia) {
+	if plainLen > 500 || (visible == "" && !hasRichMedia) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "内容需1-500字符"})
 		return
 	}
@@ -178,10 +180,20 @@ func (h *PostsHandler) CreateComment(c *gin.Context) {
 			return
 		}
 	}
-	// 评论标签（可选，最多 20 个）
-	tags, msg := normalizePostTags(req.Tags)
+	// 评论标签（可选，最多 20 个）：请求 tags + 正文内联标签节点
+	mergedTags := append(append([]string{}, req.Tags...), sanitize.ExtractTagNames(content)...)
+	tags, msg := normalizePostTags(mergedTags)
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+		return
+	}
+	// 评论只能引用已有标签（不可新建）；未知标签返回 400。
+	if err := h.DB.ValidateExistingTags(c.Request.Context(), tags); err != nil {
+		if isTagValidationErr(err) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
 	}
 	comment, err := h.DB.AddComment(c.Request.Context(), postID, uid, content, "html", parentID, tags)

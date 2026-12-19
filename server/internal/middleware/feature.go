@@ -22,10 +22,20 @@ import (
 const (
 	// featureAvailabilityKey 存放功能可用性配置的 site_configs.key。
 	featureAvailabilityKey = "feature_availability"
-	// featureAvailabilityCacheTTL 进程内配置缓存时间；管理端改完最多 5 秒生效。
+	// FeatureAvailabilityNotifyChannel 管理端保存后通过 PG NOTIFY 通知论坛进程即时清缓存的频道名。
+	FeatureAvailabilityNotifyChannel = "feature_availability_changed"
+	// featureAvailabilityCacheTTL 进程内配置缓存兜底 TTL（正常由 LISTEN 通知 / 缓存失效任务即时清空）。
 	featureAvailabilityCacheTTL = 5 * time.Second
 	// featureAvailabilityLoadTimeout 单次读库超时，避免 DB 卡住时请求被长时间阻塞。
 	featureAvailabilityLoadTimeout = 2 * time.Second
+	// featureListenerTimeout LISTEN 监听连接与 LISTEN 命令超时（父 workerCtx 取消仍生效）。
+	featureListenerTimeout = 10 * time.Second
+	// featureListenerRetryDelay 监听连接/中断失败后的重连等待。
+	featureListenerRetryDelay = 2 * time.Second
+	// featureListenerWaitTimeout WaitForNotification 单次等待超时，超时后用 Ping 心跳检测连接。
+	featureListenerWaitTimeout = 60 * time.Second
+	// featureListenerPingTimeout 监听连接心跳检测超时。
+	featureListenerPingTimeout = 5 * time.Second
 
 	featureStatusNormal      = "normal"
 	featureStatusMaintenance = "maintenance"
@@ -82,6 +92,29 @@ func (f *featureAvailability) resetCache() {
 	f.mu.Unlock()
 }
 
+var (
+	activeFeatureAvailabilityMu sync.RWMutex
+	activeFeatureAvailability   *featureAvailability
+)
+
+// setActiveFeatureAvailability 记录当前中间件实例（供重置缓存与单测使用）。
+func setActiveFeatureAvailability(fa *featureAvailability) {
+	activeFeatureAvailabilityMu.Lock()
+	activeFeatureAvailability = fa
+	activeFeatureAvailabilityMu.Unlock()
+}
+
+// ResetFeatureAvailabilityCache 立即清空当前功能可用性配置缓存，
+// 供 PG LISTEN 通知与 cache_invalidations 消费者调用，避免状态切换后仍短暂返回旧状态。
+func ResetFeatureAvailabilityCache() {
+	activeFeatureAvailabilityMu.RLock()
+	fa := activeFeatureAvailability
+	activeFeatureAvailabilityMu.RUnlock()
+	if fa != nil {
+		fa.resetCache()
+	}
+}
+
 // FeatureAvailability 功能可用性中间件：按 METHOD + FullPath 判断功能状态，
 // maintenance → 503/50301，disabled → 503/50302，其余放行。
 // 配置缺失、JSON 非法或 DB 故障时 fail-open（全部放行）；db 为 nil 时直接透传。
@@ -92,7 +125,84 @@ func FeatureAvailability(db *database.DB) gin.HandlerFunc {
 	fa := newFeatureAvailability(func(ctx context.Context) ([]byte, error) {
 		return db.GetSiteConfig(ctx, featureAvailabilityKey)
 	})
+	setActiveFeatureAvailability(fa)
 	return fa.middleware()
+}
+
+// StartFeatureAvailabilityListener 监听管理端保存后的 PG NOTIFY，收到即清空本进程缓存；
+// 断线自动重连；同时保留 5s TTL 与 cache_invalidations 作为兜底。
+func StartFeatureAvailabilityListener(ctx context.Context, db *database.DB) {
+	if db == nil || db.Pool == nil {
+		return
+	}
+	go func() {
+		for {
+			if ctx.Err() != nil {
+				return
+			}
+			cfg := db.Pool.Config().ConnConfig.Copy()
+			connectCtx, cancelConnect := context.WithTimeout(ctx, featureListenerTimeout)
+			conn, err := pgx.ConnectConfig(connectCtx, cfg)
+			if err == nil {
+				_, err = conn.Exec(connectCtx, "LISTEN "+FeatureAvailabilityNotifyChannel)
+			}
+			cancelConnect()
+			if err != nil {
+				if conn != nil {
+					_ = conn.Close(context.Background())
+				}
+				if ctx.Err() != nil {
+					return
+				}
+				log.Printf("[FEATURE] 监听连接失败，%s后重试: %v", featureListenerRetryDelay, err)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(featureListenerRetryDelay):
+				}
+				continue
+			}
+			for {
+				waitCtx, cancelWait := context.WithTimeout(ctx, featureListenerWaitTimeout)
+				_, err := conn.WaitForNotification(waitCtx)
+				timedOut := waitCtx.Err() == context.DeadlineExceeded || errors.Is(err, context.DeadlineExceeded)
+				cancelWait()
+				if err == nil {
+					ResetFeatureAvailabilityCache()
+					continue
+				}
+				// workerCtx 取消：立即退出（不再重连）。
+				if ctx.Err() != nil {
+					break
+				}
+				if timedOut {
+					// 单次等待超时：用短超时 Ping 心跳检测连接；成功则继续等待，失败则断开重连。
+					pingCtx, cancelPing := context.WithTimeout(ctx, featureListenerPingTimeout)
+					pingErr := conn.Ping(pingCtx)
+					cancelPing()
+					if ctx.Err() != nil {
+						break
+					}
+					if pingErr == nil {
+						continue
+					}
+					log.Printf("[FEATURE] 监听心跳失败，%s后重连: %v", featureListenerRetryDelay, pingErr)
+					break
+				}
+				log.Printf("[FEATURE] 监听中断，%s后重连: %v", featureListenerRetryDelay, err)
+				break
+			}
+			_ = conn.Close(context.Background())
+			if ctx.Err() != nil {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(featureListenerRetryDelay):
+			}
+		}
+	}()
 }
 
 func (f *featureAvailability) middleware() gin.HandlerFunc {

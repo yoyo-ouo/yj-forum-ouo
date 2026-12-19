@@ -19,10 +19,12 @@ import { useToast } from "@/components/Toast";
 import Modal from "@/components/ui/Modal";
 import { ApiException, EmbedKind, mediaApi } from "@/lib/api";
 import { USER_EMBED_FIELDS } from "@/lib/embed";
+import { MAX_TAGS_PER_ITEM, mergeTagLists, sameTagSet } from "@/lib/tags";
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
 import SelectionToolbar from "./SelectionToolbar";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
+import { collectInlineTagNamesFromDoc, createInlineTagExtension, needsSpaceBeforeTagTrigger, syncInlineTagNodes } from "./tag/tag";
 
 /** 图片约束（与服务端一致） */
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -86,6 +88,15 @@ function ToolbarButton({
   );
 }
 
+/** 精确比较两组标签（顺序、大小写、重复均敏感）：用于 union 回写 / 父级是否已采纳判断 */
+function sameTagListExact(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 /** 富文本编辑器：value/onChange 均为存储态 HTML */
 export default function RichTextEditor({
   value,
@@ -96,9 +107,13 @@ export default function RichTextEditor({
   uploadScene = "post_image",
   ariaLabel,
   ariaRequired = false,
+  tagMode = "off",
+  tags,
+  onTagsChange,
 }: {
   value: string;
-  onChange: (html: string) => void;
+  /** meta.silent=true 时表示草稿初始同步等静默变更（页面只更新值，不要标记脏/触发自动保存） */
+  onChange: (html: string, meta?: { silent?: boolean }) => void;
   placeholder?: string;
   /** 工具条是否吸附在顶栏下方（发帖页为 true；浮窗内嵌设 false：工具条不动，正文框内滚动） */
   stickyToolbar?: boolean;
@@ -110,6 +125,12 @@ export default function RichTextEditor({
   ariaLabel?: string;
   /** 正文是否必填（富文本没有原生 required，用 aria-required 暴露） */
   ariaRequired?: boolean;
+  /** 标签能力：off 关闭；manage 帖子编辑（可新建，与外部 tags 双向同步）；reference 仅引用已有标签 */
+  tagMode?: "off" | "manage" | "reference";
+  /** tagMode=manage 时受控标签列表（与正文内联标签节点双向同步） */
+  tags?: string[];
+  /** tagMode=manage 时标签列表变化回调（正文节点增删也会触发；meta.silent 为初始合并的静默同步） */
+  onTagsChange?: (tags: string[], meta?: { silent?: boolean }) => void;
 }) {
   const { toast } = useToast();
   const [linkOpen, setLinkOpen] = useState(false);
@@ -126,10 +147,24 @@ export default function RichTextEditor({
   // 记录编辑器最近一次的产出：外部 value 与之相同则不回灌（避免光标跳动）
   const lastValueRef = useRef(value);
   const onChangeRef = useRef(onChange);
+  const tagsRef = useRef<string[]>(tags ?? []);
+  const onTagsChangeRef = useRef(onTagsChange);
+  const initialTagSyncRef = useRef(false);
+  /** 最近一次已处理的 tags props（精确副本，防止 StrictMode 双跑/迟到旧值反向同步） */
+  const lastProcessedTagsRef = useRef<string[] | null>(null);
+  /** 已静默回写但父级尚未采纳的并集：等待 props 追上或忽略迟到的旧 props */
+  const pendingUnionRef = useRef<string[] | null>(null);
+  /** 外部 value 替换（草稿/异步内容到达）标记：让标签同步走静默并集而不是删除 */
+  const externalContentRef = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  useEffect(() => {
+    tagsRef.current = tags ?? [];
+    onTagsChangeRef.current = onTagsChange;
+  }, [tags, onTagsChange]);
 
   const editor = useEditor({
     // Next.js SSR：首帧不渲染编辑器（避免 hydration 不一致）
@@ -144,6 +179,14 @@ export default function RichTextEditor({
       Underline,
       ResizableImage,
       EmbedNode,
+      ...(tagMode !== "off"
+        ? [
+            createInlineTagExtension({
+              mode: tagMode === "manage" ? "manage" : "reference",
+              onError: (msg) => toast(msg, "warning"),
+            }),
+          ]
+        : []),
       Placeholder.configure({ placeholder }),
     ],
     content: value,
@@ -161,16 +204,111 @@ export default function RichTextEditor({
       const html = ed.getHTML();
       lastValueRef.current = html;
       onChangeRef.current(html);
+      if (tagMode === "manage") {
+        const next = collectInlineTagNamesFromDoc(ed.state.doc);
+        const prev = tagsRef.current;
+        if (!sameTagSet(next, prev)) {
+          // 用户主动增删正文标签：初始并集阶段结束，后续按真实 tags 变更双向同步
+          pendingUnionRef.current = null;
+          onTagsChangeRef.current?.(next);
+        }
+      }
     },
   });
 
-  // 外部 value 变化（如重置表单）时同步内容；自身编辑引发的变化不回灌
+  // 外部 value 变化（如重置表单、草稿/异步内容到达）时同步内容；自身编辑引发的变化不回灌
   useEffect(() => {
     if (!editor) return;
     if (value === lastValueRef.current) return;
     lastValueRef.current = value;
     editor.commands.setContent(value || "", { emitUpdate: false });
+    externalContentRef.current = true;
   }, [editor, value]);
+
+  // 帖子编辑页：正文内标签节点与独立标签框双向同步
+  useEffect(() => {
+    if (!editor) {
+      initialTagSyncRef.current = false;
+      lastProcessedTagsRef.current = null;
+      pendingUnionRef.current = null;
+      externalContentRef.current = false;
+      return;
+    }
+    if (tagMode !== "manage") {
+      externalContentRef.current = false;
+      return;
+    }
+    const desiredRaw = Array.isArray(tags) ? tags : [];
+    const fromExternalContent = externalContentRef.current;
+    externalContentRef.current = false;
+
+    /** 初始/外部内容到达时的静默并集：只合并/回写，不按旧 tags 删除正文内联标签，也不 markDirty */
+    const applySilentUnion = () => {
+      const current = collectInlineTagNamesFromDoc(editor.state.doc);
+      const union = mergeTagLists(current, desiredRaw).slice(0, MAX_TAGS_PER_ITEM);
+      if (!sameTagSet(current, union)) {
+        // silent 静默 dispatch（不触发 onUpdate），并同步回页面当前内容状态
+        const changed = syncInlineTagNodes(editor, union, { silent: true });
+        if (changed) {
+          const html = editor.getHTML();
+          if (html !== lastValueRef.current) {
+            lastValueRef.current = html;
+            onChangeRef.current(html, { silent: true });
+          }
+        }
+      }
+      if (!sameTagListExact(union, desiredRaw)) {
+        // 含大小写/顺序/重复差异：回写 union，让 TagInput 与正文 chip 写法一致
+        pendingUnionRef.current = union;
+        onTagsChangeRef.current?.(union, { silent: true });
+      } else {
+        pendingUnionRef.current = null;
+      }
+      lastProcessedTagsRef.current = [...desiredRaw];
+    };
+
+    if (!initialTagSyncRef.current) {
+      initialTagSyncRef.current = true;
+      applySilentUnion();
+      return;
+    }
+
+    if (fromExternalContent) {
+      // 外部内容替换（草稿/异步内容到达）：用静默并集对齐，不按旧 tags 非静默删除新内容里的内联标签
+      applySilentUnion();
+      return;
+    }
+
+    const pending = pendingUnionRef.current;
+    if (pending) {
+      if (sameTagListExact(desiredRaw, pending)) {
+        // 父级已采纳初始并集回写：清 pending；若期间文档被外部替换等不一致，继续静默对齐
+        pendingUnionRef.current = null;
+        lastProcessedTagsRef.current = [...desiredRaw];
+        const current = collectInlineTagNamesFromDoc(editor.state.doc);
+        if (!sameTagSet(current, desiredRaw)) {
+          applySilentUnion();
+        }
+        return;
+      }
+      if (lastProcessedTagsRef.current && sameTagListExact(desiredRaw, lastProcessedTagsRef.current)) {
+        // StrictMode 双跑 / 迟到的旧 tags props：忽略，绝不按旧 tags 非静默删除刚并入的内联标签
+        return;
+      }
+      // 并集回写尚未被父级采纳且收到另一组 tags（如异步到达）：继续静默并集，不非静默删除
+      applySilentUnion();
+      return;
+    }
+
+    if (lastProcessedTagsRef.current && sameTagListExact(desiredRaw, lastProcessedTagsRef.current)) {
+      return;
+    }
+    lastProcessedTagsRef.current = [...desiredRaw];
+    const current = collectInlineTagNamesFromDoc(editor.state.doc);
+    if (!sameTagSet(current, desiredRaw)) {
+      syncInlineTagNodes(editor, desiredRaw);
+    }
+  }, [editor, tagMode, tags, value]);
 
   // 吸附监测：哨兵进入顶栏区域（rootMargin 上边距 = 顶栏高度）即 "stuck"
   useEffect(() => {
@@ -301,6 +439,14 @@ export default function RichTextEditor({
     }
   };
 
+  /** 工具栏「标签」：先折叠选区到末尾再插入 #（不替换选中文字）；前字符需分隔时补空格以确保触发候选 */
+  const insertTagTrigger = () => {
+    if (!editor) return;
+    const pos = editor.state.selection.to;
+    const prefix = needsSpaceBeforeTagTrigger(editor.state.doc, pos) ? " " : "";
+    editor.chain().focus().setTextSelection(pos).insertContent(`${prefix}#`).run();
+  };
+
   /** 插入引用节点（属性缺省：card / md / 全字段 / 左对齐） */
   const insertEmbed = (kind: EmbedKind, id: string) => {
     editor?.chain().focus().insertContent({ type: "embed", attrs: { embedType: kind, embedId: id } }).run();
@@ -396,6 +542,18 @@ export default function RichTextEditor({
             <i className="fa fa-book" aria-hidden="true"></i>
             <span className="editor-tool-text">引用</span>
           </ToolbarButton>
+          {tagMode !== "off" && (
+            <>
+              <span className="editor-sep"></span>
+              <ToolbarButton
+                title={tagMode === "manage" ? "插入标签（输入 # 也可触发）" : "引用帖子标签（输入 # 也可触发）"}
+                onClick={insertTagTrigger}
+              >
+                <i className="fa fa-tag" aria-hidden="true"></i>
+                <span className="editor-tool-text">标签</span>
+              </ToolbarButton>
+            </>
+          )}
             </div>
 
             {/* 图片宽度条（选中图片时） */}
@@ -547,6 +705,8 @@ export default function RichTextEditor({
       />
       <p className="form-editor-tips rich-editor-tips">
         支持标题（H1-H4）、列表、引用、行内代码/代码块、分割线、链接、图片与引用卡片；点击图片可调整宽度，点击引用卡片可调整版式/尺寸/对齐（不会跳转），图片与引用会随正文一并保存。
+        {tagMode === "manage" && " 输入 # 可插入或新建标签，标签与上方输入框实时同步。"}
+        {tagMode === "reference" && " 输入 # 可引用帖子已有标签。"}
       </p>
 
       <input

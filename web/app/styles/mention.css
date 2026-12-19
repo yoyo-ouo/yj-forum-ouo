@@ -117,3 +117,52 @@ html.kb-nav .msg-chat-text a[data-mention]:focus-visible {
   color: var(--color-text-tertiary);
   margin-right: 8px;
 }
+
+/* 正文内标签芯片（帖子 / 评论 / 世界频道 / 私信） */
+.tag-suggest-hash {
+  color: var(--color-accent-text);
+  font-weight: 600;
+  flex: none;
+}
+
+.rich-content a[data-tag],
+.comment-text a[data-tag],
+.comment-editor-body a[data-tag],
+.world-msg-content a[data-tag],
+.msg-chat-text a[data-tag],
+.rich-editor-body a[data-tag] {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent-text);
+  background: rgba(106, 140, 137, 0.12);
+  border-radius: 999px;
+  padding: 0 7px;
+  margin: 0 1px;
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 1.55;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.rich-content a[data-tag]:hover,
+.comment-text a[data-tag]:hover,
+.world-msg-content a[data-tag]:hover,
+.msg-chat-text a[data-tag]:hover,
+.rich-editor-body a[data-tag]:hover,
+.comment-editor-body a[data-tag]:hover {
+  background: rgba(106, 140, 137, 0.22);
+}
+
+html.kb-nav .rich-content a[data-tag]:focus-visible,
+html.kb-nav .comment-text a[data-tag]:focus-visible,
+html.kb-nav .world-msg-content a[data-tag]:focus-visible,
+html.kb-nav .msg-chat-text a[data-tag]:focus-visible,
+html.kb-nav .rich-editor-body a[data-tag]:focus-visible,
+html.kb-nav .comment-editor-body a[data-tag]:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: 999px;
+}

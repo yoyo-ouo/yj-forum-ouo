@@ -22,13 +22,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import CommentEditor, { type CommentEditorHandle } from "@/components/editor/CommentEditor";
-import TagInput from "@/components/editor/TagInput";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import { UserAvatar, UserName } from "@/components/ui/UserAvatar";
 import { UserGuildChip } from "@/components/ui/UserGuildChip";
 import { useToast } from "@/components/Toast";
-import { ApiException } from "@/lib/api";
+import { ApiException, apiErrorMessage } from "@/lib/api";
 import {
   WORLD_HISTORY_SIZE,
   WORLD_MAX_CHARS,
@@ -42,6 +41,7 @@ import {
   type WorldMessagesResponse,
 } from "@/lib/api/world";
 import { formatTime, timeAgo } from "@/lib/constants";
+import { extractTagNamesFromHtml, hasInlineTags } from "@/lib/tags";
 import { useStore } from "@/lib/store";
 import { createSSEConnection, type SSEConnection } from "@/lib/sse";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
@@ -308,6 +308,7 @@ const WorldMessageItem = memo(function WorldMessageItem({
   const senderName = message.sender_name || "匿名";
   const parentRef = parentRefOf(message, parentName);
   const tags = message.tags ?? [];
+  const showMetaTags = tags.length > 0 && !hasInlineTags(message.content);
   return (
     <article
       className={`world-msg${isMe ? " me" : ""}${isReplyTarget ? " reply-active" : ""}`}
@@ -363,7 +364,7 @@ const WorldMessageItem = memo(function WorldMessageItem({
             <Markdown content={message.content} className="world-msg-content" />
           )}
         </div>
-        {tags.length > 0 && (
+        {showMetaTags && (
           <div className="world-msg-tags">
             {tags.map((tag, index) => (
               <span className="world-msg-tag" key={tag.id || `${tag.name}-${index}`}>
@@ -421,6 +422,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState("");
   const [sending, setSending] = useState(false);
   const [pendingNew, setPendingNew] = useState(0);
   const [live, setLive] = useState<boolean | null>(null);
@@ -436,8 +438,6 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const [liveAnnounce, setLiveAnnounce] = useState(false);
   /** 当前回复目标（输入区上方引用条 + 目标消息高亮） */
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
-  /** 世界消息标签（TagInput 维护，随发送提交） */
-  const [tags, setTags] = useState<string[]>([]);
 
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -637,8 +637,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
         const scrubber = scrollRef.current;
         if (scrubber) scrubber.scrollTop = previousTop + (scrubber.scrollHeight - previousHeight);
       });
-    } catch {
-      toast("加载更早消息失败", "error");
+    } catch (err) {
+      toast(apiErrorMessage(err, "加载更早消息失败"), "error");
     } finally {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
@@ -743,29 +743,32 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     }
     sendingRef.current = true;
     setSending(true);
+    setSendError("");
     try {
       // 合规确认（含链接/图片时弹窗）：用户点「再想想」则中止发送
       const approved = await confirmCompliance(html);
       if (!approved) return;
+      // 标签来自正文内联标签节点（后端也会兜底从正文提取）
+      const tags = extractTagNamesFromHtml(html);
       await worldApi.create({ contentHtml: html, parentId: replyTarget?.id ?? null, tags });
       setDraft("");
       setReplyTarget(null);
-      setTags([]);
+      setSendError("");
       cooldownUntilRef.current = Date.now() + WORLD_SEND_COOLDOWN_MS;
       await refreshAfter();
       requestAnimationFrame(() => scrollToBottom("smooth"));
     } catch (err) {
-      if (err instanceof ApiException) {
-        if (err.status === 429) cooldownUntilRef.current = Date.now() + WORLD_SEND_COOLDOWN_MS;
-        toast(err.message || "发送失败", "error");
-      } else {
-        toast("发送失败，请稍后重试", "error");
+      if (err instanceof ApiException && err.status === 429) {
+        cooldownUntilRef.current = Date.now() + WORLD_SEND_COOLDOWN_MS;
       }
+      const msg = apiErrorMessage(err, "发送失败，请稍后重试");
+      setSendError(msg);
+      toast(msg, "error");
     } finally {
       sendingRef.current = false;
       setSending(false);
     }
-  }, [confirmCompliance, draft, refreshAfter, replyTarget, scrollToBottom, tags, toast, user]);
+  }, [confirmCompliance, draft, refreshAfter, replyTarget, scrollToBottom, toast, user]);
 
   // 提及跳转：列表就绪后滚动到目标消息并短暂高亮；仅当 focusId 首次出现/变化时定位一次
   useEffect(() => {
@@ -809,13 +812,29 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       if (event.key !== "Escape") return;
       const dialog = dialogRef.current;
       if (!dialog) return;
-      // 标签输入候选展开时，ESC 交给 TagInput 自己收起候选；候选未展开时仍正常关闭窗口
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest(".tag-input") && dialog.querySelector(".tag-input-dropdown")) return;
-      // 编辑器内的链接弹窗/引用选择器优先处理 ESC
+      const active = document.activeElement;
+      // 仅当「当前弹窗内存在可见且属于当前聚焦编辑器的候选弹层」时，ESC 优先交给 suggestion 自己处理；
+      // 其他编辑器（如页面评论）残留的弹层不得吞掉世界窗 ESC。
+      if (active instanceof Element) {
+        const focusedEditor = active.closest<HTMLElement>(".comment-editor-body, .rich-editor-body");
+        if (focusedEditor && dialog.contains(focusedEditor)) {
+          const owner = focusedEditor.dataset.suggestionOwner;
+          if (owner) {
+            const hasOwnPopup = Array.from(
+              document.querySelectorAll<HTMLElement>(".mention-popup, .tag-suggest-popup")
+            ).some(
+              (el) =>
+                el.dataset.suggestionOwner === owner &&
+                el.getClientRects().length > 0 &&
+                el.style.display !== "none" &&
+                el.style.visibility !== "hidden"
+            );
+            if (hasOwnPopup) return;
+          }
+        }
+      }
       if (dialog.querySelector(".donate-modal, .quote-picker-modal")) return;
       // 桌面非模态：焦点在别的弹窗/控件上时不抢 ESC（避免吞掉其他 Modal 的关闭）
-      const active = document.activeElement;
       if (active && active !== document.body && !dialog.contains(active)) return;
       event.preventDefault();
       event.stopPropagation();
@@ -884,6 +903,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       setResizing(false);
       setDragging(false);
       setReplyTarget(null);
+      // 关闭时清空发送错误条，避免重开世界窗时残留旧错误
+      setSendError("");
     });
   }, [open, stopPolling]);
 
@@ -1412,6 +1433,16 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
           </div>
         )}
 
+        {sendError && (
+          <div className="world-error-inline" role="alert">
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+            <span>{sendError}</span>
+            <button type="button" onClick={() => setSendError("")}>
+              关闭
+            </button>
+          </div>
+        )}
+
         {replyTarget && (
           <div className="world-reply-bar" role="status">
             <i className="fa fa-reply" aria-hidden="true"></i>
@@ -1458,10 +1489,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
             uploadScene="world_message"
             allowQuotePicker={false}
             allowMentions
+            allowTags
           />
-          <div className="world-input-tags">
-            <TagInput value={tags} onChange={setTags} max={20} placeholder="添加标签，回车确认" compact dropUp />
-          </div>
         </div>
 
         {!isMobile && (

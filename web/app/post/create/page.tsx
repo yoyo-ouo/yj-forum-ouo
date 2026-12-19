@@ -20,6 +20,7 @@ import {
   PostDraftPayload,
 } from "@/lib/api";
 import { POST_CATEGORIES, contrastText, themeColor, themeInk, themeTint } from "@/lib/constants";
+import { stripInlineTagAnchors } from "@/lib/tags";
 import { useStore } from "@/lib/store";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { useDraftAutosave, type DraftSaveState } from "@/lib/use-draft-autosave";
@@ -35,9 +36,12 @@ const COMPLIANCE = [
   "违反以上规定的帖子将被删除，情节严重者将封禁账号",
 ];
 
-/** 富文本是否为空（无文本且无图片/引用节点）：编辑器空文档序列化为 <p></p> */
+/** 富文本是否为空（无文本且无图片/引用节点）：编辑器空文档序列化为 <p></p>；仅内联标签不算正文 */
 function hasRichContent(html: string): boolean {
-  const text = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
+  const text = stripInlineTagAnchors(html)
+    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .trim();
   return !!text || /<img\b/i.test(html) || /data-embed=/i.test(html);
 }
 
@@ -312,7 +316,7 @@ function PostCreateEditor({
   const [target, setTarget] = useState<"public" | "guild">("public");
   const [guild, setGuild] = useState<GuildMembership | null>(null);
   const [guildFallback, setGuildFallback] = useState(false);
-  const [membershipError, setMembershipError] = useState(false);
+  const [membershipError, setMembershipError] = useState("");
   const [noticeOpen, setNoticeOpen] = useState(false);
   // 定时发布（可选）：开关 + 日期/时间选择器（本地时间；提交转 UTC ISO）
   const [scheduled, setScheduled] = useState(!!initialSchedule);
@@ -361,7 +365,7 @@ function PostCreateEditor({
       try {
         const r = await userApi.me();
         if (!alive) return;
-        setMembershipError(false);
+        setMembershipError("");
         if (!r.guild) {
           if (initialDraft?.guild_uuid) setGuildFallback(true);
           return;
@@ -393,9 +397,9 @@ function PostCreateEditor({
         if (!initialDraft && (titleRef.current.trim() || hasRichContent(contentRef.current))) {
           autosave.markDirty();
         }
-      } catch {
+      } catch (e) {
         // 会馆信息加载失败：保持公共空间，但明确提示，避免静默把会馆稿发到公共空间
-        setMembershipError(true);
+        setMembershipError(apiErrorMessage(e, "会馆信息加载失败"));
         if (initialDraft?.guild_uuid) setGuildFallback(true);
       }
     })();
@@ -669,7 +673,7 @@ function PostCreateEditor({
             )}
             {membershipError && (
               <p className="post-target-hint post-target-hint-warn">
-                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 会馆信息加载失败，当前按公共空间发布；请刷新页面重试
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {membershipError}；当前按公共空间发布，请刷新页面重试
               </p>
             )}
           </div>
@@ -726,10 +730,10 @@ function PostCreateEditor({
             />
           </div>
 
-          {/* 标签（标题下方独立输入区，不写进正文） */}
+          {/* 标签（仅帖子编辑页保留独立输入框；与正文内 #标签 节点双向同步） */}
           <div className="form-group">
             <label className="form-label" htmlFor="post-tags-input">
-              标签<span className="post-tag-hint">（选填，最多 20 个；用于搜索与列表展示）</span>
+              标签<span className="post-tag-hint">（选填，最多 20 个；与正文内 #标签 双向同步）</span>
             </label>
             <TagInput
               id="post-tags-input"
@@ -747,9 +751,15 @@ function PostCreateEditor({
             <span className="form-label" id="post-content-label">帖子内容</span>
             <RichTextEditor
               value={content}
-              onChange={(html) => {
+              onChange={(html, meta) => {
                 setContent(html);
-                autosave.markDirty();
+                if (!meta?.silent) autosave.markDirty();
+              }}
+              tagMode="manage"
+              tags={tags}
+              onTagsChange={(next, meta) => {
+                setTags(next);
+                if (!meta?.silent) autosave.markDirty();
               }}
               placeholder="在此输入正文…"
               ariaLabel="帖子内容"

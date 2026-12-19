@@ -314,7 +314,7 @@ func (h *MessageHandler) ChatSend(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "内容过长"})
 		return
 	}
-	content := sanitize.SanitizeRichContent(strings.TrimSpace(req.ContentHTML))
+	content := sanitize.SanitizeRichContentWithoutTags(strings.TrimSpace(req.ContentHTML))
 	plain := sanitize.StripTagsAndTrim(content)
 	hasRichMedia := strings.Contains(content, "<img") || strings.Contains(content, "data-embed")
 	if len([]rune(plain)) > maxChatPlainRunes || (plain == "" && !hasRichMedia) {

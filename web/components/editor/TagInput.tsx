@@ -1,6 +1,6 @@
 "use client";
 
-// 标签输入（发帖页 / 评论 / 世界频道共用）：
+// 标签输入（仅帖子编辑页保留的独立输入框；与正文内 #标签 节点双向同步）：
 // - 已选 chips（#name + × 移除）+ 输入框 + 候选下拉
 // - 输入防抖 200ms 调 tagsApi.search(q, 20)；空输入聚焦时拉热门候选
 // - 回车/点击选择已有标签；输入不存在词回车即新建（trim、去前导 #、≤20 码点，与后端 NormalizeTagNames 一致）
@@ -8,21 +8,7 @@
 // - 失焦延时收起下拉，点击外部关闭；点击 chips 容器聚焦输入
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { tagsApi, type Tag } from "@/lib/api";
-
-/** 单个标签最大码点数（与后端 MaxTagNameRunes 一致） */
-const MAX_TAG_LEN = 20;
-/** 与后端一致的非法字符：内部 # / ＃、控制字符、零宽字符 */
-const INVALID_TAG_CHARS = /[#＃\u0000-\u001f\u007f-\u009f\u200b\u200c\u200d\ufeff]/;
-
-/** 规范化标签名：去首尾空白、去前导 #；非法返回 error */
-function normalizeTagName(raw: string): { name?: string; error?: string } {
-  let name = String(raw ?? "").trim();
-  name = name.replace(/^[#＃]+/, "").trim();
-  if (!name) return {};
-  if (Array.from(name).length > MAX_TAG_LEN) return { error: `单个标签最多 ${MAX_TAG_LEN} 个字` };
-  if (INVALID_TAG_CHARS.test(name)) return { error: "标签不能包含 # 或控制字符" };
-  return { name };
-}
+import { MAX_TAGS_PER_ITEM, normalizeTagName } from "@/lib/tags";
 
 export interface TagInputProps {
   /** 已选标签（不含 #） */
@@ -43,7 +29,7 @@ export interface TagInputProps {
 export default function TagInput({
   value,
   onChange,
-  max = 20,
+  max = MAX_TAGS_PER_ITEM,
   placeholder,
   compact = false,
   dropUp = false,
@@ -55,6 +41,7 @@ export default function TagInput({
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState(false);
   const [options, setOptions] = useState<Tag[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [message, setMessage] = useState("");
@@ -95,9 +82,11 @@ export default function TagInput({
       const r = await tagsApi.search(q, 20);
       if (reqSeqRef.current !== seq || !mountedRef.current) return;
       setOptions(Array.isArray(r.tags) ? r.tags : []);
+      setSearchError(false);
     } catch {
       if (reqSeqRef.current !== seq || !mountedRef.current) return;
       setOptions([]);
+      setSearchError(true);
     } finally {
       if (reqSeqRef.current === seq && mountedRef.current) setLoading(false);
     }
@@ -343,7 +332,9 @@ export default function TagInput({
             )}
             {loading && itemCount === 0 && <div className="tag-input-empty">搜索中…</div>}
             {!loading && itemCount === 0 && (
-              <div className="tag-input-empty">暂无匹配标签，输入后按回车即可新建</div>
+              <div className="tag-input-empty" role={searchError ? "alert" : undefined}>
+                {searchError ? "标签搜索失败，请稍后重试" : "暂无匹配标签，输入后按回车即可新建"}
+              </div>
             )}
           </div>
         )}

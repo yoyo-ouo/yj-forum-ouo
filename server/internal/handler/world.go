@@ -158,9 +158,20 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "最多 @5 位用户"})
 		return
 	}
-	tagNames, err := database.NormalizeTagNames(req.Tags)
+	// 标签 = 请求 tags + 正文内联标签节点
+	mergedTags := append(append([]string{}, req.Tags...), sanitize.ExtractTagNames(content)...)
+	tagNames, err := database.NormalizeTagNames(mergedTags)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+		return
+	}
+	// 世界频道只能引用已有标签（不可新建）；未知标签返回 400。
+	if err := h.DB.ValidateExistingTags(c.Request.Context(), tagNames); err != nil {
+		if errors.Is(err, database.ErrTagNotFound) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
 	}
 	var parentID *int64
@@ -178,6 +189,9 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		return
 	case errors.Is(err, database.ErrWorldUserNotFound):
 		c.JSON(http.StatusUnauthorized, gin.H{"success": false, "message": "请先登录"})
+		return
+	case errors.Is(err, database.ErrTagNotFound):
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "只能引用已有的标签"})
 		return
 	case err != nil:
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "发送失败"})
@@ -225,7 +239,9 @@ func validateWorldContent(raw string) (string, error) {
 	}
 	plain := strings.TrimSpace(html.UnescapeString(sanitize.StripTagsAndTrim(sanitized)))
 	n := utf8.RuneCountInString(plain)
-	if n == 0 && !strings.Contains(lower, "<img") {
+	// 纯标签（a[data-tag]）不算正文；blockquote/pre/code 内的 #标签 仍计入正文。
+	visible := strings.TrimSpace(html.UnescapeString(sanitize.StripTagsAndTrimIgnoringTagAnchors(sanitized)))
+	if visible == "" && !strings.Contains(lower, "<img") {
 		return "", errWorldContentEmpty
 	}
 	if n > worldMaxContentRunes {

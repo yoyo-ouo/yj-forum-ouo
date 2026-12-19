@@ -884,11 +884,6 @@ html.kb-nav .world-window-close:focus-visible {
     background: var(--color-bg-card);
 }
 
-/* 世界消息标签输入（compact TagInput） */
-.world-input-tags {
-    margin-top: 6px;
-}
-
 .world-input-hint {
     display: flex;
     align-items: center;

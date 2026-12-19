@@ -1,5 +1,5 @@
 // 内容合规检测（发布/发送前确认）：检测链接与媒体内容，供 ContentComplianceModal 弹窗判定。
-// - 非 @提及的 <a href>（排除 data-mention="1"）
+// - 非 @提及/正文标签的 <a href>（排除 data-mention="1" 与 data-tag）
 // - 裸 URL 文本（https?:// 或 www.）
 // - 图片 / 音视频 / 引用卡片（img / video / audio / [data-embed]）
 // SSR 安全：浏览器优先 DOMParser 解析，无 DOMParser 时回退正则。
@@ -22,6 +22,7 @@ function hasNonMentionAnchor(raw: string): boolean {
   return anchors.some((tag) => {
     if (!/\bhref\s*=/i.test(tag)) return false;
     if (/\bdata-mention\s*=\s*["']?1["']?/i.test(tag)) return false;
+    if (/\bdata-tag\s*=/i.test(tag)) return false;
     const m = tag.match(/\bhref\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i);
     const href = (m && (m[2] ?? m[3] ?? m[4] ?? "")) || "";
     return href.trim().length > 0;
@@ -59,6 +60,7 @@ export function detectComplianceContent(html: string): ComplianceDetection {
       const doc = new DOMParser().parseFromString(raw, "text/html");
       doc.querySelectorAll("a[href]").forEach((a) => {
         if (a.getAttribute("data-mention") === "1") return;
+        if (a.hasAttribute("data-tag")) return;
         if ((a.getAttribute("href") || "").trim()) hasLink = true;
       });
       if (doc.querySelector("img, video, audio, [data-embed]")) hasMedia = true;

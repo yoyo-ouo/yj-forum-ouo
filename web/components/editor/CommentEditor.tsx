@@ -18,9 +18,10 @@ import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
 import SelectionToolbar from "./SelectionToolbar";
-import TagInput from "./TagInput";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
 import { createMentionExtension } from "./mention/mention";
+import { createInlineTagExtension, needsSpaceBeforeTagTrigger } from "./tag/tag";
+import { stripInlineTagAnchors } from "@/lib/tags";
 
 // emoji 面板（由原评论输入框迁入编辑器；Unicode 分类，10 类 / 252 个）
 const EMOJI_CATEGORIES: { name: string; icon: string; emojis: string[] }[] = [
@@ -157,10 +158,8 @@ export default function CommentEditor({
   uploadScene = "comment_image",
   allowQuotePicker = true,
   allowMentions = false,
+  allowTags = false,
   captcha = false,
-  showTags = false,
-  tags,
-  onTagsChange,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -182,18 +181,13 @@ export default function CommentEditor({
   allowMentions?: boolean;
   /** 是否在发送时自动完成 ALTCHA 人机验证（评论启用；世界频道/私信不启用） */
   captcha?: boolean;
-  /** 是否在编辑器底部显示标签输入（评论启用；世界频道由 WorldChannelModal 自行放置 TagInput） */
-  showTags?: boolean;
-  /** 已选标签（受控，配合 showTags / onTagsChange 使用） */
-  tags?: string[];
-  /** 标签变化回调（受控） */
-  onTagsChange?: (tags: string[]) => void;
+  /** 是否允许在正文内引用已有帖子标签（输入 # 或工具栏触发；仅引用不可新建） */
+  allowTags?: boolean;
 }) {
   const { toast } = useToast();
   const { userId } = useStore();
   const emojiPanelId = useId();
   const linkTitleId = useId();
-  const tagsInputId = useId();
   const [showEmoji, setShowEmoji] = useState(false);
   const [emojiCat, setEmojiCat] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -238,6 +232,9 @@ export default function CommentEditor({
       ResizableImage,
       EmbedNode,
       ...(allowMentions ? [createMentionExtension({ currentUserId: userId ?? "" })] : []),
+      ...(allowTags
+        ? [createInlineTagExtension({ mode: "reference", onError: (msg) => toast(msg, "warning") })]
+        : []),
       Placeholder.configure({ placeholder }),
     ],
     content: value,
@@ -396,6 +393,14 @@ export default function CommentEditor({
     setPickerKind(null);
   };
 
+  /** 工具栏「标签」：先折叠选区到末尾再插入 #（不替换选中文字） */
+  const insertTagTrigger = () => {
+    if (!editor) return;
+    const pos = editor.state.selection.to;
+    const prefix = needsSpaceBeforeTagTrigger(editor.state.doc, pos) ? " " : "";
+    editor.chain().focus().setTextSelection(pos).insertContent(`${prefix}#`).run();
+  };
+
   /** 提交前校验：纯文本 ≤500 且（≥1 字 或 含图片/引用卡），与服务端口径一致 */
   const trySubmit = async () => {
     if (submitting || verifying) return; // 提交中忽略重复点击
@@ -406,7 +411,9 @@ export default function CommentEditor({
       toast(`内容最多 ${maxChars} 字`, "warning");
       return;
     }
-    if (len === 0 && !hasRichMedia(html)) {
+    // 仅标签不算正文（忽略 a[data-tag] 文本/空白）
+    const meaningfulText = plainTextOf(stripInlineTagAnchors(html));
+    if (!meaningfulText && !hasRichMedia(html)) {
       toast("请先输入内容", "warning");
       return;
     }
@@ -549,6 +556,17 @@ export default function CommentEditor({
               <i className="fa fa-at" aria-hidden="true"></i>
             </button>
           )}
+          {allowTags && (
+            <button
+              type="button"
+              className="editor-tool"
+              title="引用帖子标签（输入 # 也可触发）"
+              aria-label="引用帖子标签"
+              onClick={insertTagTrigger}
+            >
+              <i className="fa fa-tag" aria-hidden="true"></i>
+            </button>
+          )}
           {allowQuotePicker && (
             <>
               <span className="editor-sep" aria-hidden="true"></span>
@@ -564,6 +582,7 @@ export default function CommentEditor({
             </>
           )}
           {allowMentions && <span className="comment-editor-hint">输入 @ 选择用户才会提醒</span>}
+          {allowTags && <span className="comment-editor-hint">输入 # 引用帖子标签</span>}
           <span className="comment-editor-count">
             <span className={plainLen > maxChars ? "over" : ""}>{plainLen}</span>/{maxChars}
           </span>
@@ -627,19 +646,6 @@ export default function CommentEditor({
       {editor && <SelectionToolbar editor={editor} onLink={openLinkModal} />}
 
       <EditorContent editor={editor} className="comment-editor-content" />
-
-      {showTags && tags && onTagsChange && (
-        <div className="comment-editor-tags">
-          <TagInput
-            id={tagsInputId}
-            compact
-            value={tags}
-            onChange={onTagsChange}
-            max={20}
-            placeholder="添加标签（最多 20 个，回车确认）"
-          />
-        </div>
-      )}
 
       <div className="comment-editor-actions">
         <span className="comment-editor-hint">Ctrl/⌘+Enter 发送</span>

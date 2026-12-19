@@ -23,6 +23,8 @@ func TestWorldMessageTagsReadWrite(t *testing.T) {
 		t.Fatalf("normalize tags = %v, want [日常 求助 Go]", names)
 	}
 
+	// 世界频道仅可引用已有标签：先建好 日常/求助/Go。
+	ensureTestTags(t, db, "日常", "求助", "Go")
 	id, err := db.CreateWorldMessageWithTags(ctx, uid, "<p>带标签</p>", "html", nil, names)
 	if err != nil {
 		t.Fatalf("create with tags: %v", err)

@@ -41,6 +41,17 @@ func assertNonNilTags(t *testing.T, label string, tags []models.Tag) {
 	}
 }
 
+// ensureTestTags 预先建好已有标签（评论/世界频道仅可引用已有标签，不可新建）。
+func ensureTestTags(t *testing.T, db *DB, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		if _, err := db.Exec(context.Background(), `INSERT INTO tags (name, name_key) VALUES ($1, $2) ON CONFLICT (name_key) DO NOTHING`,
+			name, strings.ToLower(name)); err != nil {
+			t.Fatalf("insert tag %q: %v", name, err)
+		}
+	}
+}
+
 // TestPostAndCommentTagsReadWrite 标签读写与各读路径的非 nil 保证。
 func TestPostAndCommentTagsReadWrite(t *testing.T) {
 	db := testDB(t)
@@ -109,7 +120,8 @@ func TestPostAndCommentTagsReadWrite(t *testing.T) {
 		assertNonNilTags(t, "random "+it.ID, it.Tags)
 	}
 
-	// 评论带标签 / 无标签非 nil
+	// 评论带标签 / 无标签非 nil（评论仅可引用已有标签，先建好 求助/bug）
+	ensureTestTags(t, db, "求助", "bug")
 	c1, err := db.AddComment(ctx, postID, uid, "<p>带标签评论</p>", "html", nil, []string{"求助", "#求助", "bug"})
 	if err != nil {
 		t.Fatalf("AddComment: %v", err)
@@ -462,6 +474,65 @@ func TestTagLimitsAndNoOrphan(t *testing.T) {
 	}
 	if _, err := db.SavePostDraft(ctx, draftID, uid, PostDraftInput{Title: "d", Content: "<p>x</p>", Tags: []string{"a#b"}}); !errors.Is(err, ErrTagNameInvalid) {
 		t.Fatalf("草稿非法标签 err = %v，期望 ErrTagNameInvalid", err)
+	}
+}
+
+// TestCommentAndWorldRejectUnknownTags 评论/世界频道的严格标签解析：未知标签返回 ErrTagNotFound，且不落库、不新建标签。
+func TestCommentAndWorldRejectUnknownTags(t *testing.T) {
+	db := testDB(t)
+	resetWorldMessages(t, db)
+	uid := newTestUser(t, db)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	sfx := strings.ToLower(GenID(""))
+	if len(sfx) > 8 {
+		sfx = sfx[len(sfx)-8:]
+	}
+	unknown := "uk" + sfx
+	postID, err := db.SendPost(ctx, uid, "未知标签测试 "+sfx, "<p>正文</p>", "general", nil, nil)
+	if err != nil {
+		t.Fatalf("SendPost: %v", err)
+	}
+	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `DELETE FROM posts WHERE id = $1`, postID) })
+
+	// ValidateExistingTags：未知返回 ErrTagNotFound，已有返回 nil。
+	if err := db.ValidateExistingTags(ctx, []string{unknown}); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("ValidateExistingTags(unknown) = %v，期望 ErrTagNotFound", err)
+	}
+	if err := db.ValidateExistingTags(ctx, nil); err != nil {
+		t.Fatalf("ValidateExistingTags(nil) = %v，期望 nil", err)
+	}
+
+	// 评论引用未知标签：返回 ErrTagNotFound，不创建评论、不创建标签。
+	if _, err := db.AddComment(ctx, postID, uid, "<p>未知标签评论</p>", "html", nil, []string{unknown}); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("AddComment unknown err = %v，期望 ErrTagNotFound", err)
+	}
+	var commentCount int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM comments WHERE post_id = $1`, postID).Scan(&commentCount); err != nil {
+		t.Fatalf("count comments: %v", err)
+	}
+	if commentCount != 0 {
+		t.Fatalf("未知标签评论不应落库，实际 %d", commentCount)
+	}
+
+	// 世界消息引用未知标签：返回 ErrTagNotFound，不创建消息（事务回滚）。
+	if _, err := db.CreateWorldMessageWithTags(ctx, uid, "<p>未知标签消息</p>", "html", nil, []string{unknown}); !errors.Is(err, ErrTagNotFound) {
+		t.Fatalf("CreateWorldMessageWithTags unknown err = %v，期望 ErrTagNotFound", err)
+	}
+	var msgCount int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM world_messages WHERE sender_id = $1`, uid).Scan(&msgCount); err != nil {
+		t.Fatalf("count world_messages: %v", err)
+	}
+	if msgCount != 0 {
+		t.Fatalf("未知标签世界消息不应落库，实际 %d", msgCount)
+	}
+	var tagCount int
+	if err := db.QueryRow(ctx, `SELECT COUNT(*) FROM tags WHERE name_key = $1`, strings.ToLower(unknown)).Scan(&tagCount); err != nil {
+		t.Fatalf("count tags: %v", err)
+	}
+	if tagCount != 0 {
+		t.Fatalf("未知标签不应被创建，实际 %d 行", tagCount)
 	}
 }
 

@@ -453,6 +453,43 @@ func TestFeatureAvailabilityResetCache(t *testing.T) {
 	}
 }
 
+// ResetFeatureAvailabilityCache 立即清空当前实例缓存：状态切换后下一次请求马上按新配置生效，
+// 无需等待 5s TTL。
+func TestResetFeatureAvailabilityCacheImmediate(t *testing.T) {
+	now := time.Date(2026, 12, 20, 2, 0, 0, 0, time.UTC)
+	var calls atomic.Int32
+	var mu sync.Mutex
+	statuses := map[string]string{"GET /ov2/api/search": "maintenance"}
+	fa := newFeatureAvailability(func(ctx context.Context) ([]byte, error) {
+		calls.Add(1)
+		mu.Lock()
+		defer mu.Unlock()
+		return featureConfigJSON(t, statuses), nil
+	})
+	fa.now = func() time.Time { return now }
+	activeFeatureAvailabilityMu.RLock()
+	prevActive := activeFeatureAvailability
+	activeFeatureAvailabilityMu.RUnlock()
+	setActiveFeatureAvailability(fa)
+	t.Cleanup(func() { setActiveFeatureAvailability(prevActive) })
+	r, hits := newFeatureTestRouter(fa)
+
+	w := doFeatureRequest(r, http.MethodGet, "/ov2/api/search")
+	assertFeatureBlocked(t, w, FeatureCodeMaintenance, featureTestMaintenanceMsg, hits, 0)
+
+	mu.Lock()
+	statuses = map[string]string{"GET /ov2/api/search": "disabled"}
+	mu.Unlock()
+	ResetFeatureAvailabilityCache()
+
+	before := hits.Load()
+	w = doFeatureRequest(r, http.MethodGet, "/ov2/api/search")
+	assertFeatureBlocked(t, w, FeatureCodeDisabled, featureTestDisabledMsg, hits, before)
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("重置缓存后应立即重新加载，实际加载 %d 次", got)
+	}
+}
+
 // FullPath 为空（未匹配到路由 / NoRoute）时直接放行，且不触发配置加载。
 func TestFeatureAvailabilityEmptyFullPathBypass(t *testing.T) {
 	gin.SetMode(gin.TestMode)

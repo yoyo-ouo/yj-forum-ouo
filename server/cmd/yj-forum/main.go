@@ -21,6 +21,7 @@ import (
 	"yj-forum/server/internal/email"
 	"yj-forum/server/internal/handler"
 	"yj-forum/server/internal/media"
+	"yj-forum/server/internal/middleware"
 	"yj-forum/server/internal/queue"
 	"yj-forum/server/internal/storage"
 	"yj-forum/server/internal/world"
@@ -113,6 +114,7 @@ func main() {
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
 	go queue.Start(workerCtx, db, mailer, cacheSet)
+	go middleware.StartFeatureAvailabilityListener(workerCtx, db)
 	go world.StartPoller(workerCtx, db, hub)
 	go world.StartCleanup(workerCtx, db)
 

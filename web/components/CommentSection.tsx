@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Comment } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
+import { extractTagNamesFromHtml, hasInlineTags } from "@/lib/tags";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { UserAvatar, UserName } from "./ui/UserAvatar";
 import { UserGuildChip } from "./ui/UserGuildChip";
@@ -30,6 +31,7 @@ function CommentItem({
   onDelete: (id: string) => void;
   onLike: (c: Comment) => void;
 }) {
+  const inlineTags = hasInlineTags(c.content);
   return (
     <div className={`comment-item ${isReply ? "comment-item-reply" : ""}`} data-comment-id={c.id}>
       <Link href={`/users/${c.user_id}`} className="comment-avatar">
@@ -55,7 +57,7 @@ function CommentItem({
         <div className="comment-text">
           {c.content_format === "html" ? <RichContent content={c.content} /> : <Markdown content={c.content} />}
         </div>
-        {c.tags && c.tags.length > 0 && (
+        {!inlineTags && c.tags && c.tags.length > 0 && (
           <div className="comment-tags">
             {c.tags.map((t) => (
               <span key={t.id} className="comment-tag">
@@ -177,21 +179,9 @@ export default function CommentSection({
   onRetry?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  // 评论标签：随评论一起提交（最多 20 个，独立于正文）
-  const [tags, setTags] = useState<string[]>([]);
   const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
   // 合规弹窗等待中：防止重复提交
   const confirmingRef = useRef(false);
-  const prevSubmittingRef = useRef(submitting);
-
-  // 提交成功（父级清空输入并结束 submitting）后清空标签；发送失败则保留
-  useEffect(() => {
-    const was = prevSubmittingRef.current;
-    prevSubmittingRef.current = submitting;
-    if (was && !submitting && !replyText.trim() && tags.length > 0) {
-      setTags([]);
-    }
-  }, [submitting, replyText, tags.length]);
 
   /** 编辑器提交入口：先做合规确认（含链接/图片/媒体时弹窗），确认后再交给父级发送 */
   const handleEditorSubmit = (altcha?: string) => {
@@ -205,7 +195,7 @@ export default function CommentSection({
           window.setTimeout(() => editorRef.current?.focus(), 0);
           return;
         }
-        onSubmit(altcha, tags);
+        onSubmit(altcha, extractTagNamesFromHtml(replyText));
       } finally {
         confirmingRef.current = false;
       }
@@ -275,10 +265,8 @@ export default function CommentSection({
             editorRef={editorRef}
             submitting={submitting}
             allowMentions
+            allowTags
             captcha
-            showTags
-            tags={tags}
-            onTagsChange={setTags}
           />
         </div>
       ) : (

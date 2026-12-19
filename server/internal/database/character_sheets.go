@@ -533,7 +533,7 @@ func (d *DB) SaveCharacterDraft(ctx context.Context, sheetID, userID string, p *
 	if p == nil {
 		return time.Time{}, ErrCharacterSheetNotFound
 	}
-	p.DescriptionHTML = sanitize.SanitizeRichContent(p.DescriptionHTML)
+	p.DescriptionHTML = sanitize.SanitizeRichContentWithoutTags(p.DescriptionHTML)
 	raw, err := json.Marshal(p)
 	if err != nil {
 		return time.Time{}, err
@@ -575,7 +575,7 @@ func (d *DB) PublishCharacterSheet(ctx context.Context, sheetID, userID string, 
 	if p == nil {
 		return nil, ErrCharacterSheetNotFound
 	}
-	p.DescriptionHTML = sanitize.SanitizeRichContent(p.DescriptionHTML)
+	p.DescriptionHTML = sanitize.SanitizeRichContentWithoutTags(p.DescriptionHTML)
 
 	var guildID *int64
 	var guildCustom string

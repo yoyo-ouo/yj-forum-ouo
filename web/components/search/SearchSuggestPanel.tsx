@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { searchExtApi, type SearchKeywordItem } from "@/lib/api/search";
+import { apiErrorMessage } from "@/lib/api";
 import {
   clearSearchHistory,
   pushSearchHistory,
@@ -48,7 +49,7 @@ export default function SearchSuggestPanel({
   const [hot, setHot] = useState<SearchKeywordItem[]>([]);
   const [mode, setMode] = useState<"hot" | "random">("hot");
   const [hotLoading, setHotLoading] = useState(false);
-  const [hotError, setHotError] = useState(false);
+  const [hotError, setHotError] = useState("");
   const [hotLoaded, setHotLoaded] = useState(false);
   const [suggestions, setSuggestions] = useState<SearchKeywordItem[]>([]);
   const [suggestLoading, setSuggestLoading] = useState(false);
@@ -69,15 +70,15 @@ export default function SearchSuggestPanel({
     const seq = ++hotSeqRef.current;
     setMode(nextMode);
     setHotLoading(true);
-    setHotError(false);
+    setHotError("");
     try {
       const r = await searchExtApi.hot(nextMode);
       if (seq !== hotSeqRef.current) return;
       setHot(r.items ?? []);
-    } catch {
+    } catch (e) {
       if (seq !== hotSeqRef.current) return;
       setHot([]);
-      setHotError(true);
+      setHotError(apiErrorMessage(e, "热搜加载失败"));
     } finally {
       if (seq === hotSeqRef.current) {
         setHotLoading(false);
@@ -343,7 +344,7 @@ export default function SearchSuggestPanel({
           <div className="ss-empty" role="status">正在加载热搜…</div>
         ) : hotError ? (
           <div className="ss-empty ss-error" role="alert">
-            热搜加载失败{" "}
+            {hotError}{" "}
             <button type="button" className="ss-link" onClick={() => void loadHot(mode)}>
               重试
             </button>

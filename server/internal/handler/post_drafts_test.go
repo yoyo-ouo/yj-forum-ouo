@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"yj-forum/server/internal/database"
 )
 
 func TestNormalizePostTitle(t *testing.T) {
@@ -39,6 +41,22 @@ func TestCleanPostContentStrict(t *testing.T) {
 	}
 	if _, msg := cleanPostContent(`<p><img src="/ov2/api/media/MD1"></p>`, true); msg != "" {
 		t.Fatalf("image-only post should pass, got %q", msg)
+	}
+	// 纯标签（+空白）不算正文，返回既有空内容错误；块内 #标签仍算正文。
+	if _, msg := cleanPostContent(`<p><a href="/search?k=A" data-tag="A">#A</a></p>`, true); msg != "正文不能为空" {
+		t.Fatalf("tag-only post should be empty, got %q", msg)
+	}
+	if _, msg := cleanPostContent(`<p> <a href="/search?k=A" data-tag="A"><strong>#A</strong></a> <br></p>`, true); msg != "正文不能为空" {
+		t.Fatalf("tag+whitespace post should be empty, got %q", msg)
+	}
+	if _, msg := cleanPostContent(`<p>正文 <a href="/search?k=A" data-tag="A">#A</a></p>`, true); msg != "" {
+		t.Fatalf("real text + tag post should pass, got %q", msg)
+	}
+	if _, msg := cleanPostContent(`<blockquote><a href="/search?k=A" data-tag="A">#A</a></blockquote>`, true); msg != "" {
+		t.Fatalf("tag text inside blockquote should count as content, got %q", msg)
+	}
+	if _, msg := cleanPostContent(`<p><a href="/search?k=A" data-tag="A">#A</a><img src="/ov2/api/media/MD1"></p>`, true); msg != "" {
+		t.Fatalf("tag + image post should pass, got %q", msg)
 	}
 	var b strings.Builder
 	b.WriteString("<p>x</p>")
@@ -77,6 +95,46 @@ func TestParsePostSchedule(t *testing.T) {
 	tooFar := time.Now().Add(400 * 24 * time.Hour).UTC().Format(time.RFC3339)
 	if _, msg := parsePostSchedule(tooFar, true); msg == "" {
 		t.Fatal(">365d publish schedule should fail")
+	}
+}
+
+func TestDraftTagsInput(t *testing.T) {
+	// 未携带 tags（nil）且正文无内联标签：返回 nil，由数据库保留/回退草稿原有标签。
+	tags, msg := draftTagsInput(nil, nil, []string{"旧"})
+	if msg != "" || tags != nil {
+		t.Fatalf("nil + 无内联应返回 nil，实际 %#v msg=%q", tags, msg)
+	}
+	// 未携带 tags 且有内联：与草稿原有标签合并（大小写不敏感去重，保留旧标签）。
+	tags, msg = draftTagsInput(nil, []string{"内联", "旧"}, []string{"旧", "Draft"})
+	if msg != "" {
+		t.Fatalf("合并报错: %q", msg)
+	}
+	if len(tags) != 3 || tags[0] != "旧" || tags[1] != "Draft" || tags[2] != "内联" {
+		t.Fatalf("nil + 内联合并 = %v，期望 [旧 Draft 内联]", tags)
+	}
+	// 显式 tags：以显式 + 内联为准（丢弃草稿原有标签）。
+	tags, msg = draftTagsInput([]string{"显式"}, []string{"内联", "显式"}, []string{"旧"})
+	if msg != "" {
+		t.Fatalf("显式合并报错: %q", msg)
+	}
+	if len(tags) != 2 || tags[0] != "显式" || tags[1] != "内联" {
+		t.Fatalf("显式+内联 = %v，期望 [显式 内联]", tags)
+	}
+	// 显式空数组且无内联：清空（非 nil 空切片）。
+	tags, msg = draftTagsInput([]string{}, nil, []string{"旧"})
+	if msg != "" || tags == nil || len(tags) != 0 {
+		t.Fatalf("显式空应清空，实际 %#v msg=%q", tags, msg)
+	}
+	// 合并后超过 20 个：返回可读错误。
+	tooMany := make([]string, 0, database.MaxTagsPerItem+1)
+	for i := 0; i <= database.MaxTagsPerItem; i++ {
+		tooMany = append(tooMany, "t"+itoa(i))
+	}
+	if _, msg := draftTagsInput(nil, tooMany, []string{"旧"}); msg == "" {
+		t.Fatal("合并超过 20 个应返回可读错误")
+	}
+	if _, msg := draftTagsInput([]string{"旧"}, tooMany, nil); msg == "" {
+		t.Fatal("显式 + 内联超过 20 个应返回可读错误")
 	}
 }
 

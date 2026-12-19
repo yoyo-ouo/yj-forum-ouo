@@ -923,8 +923,8 @@ export const guideApi = {
 
 // ---- 标签（公开搜索） ----
 export const tagsApi = {
-  search: (q: string, limit = 20) =>
-    request<{ success: boolean; tags: Tag[] }>(`/tags?q=${encodeURIComponent(q)}&limit=${limit}`),
+  search: (q: string, limit = 20, signal?: AbortSignal) =>
+    request<{ success: boolean; tags: Tag[] }>(`/tags?q=${encodeURIComponent(q)}&limit=${limit}`, { signal }),
 };
 
 export { request };

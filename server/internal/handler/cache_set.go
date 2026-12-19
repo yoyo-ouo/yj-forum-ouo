@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"yj-forum/server/internal/cache"
+	"yj-forum/server/internal/middleware"
 )
 
 // CacheSet 各级缓存实例（对齐 legacy cache.py）。
@@ -56,7 +57,10 @@ func (s *CacheSet) Invalidate(scope, key string) bool {
 	case "view_dedup", "view:dedup":
 		c = s.ViewDedup
 	case "site_config", "announcement", "blacklist", "changelog":
-		// 这些配置/日志直接读 PG，没有进程内缓存；消费成功即可，避免队列重试至死信
+		// 这些配置/日志大多直接读 PG；功能可用性另有 5s 进程内缓存，需随失效任务即时清空
+		if strings.TrimSpace(key) == "feature_availability" {
+			middleware.ResetFeatureAvailabilityCache()
+		}
 		return true
 	default:
 		return false

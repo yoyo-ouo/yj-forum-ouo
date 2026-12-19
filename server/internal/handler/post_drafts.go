@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"yj-forum/server/internal/database"
+	"yj-forum/server/internal/sanitize"
 )
 
 const maxPostDraftTitleRunes = 100
@@ -53,6 +54,32 @@ func normalizePublishToken(raw string) (string, string) {
 		return "", "发布标识格式错误"
 	}
 	return token, ""
+}
+
+// draftTagsInput 计算草稿保存/发布最终标签：
+//   - 显式传入 tags（非 nil）：以「显式 tags + 正文内联标签」为准（显式空数组且无内联 = 清空）；
+//   - 未传入 tags（nil）且有内联标签：与草稿原有标签合并（不丢旧草稿元数据标签）；
+//   - 未传入 tags（nil）且无内联标签：返回 nil，由数据库保留/回退草稿原有标签。
+func draftTagsInput(reqTags, inlineTags, storedTags []string) ([]string, string) {
+	if reqTags != nil {
+		return normalizePostTags(append(append([]string{}, reqTags...), inlineTags...))
+	}
+	if len(inlineTags) == 0 {
+		return nil, ""
+	}
+	return normalizePostTags(append(append([]string{}, storedTags...), inlineTags...))
+}
+
+// draftStoredTags 读取草稿原有标签；草稿不存在（含已发布幂等重试）返回 nil，由后续数据库操作给出最终结果。
+func (h *PostsHandler) draftStoredTags(c *gin.Context, uid string) ([]string, error) {
+	draft, err := h.DB.GetPostDraft(c.Request.Context(), c.Param("id"), uid)
+	if errors.Is(err, database.ErrPostDraftNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return draft.Tags, nil
 }
 
 // draftFail 草稿错误的统一响应（非本人 / 不存在统一 404）。
@@ -158,15 +185,22 @@ func (h *PostsHandler) SaveDraft(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
-	// 标签：请求显式提供（含空数组）时以本次为准；未提供（nil）时保留草稿原有标签。
-	var tags []string
-	if req.Tags != nil {
-		var tagMsg string
-		tags, tagMsg = normalizePostTags(req.Tags)
-		if tagMsg != "" {
-			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": tagMsg})
+	// 标签：显式 tags（含空数组）以「显式 + 内联」为准；
+	// nil 且有内联标签时与草稿原有标签合并；nil 且无内联标签时保留草稿原有标签。
+	inlineTags := sanitize.ExtractTagNames(content)
+	var storedTags []string
+	if req.Tags == nil && len(inlineTags) > 0 {
+		var err error
+		storedTags, err = h.draftStoredTags(c, uid)
+		if err != nil {
+			draftFail(c, err)
 			return
 		}
+	}
+	tags, tagMsg := draftTagsInput(req.Tags, inlineTags, storedTags)
+	if tagMsg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": tagMsg})
+		return
 	}
 	category, guildID, status, msg := h.resolvePostTarget(c.Request.Context(), uid, req.Category, req.GuildUUID, nil)
 	if status != 0 {
@@ -223,14 +257,22 @@ func (h *PostsHandler) PublishDraft(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
-	// 标签：请求显式提供（含空数组）时以本次为准；未提供（nil）时由数据库回退草稿暂存标签。
-	var tags []string
-	if req.Tags != nil {
-		tags, msg = normalizePostTags(req.Tags)
-		if msg != "" {
-			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+	// 标签：显式 tags（含空数组）以「显式 + 内联」为准；
+	// nil 且有内联标签时与草稿原有标签合并；nil 且无内联标签时由数据库回退草稿暂存标签。
+	inlineTags := sanitize.ExtractTagNames(content)
+	var storedTags []string
+	if req.Tags == nil && len(inlineTags) > 0 {
+		var err error
+		storedTags, err = h.draftStoredTags(c, uid)
+		if err != nil {
+			draftFail(c, err)
 			return
 		}
+	}
+	tags, tagMsg := draftTagsInput(req.Tags, inlineTags, storedTags)
+	if tagMsg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": tagMsg})
+		return
 	}
 	category, guildID, status, msg := h.resolvePostTarget(c.Request.Context(), uid, req.Category, req.GuildUUID, nil)
 	if status != 0 {

@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"yj-forum/server/internal/models"
+	"yj-forum/server/internal/sanitize"
 )
 
 const (
@@ -26,6 +26,8 @@ var (
 	ErrTooManyTags = errors.New("标签数量超过上限")
 	// ErrTagNameInvalid 标签名称不合法。
 	ErrTagNameInvalid = errors.New("标签名称不合法")
+	// ErrTagNotFound 引用了不存在的标签（评论/世界频道仅允许引用已有标签，不可新建）。
+	ErrTagNotFound = errors.New("只能引用已有的标签")
 )
 
 // DBTX 兼容 pgxpool.Pool 与 pgx.Tx 的最小接口，便于在事务内外复用。
@@ -44,7 +46,7 @@ type TagWithCount struct {
 
 // NormalizeTagNames 规范化并去重标签名：
 //   - 去除首尾空白与前导 #；空标签忽略；
-//   - 单个标签 1–20 码点，禁止 #、控制字符、零宽字符；
+//   - 单个标签合法 UTF-8、1–20 码点，禁止 #/＃/< >、控制字符与不可见格式字符（与 sanitize.IsValidTagName 一致）；
 //   - 大小写不敏感去重（保留首次出现的写法）；
 //   - 超过 MaxTagsPerItem 返回 ErrTooManyTags。
 func NormalizeTagNames(names []string) ([]string, error) {
@@ -65,8 +67,8 @@ func NormalizeTagNames(names []string) ([]string, error) {
 			return nil, fmt.Errorf("%w: 单个标签最多 %d 个字", ErrTagNameInvalid, MaxTagNameRunes)
 		}
 		for _, r := range runes {
-			if r == '#' || r == '＃' || unicode.IsControl(r) || r == '\u200b' || r == '\u200c' || r == '\u200d' || r == '\ufeff' {
-				return nil, fmt.Errorf("%w: 标签不能包含 # 或控制字符", ErrTagNameInvalid)
+			if sanitize.IsDisallowedTagRune(r) {
+				return nil, fmt.Errorf("%w: 标签不能包含 #、<>、不可见控制字符", ErrTagNameInvalid)
 			}
 		}
 		key := strings.ToLower(name)
@@ -83,6 +85,7 @@ func NormalizeTagNames(names []string) ([]string, error) {
 }
 
 // ResolveTagIDsTx 确保标签存在并返回对应 id（names 应为 NormalizeTagNames 的产物）。
+// 仅用于发帖/草稿等允许自动创建新标签的路径。
 func ResolveTagIDsTx(ctx context.Context, q DBTX, names []string) ([]int64, error) {
 	ids := make([]int64, 0, len(names))
 	for _, name := range names {
@@ -102,16 +105,113 @@ func ResolveTagIDsTx(ctx context.Context, q DBTX, names []string) ([]int64, erro
 	return ids, nil
 }
 
-func replaceItemTags(ctx context.Context, q DBTX, table, idColumn string, itemID any, names []string) error {
+// existingTagIDMap 查询 names 中已存在标签的 name_key -> id（不创建新标签），并返回缺失的 key。
+func existingTagIDMap(ctx context.Context, q DBTX, names []string) (map[string]int64, []string, error) {
+	keys := make([]string, 0, len(names))
+	seen := make(map[string]struct{}, len(names))
+	for _, name := range names {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		keys = append(keys, key)
+	}
+	found := make(map[string]int64, len(keys))
+	if len(keys) == 0 {
+		return found, nil, nil
+	}
+	rows, err := q.Query(ctx, `SELECT id, name_key FROM tags WHERE name_key = ANY($1)`, keys)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			return nil, nil, err
+		}
+		found[key] = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	var missing []string
+	for _, key := range keys {
+		if _, ok := found[key]; !ok {
+			missing = append(missing, key)
+		}
+	}
+	return found, missing, nil
+}
+
+// ValidateExistingTags 校验所有标签均已存在于 tags 表（大小写不敏感）；任一未知返回 ErrTagNotFound。
+// 不创建任何新标签，供评论/世界频道等「仅引用已有标签」路径使用。
+func ValidateExistingTags(ctx context.Context, q DBTX, names []string) error {
+	_, missing, err := existingTagIDMap(ctx, q, names)
+	if err != nil {
+		return err
+	}
+	if len(missing) > 0 {
+		return ErrTagNotFound
+	}
+	return nil
+}
+
+// ValidateExistingTags 校验标签均已在 tags 表存在（使用连接池执行，不创建新标签）。
+func (d *DB) ValidateExistingTags(ctx context.Context, names []string) error {
+	return ValidateExistingTags(ctx, d.Pool, names)
+}
+
+// ResolveExistingTagIDsTx 只解析已存在的标签 id（不创建新标签）；任一未知返回 ErrTagNotFound。
+func ResolveExistingTagIDsTx(ctx context.Context, q DBTX, names []string) ([]int64, error) {
+	found, missing, err := existingTagIDMap(ctx, q, names)
+	if err != nil {
+		return nil, err
+	}
+	if len(missing) > 0 {
+		return nil, ErrTagNotFound
+	}
+	ids := make([]int64, 0, len(names))
+	for _, name := range names {
+		key := strings.ToLower(strings.TrimSpace(name))
+		if key == "" {
+			continue
+		}
+		id, ok := found[key]
+		if !ok {
+			return nil, ErrTagNotFound
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// replaceItemTags 覆盖写入某条内容的标签关联；allowCreate=false 时仅允许引用已有标签（不新建）。
+func replaceItemTags(ctx context.Context, q DBTX, table, idColumn string, itemID any, names []string, allowCreate bool) error {
+	var (
+		ids []int64
+		err error
+	)
+	if len(names) > 0 {
+		if allowCreate {
+			ids, err = ResolveTagIDsTx(ctx, q, names)
+		} else {
+			ids, err = ResolveExistingTagIDsTx(ctx, q, names)
+		}
+		if err != nil {
+			return err
+		}
+	}
 	if _, err := q.Exec(ctx, fmt.Sprintf(`DELETE FROM %s WHERE %s = $1`, table, idColumn), itemID); err != nil {
 		return err
 	}
-	if len(names) == 0 {
+	if len(ids) == 0 {
 		return nil
-	}
-	ids, err := ResolveTagIDsTx(ctx, q, names)
-	if err != nil {
-		return err
 	}
 	insertSQL := fmt.Sprintf(`INSERT INTO %s (%s, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, table, idColumn)
 	for _, tagID := range ids {
@@ -122,19 +222,19 @@ func replaceItemTags(ctx context.Context, q DBTX, table, idColumn string, itemID
 	return nil
 }
 
-// ReplacePostTagsTx 覆盖写入帖子标签（names 需已规范化）。
+// ReplacePostTagsTx 覆盖写入帖子标签（names 需已规范化；允许自动创建新标签）。
 func ReplacePostTagsTx(ctx context.Context, q DBTX, postID string, names []string) error {
-	return replaceItemTags(ctx, q, "post_tags", "post_id", postID, names)
+	return replaceItemTags(ctx, q, "post_tags", "post_id", postID, names, true)
 }
 
-// ReplaceCommentTagsTx 覆盖写入评论标签（names 需已规范化）。
+// ReplaceCommentTagsTx 覆盖写入评论标签（names 需已规范化；仅允许引用已有标签，未知返回 ErrTagNotFound）。
 func ReplaceCommentTagsTx(ctx context.Context, q DBTX, commentID string, names []string) error {
-	return replaceItemTags(ctx, q, "comment_tags", "comment_id", commentID, names)
+	return replaceItemTags(ctx, q, "comment_tags", "comment_id", commentID, names, false)
 }
 
-// ReplaceWorldMessageTagsTx 覆盖写入世界频道消息标签（names 需已规范化）。
+// ReplaceWorldMessageTagsTx 覆盖写入世界频道消息标签（names 需已规范化；仅允许引用已有标签，未知返回 ErrTagNotFound）。
 func ReplaceWorldMessageTagsTx(ctx context.Context, q DBTX, messageID int64, names []string) error {
-	return replaceItemTags(ctx, q, "world_message_tags", "message_id", messageID, names)
+	return replaceItemTags(ctx, q, "world_message_tags", "message_id", messageID, names, false)
 }
 
 // FetchPostTags 批量读取帖子标签：post_id -> []Tag（保证非 nil）。

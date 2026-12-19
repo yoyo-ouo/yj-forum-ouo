@@ -7,6 +7,7 @@ import type { Root } from "react-dom/client";
 import { QuoteCard, QuoteCardSkeleton } from "@/components/quote/QuoteCards";
 import { EmbedSpec, embedKey, loadEmbeds, parseEmbedElement } from "@/lib/embed";
 import { escapeHtml, sanitizeHtml } from "@/lib/sanitize";
+import { isValidTagName, tagSearchHref } from "@/lib/tags";
 
 /** SSR 下 useLayoutEffect 降级为 useEffect（避免服务端告警） */
 const useIsoLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
@@ -54,9 +55,21 @@ export default function RichContent({ content, className = "" }: { content?: str
   const rootClassName = ["rich-content", className].filter(Boolean).join(" ");
   const router = useRouter();
 
-  // @提及锚点：避免整页刷新，统一走 Next 客户端路由；只接受 /users/{id} 形态。
+  // 正文内标签芯片：点击进入标签搜索（客户端路由）；@提及锚点保持原逻辑。
+  // 修饰键（新标签页/新窗口等）或非主键点击时走原生链接，不拦截。
   const handleClick = (e: MouseEvent<HTMLDivElement>) => {
-    const link = (e.target as HTMLElement).closest('a[data-mention="1"]');
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const target = e.target as HTMLElement;
+    const tagLink = target.closest("a[data-tag]");
+    if (tagLink) {
+      const name = tagLink.getAttribute("data-tag") || "";
+      if (isValidTagName(name)) {
+        e.preventDefault();
+        router.push(tagSearchHref(name));
+      }
+      return;
+    }
+    const link = target.closest('a[data-mention="1"]');
     if (!link) return;
     const href = link.getAttribute("href") || "";
     if (/^\/users\/[A-Za-z0-9_-]{1,64}$/.test(href)) {

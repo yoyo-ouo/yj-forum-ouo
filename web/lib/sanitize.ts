@@ -1,4 +1,5 @@
 import DOMPurify from "dompurify";
+import { isValidTagName, tagSearchHref } from "./tags";
 
 // ===== HTML 净化（Markdown 与 RichContent 共用）=====
 // 与 legacy _sanitizeHtml + 链接改写保持一致；本文件被客户端组件使用。
@@ -52,6 +53,19 @@ function ensureHook() {
       // 避免非 /users/{id} 的链接借助提及样式与点击路径绕过外链过渡页
       if (node.hasAttribute("data-mention") && !MENTION_HREF_RE.test(href)) {
         node.removeAttribute("data-mention");
+      }
+      // 行内标签节点：校验标签名并把 href 统一为站内标签搜索地址（避免伪造外链）
+      if (node.hasAttribute("data-tag")) {
+        const rawName = node.getAttribute("data-tag") || "";
+        const name = rawName.trim();
+        if (!isValidTagName(name)) {
+          node.removeAttribute("data-tag");
+        } else {
+          node.setAttribute("data-tag", name);
+          node.setAttribute("href", tagSearchHref(name));
+          node.removeAttribute("data-mention");
+          return;
+        }
       }
       if (isExternalLink(href)) {
         node.setAttribute("href", "/GoTo?to=" + encodeURIComponent(href));

@@ -178,7 +178,7 @@ func validateNewspaperSubmission(req *newspaperSubmissionReq, allowedCategories 
 	if len(req.ContentHTML) > newspaperMaxBodyBytes {
 		return "", "", "", "", errors.New("正文过长")
 	}
-	content := sanitize.SanitizeRichContent(strings.TrimSpace(req.ContentHTML))
+	content := sanitize.SanitizeRichContentWithoutTags(strings.TrimSpace(req.ContentHTML))
 	if strings.Count(content, "<img") > newspaperMaxImages || strings.Count(content, "data-embed=") > newspaperMaxEmbeds {
 		return "", "", "", "", errors.New("图片/引用数量过多")
 	}

@@ -81,7 +81,7 @@ func normalizeCharacterPayload(in *models.CharacterSheetPayload, strict bool) st
 	if len(in.DescriptionHTML) > characterMaxDescBytes {
 		return "角色描述过长"
 	}
-	in.DescriptionHTML = sanitize.SanitizeRichContent(in.DescriptionHTML)
+	in.DescriptionHTML = sanitize.SanitizeRichContentWithoutTags(in.DescriptionHTML)
 	if strings.Count(in.DescriptionHTML, "<img") > characterMaxDescImages {
 		return "角色描述里的图片不能超过 20 张"
 	}

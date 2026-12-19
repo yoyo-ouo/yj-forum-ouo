@@ -63,6 +63,27 @@ func TestValidateWorldContent(t *testing.T) {
 			wantErr: errWorldContentEmpty,
 		},
 		{
+			name:    "纯标签视为空",
+			raw:     `<p><a href="/search?k=A" data-tag="A">#A</a></p>`,
+			wantErr: errWorldContentEmpty,
+		},
+		{
+			name:    "标签+空白视为空",
+			raw:     `<p> <a href="/search?k=A" data-tag="A"><strong>#A</strong></a> <br></p>`,
+			wantErr: errWorldContentEmpty,
+		},
+		{
+			name:    "正文+标签允许",
+			raw:     `<p>正文 <a href="/search?k=A" data-tag="A">#A</a></p>`,
+			wantHas: []string{"正文"},
+		},
+		{
+			name:    "引用块内标签文本计入正文",
+			raw:     `<blockquote><a href="/search?k=A" data-tag="A">#A</a></blockquote>`,
+			wantHas: []string{"#A"},
+			wantNot: []string{"data-tag"},
+		},
+		{
 			name:    "2000 字允许",
 			raw:     `<p>` + strings.Repeat("字", 2000) + `</p>`,
 			wantHas: []string{"字"},

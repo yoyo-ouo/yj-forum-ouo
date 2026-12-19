@@ -193,7 +193,7 @@ func normalizePostTags(raw []string) ([]string, string) {
 
 // isTagValidationErr 判断错误是否为标签校验错误（调用方可返回 400）。
 func isTagValidationErr(err error) bool {
-	return errors.Is(err, database.ErrTooManyTags) || errors.Is(err, database.ErrTagNameInvalid)
+	return errors.Is(err, database.ErrTooManyTags) || errors.Is(err, database.ErrTagNameInvalid) || errors.Is(err, database.ErrTagNotFound)
 }
 
 // normalizePostTitle 标题归一化：去首尾空白，要求 1-100 字符。
@@ -221,7 +221,8 @@ func cleanPostContent(raw string, strict bool) (string, string) {
 		return "", "图片/引用数量过多"
 	}
 	hasRichMedia := strings.Contains(clean, "<img") || strings.Contains(clean, "data-embed")
-	if sanitize.StripTagsAndTrim(clean) == "" && !hasRichMedia {
+	// 纯标签（a[data-tag]）不算正文；blockquote/pre/code 内的 #标签 属于引用/代码文本，仍计入正文。
+	if sanitize.StripTagsAndTrimIgnoringTagAnchors(clean) == "" && !hasRichMedia {
 		return "", "正文不能为空"
 	}
 	return clean, ""
@@ -309,7 +310,9 @@ func (h *PostsHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
-	tags, msg := normalizePostTags(req.Tags)
+	// 标签 = 请求 tags + 正文内联标签节点（去重由 normalizePostTags 统一处理）
+	mergedTags := append(append([]string{}, req.Tags...), sanitize.ExtractTagNames(sanitizedContent)...)
+	tags, msg := normalizePostTags(mergedTags)
 	if msg != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return

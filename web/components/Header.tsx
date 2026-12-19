@@ -5,8 +5,8 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useStore } from "@/lib/store";
-import { miscApi } from "@/lib/api";
-import { apiUrl } from "@/lib/api-base";
+import { miscApi, apiErrorMessage } from "@/lib/api";
+import { messagesApi } from "@/lib/api/messages";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchDailyQuote, QUOTE_CHANCE } from "@/lib/daily-quote";
 import { useToast } from "./Toast";
@@ -53,6 +53,7 @@ export default function Header() {
   }, []);
   // 消息中心未读数（GET /messages/summary）：仅登录后拉取
   const [unread, setUnread] = useState<MessageUnread>({ likes: 0, comments: 0, mentions: 0, system: 0, chat: 0 });
+  const unreadErrorRef = useRef("");
   const menuRef = useRef<HTMLUListElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const searchLayerRef = useRef<HTMLDivElement>(null);
@@ -133,9 +134,9 @@ export default function Header() {
     let cancelled = false;
     const loadUnread = async () => {
       try {
-        const res = await fetch(apiUrl("/messages/summary"), { credentials: "include" });
-        const data = await res.json().catch(() => null);
-        if (cancelled || !data?.success) return;
+        const data = await messagesApi.summary();
+        if (cancelled) return;
+        unreadErrorRef.current = "";
         setUnread({
           likes: Number(data.likes) || 0,
           comments: Number(data.comments) || 0,
@@ -143,8 +144,14 @@ export default function Header() {
           system: Number(data.system) || 0,
           chat: Number(data.chat) || 0,
         });
-      } catch {
-        // 未读数失败不影响导航
+      } catch (err) {
+        if (cancelled) return;
+        // 未读数失败不影响导航，但需要把接口错误（含 50302 暂不可用等）反馈给用户
+        const msg = apiErrorMessage(err, "未读数加载失败");
+        if (unreadErrorRef.current !== msg) {
+          unreadErrorRef.current = msg;
+          toast(msg, "error");
+        }
       }
     };
     loadUnread();
@@ -160,7 +167,7 @@ export default function Header() {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("ouo:messages-read", onMessagesRead);
     };
-  }, [user, pathname]);
+  }, [user, pathname, toast]);
 
   // 消息中心提及通知 → 打开世界频道并定位到对应消息
   useEffect(() => {

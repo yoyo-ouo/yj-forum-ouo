@@ -463,6 +463,8 @@ func TestWorldCreateMessageHTTPTagsAndReply(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
+	// 世界频道仅可引用已有标签：预先建好测试用标签。
+	ensureHandlerTestTags(t, db, "日常", "求助", "回复")
 
 	// 正常发布：标签去重/去 # 后写入，响应非 nil tags。
 	rec := post(token, `{"content_html":"<p>带标签消息</p>","tags":["#日常"," 求助 ","日常",""]}`)

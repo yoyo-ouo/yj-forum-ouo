@@ -181,7 +181,7 @@ html.night-mode .home-layout {
     line-height: 1;
 }
 
-/* 首页专用标题行（home-section-head--home）：左「查看全部」；右「描述 → 标题 → 图标」 */
+/* 首页专用标题行（home-section-head--home）：左「查看全部」；右「描述 → 标题」 */
 .home-section-head--home .home-section-right {
     display: flex;
     align-items: center;
@@ -192,13 +192,6 @@ html.night-mode .home-layout {
 .home-section-head--home .home-section-title {
     display: inline-block;
     margin: 0;
-}
-
-.home-section-head--home .home-section-icon {
-    color: var(--color-accent-text);
-    font-size: 17px;
-    line-height: 1;
-    align-self: center;
 }
 
 /* 卡片列表：每行一列，卡片间无间距、无圆角，贴在一起 */

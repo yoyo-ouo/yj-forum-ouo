@@ -29,7 +29,8 @@
 - `disabled` → HTTP `503`，`Cache-Control: no-store`，JSON：
   `{ "success": false, "code": 50302, "message": "该功能暂不可用" }`；
 - `code` 必须为**数字**（前端按 `typeof payload.code === 'number'` 识别，区别于旧的字符串错误码）；
-- 进程内缓存 5 秒（管理端保存后最多 5 秒生效），过期瞬间串行刷新避免击穿 DB；
+- 生效方式：管理端保存后执行 `SELECT pg_notify('feature_availability_changed', '')`，论坛进程通过 `LISTEN feature_availability_changed` 立即清空进程内缓存（同时写入 `cache_invalidations(scope=site_config,key=feature_availability)` 供 1s 队列消费兜底）；缓存 TTL 保留 5 秒作为最终兜底；过期瞬间串行刷新避免击穿 DB；
+- 前端不可用文案：按响应体数字 `code` 区分，`50301` → 「该功能正在维护中，请稍后再试」；`50302` → 「该功能暂不可用」；
 - 配置缺失（`pgx.ErrNoRows`）、DB 异常、JSON 非法、`db == nil` 时一律 fail-open（全部放行，不阻断业务）；
 - 加载失败不永久缓存，TTL 到期后重试。
 

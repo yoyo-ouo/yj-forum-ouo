@@ -18,6 +18,7 @@ import BackButton from "@/components/ui/BackButton";
 import OpenInAppButton from "@/components/OpenInAppButton";
 import FeatureUnavailable from "@/components/ui/FeatureUnavailable";
 import { postApi, Comment, apiErrorMessage, type Post } from "@/lib/api";
+import { hasInlineTags } from "@/lib/tags";
 import { useStore } from "@/lib/store";
 import { formatTime, isScheduledPost } from "@/lib/constants";
 
@@ -264,6 +265,8 @@ export default function PostDetailPage() {
 
   const mainCount = comments.filter((c) => !c.parent_id).length;
   const postTags = (post.tags || []).filter((t) => t && t.name);
+  // 新版标签在正文内联展示；旧数据（正文无内联标签）仍展示元数据标签行
+  const hasInlinePostTags = hasInlineTags(post.content);
 
   const sharePost = async () => {
     const url = window.location.href;
@@ -299,7 +302,7 @@ export default function PostDetailPage() {
             )}
           </div>
           <h1 className="post-title">{post.title}</h1>
-          {postTags.length > 0 ? (
+          {!hasInlinePostTags && postTags.length > 0 ? (
             <div className="post-card-tags post-detail-tags" style={{ margin: "8px 0 4px" }}>
               {postTags.map((t) => (
                 <span key={t.id ?? t.name} className="post-card-tag">
