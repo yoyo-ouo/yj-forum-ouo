@@ -60,7 +60,7 @@
 }
 
 .article-meta-author:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .article-meta-participants {
@@ -91,7 +91,7 @@
 }
 
 .article-participant:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .article-content {
@@ -109,7 +109,7 @@
 .article-content h2 {
     margin: 22px 0 12px;
     padding-left: 10px;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     font-size: 19px;
     font-weight: 400;
     color: var(--color-text-secondary);
@@ -175,10 +175,10 @@
 }
 
 .article-toc-item:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .article-toc-item.active {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 

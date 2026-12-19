@@ -60,7 +60,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
         }}
       >
         <span className={`msg-item-avatar msg-system-icon${isChangelog ? " is-changelog" : ""}`} aria-hidden="true">
-          <i className={`fa ${isChangelog ? "fa-rocket" : "fa-bullhorn"}`}></i>
+          <i className={`fa ${isChangelog ? "fa-rocket" : "fa-bullhorn"}`} aria-hidden="true"></i>
         </span>
         <div className="msg-item-main">
           <div className="msg-item-head">
@@ -68,7 +68,12 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
             {isChangelog && <span className="msg-kind msg-kind-version">版本更新</span>}
             {showKind && <span className="msg-kind">{KIND_LABEL.system}</span>}
             <span className="msg-item-time">{timeAgo(item.system.created_at)}</span>
-            {unread && <span className="msg-item-dot" aria-label="未读" />}
+            {unread && (
+              <>
+                <span className="msg-item-dot" aria-hidden="true" />
+                <span className="sr-only">未读</span>
+              </>
+            )}
           </div>
           {item.system.body_html && <RichContent content={item.system.body_html} className="msg-item-body msg-rich" />}
         </div>
@@ -99,7 +104,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
       <button
         type="button"
         className={`msg-item${unread ? " is-unread" : ""} is-link`}
-        aria-label={`${m.actor_name || "匿名"} ${action}${m.post_title ? `：${m.post_title}` : ""}`}
+        aria-label={`${unread ? "未读，" : ""}${showKind ? "提及，" : ""}${m.actor_name || "匿名"} ${action}${m.post_title ? `：${m.post_title}` : ""}`}
         onClick={open}
       >
         <span className="msg-item-avatar">
@@ -111,7 +116,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
             {showKind && <span className="msg-kind">{KIND_LABEL.mention}</span>}
             <span className="msg-item-action">{action}</span>
             <span className="msg-item-time">{timeAgo(item.created_at)}</span>
-            {unread && <span className="msg-item-dot" aria-label="未读" />}
+            {unread && <span className="msg-item-dot" aria-hidden="true" />}
           </span>
           {m.post_title && <span className="msg-item-title">{m.post_title}</span>}
           {m.excerpt && <span className="msg-item-excerpt">{m.excerpt}</span>}
@@ -149,7 +154,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
     <button
       type="button"
       className={`msg-item${unread ? " is-unread" : ""}${href ? " is-link" : ""}`}
-      aria-label={`${actor.name} ${action}${postTitle ? `：${postTitle}` : ""}`}
+      aria-label={`${unread ? "未读，" : ""}${showKind ? `${KIND_LABEL[item.kind]}，` : ""}${actor.name} ${action}${postTitle ? `：${postTitle}` : ""}`}
       onClick={() => {
         if (href) router.push(href);
       }}
@@ -164,7 +169,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
           {showKind && <span className="msg-kind">{KIND_LABEL[item.kind]}</span>}
           <span className="msg-item-action">{action}</span>
           <span className="msg-item-time">{timeAgo(item.created_at)}</span>
-          {unread && <span className="msg-item-dot" aria-label="未读" />}
+          {unread && <span className="msg-item-dot" aria-hidden="true" />}
         </span>
         {postTitle && <span className="msg-item-title">{postTitle}</span>}
         {excerpt && <span className="msg-item-excerpt">{excerpt}</span>}

@@ -1,6 +1,10 @@
 /* 删帖按钮 */
 .post-delete-btn {
-    color: #ef4444;
+    color: #B91C1C;
+}
+
+.night-mode .post-delete-btn {
+    color: #FCA5A5;
 }
 
 .post-delete-btn:hover {
@@ -55,7 +59,7 @@
 /* 发帖合规须知 */
 .post-compliance-notice {
     background: var(--color-bg-item-hover);
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     border-radius: 8px;
     padding: 14px 18px;
     margin-bottom: 20px;
@@ -72,7 +76,7 @@
 }
 
 .post-compliance-header i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .post-compliance-list {
@@ -107,7 +111,6 @@
     border-radius: 10px;
     color: var(--color-text-primary);
     font-size: 15px;
-    outline: none;
     transition: all 0.2s ease;
     font-family: inherit;
 }
@@ -153,8 +156,12 @@
     border: 1px solid rgba(245, 158, 11, 0.3);
     border-radius: 8px;
     font-size: 12px;
-    color: #f59e0b;
+    color: #B45309;
     margin-bottom: 10px;
+}
+
+.night-mode .form-editor-warning {
+    color: #FBBF24;
 }
 
 .form-editor-toolbar {
@@ -247,7 +254,6 @@
     color: var(--color-text-primary);
     font-size: 15px;
     line-height: 1.7;
-    outline: none;
     transition: border-color 0.2s ease;
 }
 
@@ -275,7 +281,6 @@
     line-height: 1.7;
     font-family: monospace;
     resize: vertical;
-    outline: none;
     box-sizing: border-box;
 }
 
@@ -458,6 +463,16 @@
     text-decoration: underline;
 }
 
+/* 发帖页错误提示：原 #ef4444 在浅底对比度不足（≈3.4:1），改用与草稿错误一致的深红（≈6.5:1） */
+.post-create-error {
+    color: #b91c1c;
+    margin: 12px 0 0;
+}
+
+.night-mode .post-create-error {
+    color: #f87171;
+}
+
 .post-draft-discard {
     margin-left: auto;
     display: inline-flex;
@@ -497,8 +512,12 @@
 
 .post-draft-error-card > i {
     font-size: 34px;
-    color: #ef4444;
+    color: #B91C1C;
     margin-bottom: 10px;
+}
+
+.night-mode .post-draft-error-card > i {
+    color: #FCA5A5;
 }
 
 .post-draft-error-card p {

@@ -36,7 +36,9 @@ export default function NewspaperPage() {
   }, []);
 
   useEffect(() => {
-    void load(1, false);
+    // 延后一个 tick 发起请求，避免在 effect 内同步更新加载态
+    const t = window.setTimeout(() => void load(1, false), 0);
+    return () => window.clearTimeout(t);
   }, [load]);
 
   return (
@@ -51,12 +53,12 @@ export default function NewspaperPage() {
         <span className="np-pill">月刊 · 每期收录多篇投稿</span>
         <span className="np-spacer" />
         <Link className="np-btn" href="/newspaper/submit">
-          <i className="fa fa-pencil" /> 我要投稿
+          <i className="fa fa-pencil" aria-hidden="true" /> 我要投稿
         </Link>
       </div>
 
       {error && issues.length === 0 ? (
-        <div className="np-empty">
+        <div className="np-empty" role="alert">
           {error}{" "}
           <button type="button" className="np-btn" onClick={() => void load(1, false)}>
             重试
@@ -90,7 +92,7 @@ export default function NewspaperPage() {
 
       {/* 加载更多失败：保留已加载列表，仅在底部提示并提供重试 */}
       {error && issues.length > 0 && (
-        <div className="np-note" role="status" style={{ textAlign: "center" }}>
+        <div className="np-note" role="alert" style={{ textAlign: "center" }}>
           {error}{" "}
           <button type="button" className="np-btn" onClick={() => void load(page + 1, true)}>
             重试
@@ -98,7 +100,7 @@ export default function NewspaperPage() {
         </div>
       )}
 
-      {loading && <div className="np-empty">加载中…</div>}
+      {loading && <div className="np-empty" role="status">加载中…</div>}
       {hasMore && !loading && !error && (
         <div style={{ textAlign: "center", marginTop: 22 }}>
           <button type="button" className="np-btn" onClick={() => void load(page + 1, true)}>

@@ -13,9 +13,15 @@ export default function FeedbackSubmitPage() {
   const [detail, setDetail] = useState("");
   const [steps, setSteps] = useState("");
   const [contact, setContact] = useState("");
+  // 字段级错误（与输入框 aria-describedby 关联）与提交级错误
+  const [titleError, setTitleError] = useState("");
+  const [detailError, setDetailError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const altchaRef = useRef<AltchaWidgetHandle>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLTextAreaElement>(null);
 
   const prepareAltcha = async (): Promise<string | undefined | null> => {
     const widget = altchaRef.current;
@@ -25,14 +31,24 @@ export default function FeedbackSubmitPage() {
   };
 
   const submit = async () => {
-    if (!title.trim() || !detail.trim()) {
+    const nextTitleError = title.trim() ? "" : "请填写标题";
+    const nextDetailError = detail.trim() ? "" : "请填写详细描述";
+    setTitleError(nextTitleError);
+    setDetailError(nextDetailError);
+    setSubmitError("");
+    if (nextTitleError || nextDetailError) {
       toast("请填写标题与详细描述", "warning");
+      // 聚焦首个未填写的必填项，读屏会同时朗读其错误提示
+      if (nextTitleError) titleRef.current?.focus();
+      else detailRef.current?.focus();
       return;
     }
     setSubmitting(true);
     const altcha = await prepareAltcha();
     if (altcha === null) {
-      toast("请先完成人机验证", "warning");
+      const msg = "请先完成人机验证";
+      setSubmitError(msg);
+      toast(msg, "warning");
       setSubmitting(false);
       return;
     }
@@ -47,7 +63,9 @@ export default function FeedbackSubmitPage() {
       altchaRef.current?.reset();
       setDone(true);
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "提交失败，请稍后重试", "error");
+      const msg = e instanceof ApiException ? e.message : "提交失败，请稍后重试";
+      setSubmitError(msg);
+      toast(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -57,7 +75,7 @@ export default function FeedbackSubmitPage() {
     return (
       <div className="forum-container feedback-submit-page">
         <div className="feedback-success">
-          <i className="fa fa-check-circle feedback-success-icon"></i>
+          <i className="fa fa-check-circle feedback-success-icon" aria-hidden="true"></i>
           <h1 className="feedback-success-title">提交成功，感谢反馈！</h1>
           <p className="feedback-success-text">我们会尽快查看处理，处理进度会公开展示在反馈中心。</p>
           <div className="feedback-success-actions">
@@ -70,6 +88,9 @@ export default function FeedbackSubmitPage() {
                 setDetail("");
                 setSteps("");
                 setContact("");
+                setTitleError("");
+                setDetailError("");
+                setSubmitError("");
                 setDone(false);
               }}
             >
@@ -90,29 +111,57 @@ export default function FeedbackSubmitPage() {
 
       <div className="feedback-form">
         <label className="feedback-form-label" htmlFor="feedback-title">
-          标题 <span className="feedback-required">*</span>
+          标题 <span className="feedback-required" aria-hidden="true">*</span>
+          <span className="sr-only">（必填）</span>
         </label>
         <input
           id="feedback-title"
+          ref={titleRef}
           className="feedback-form-input"
           placeholder="一句话描述问题或建议"
           maxLength={200}
+          required
+          aria-required="true"
+          aria-invalid={titleError ? true : undefined}
+          aria-describedby={titleError ? "feedback-title-error" : undefined}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (titleError) setTitleError("");
+          }}
         />
+        {titleError && (
+          <p className="feedback-form-error" id="feedback-title-error" role="alert">
+            {titleError}
+          </p>
+        )}
 
         <label className="feedback-form-label" htmlFor="feedback-detail">
-          详细描述 <span className="feedback-required">*</span>
+          详细描述 <span className="feedback-required" aria-hidden="true">*</span>
+          <span className="sr-only">（必填）</span>
         </label>
         <textarea
           id="feedback-detail"
+          ref={detailRef}
           className="feedback-form-input feedback-form-textarea"
           placeholder="请尽量描述清楚：你期望的结果与实际发生的情况"
           rows={6}
           maxLength={5000}
+          required
+          aria-required="true"
+          aria-invalid={detailError ? true : undefined}
+          aria-describedby={detailError ? "feedback-detail-error" : undefined}
           value={detail}
-          onChange={(e) => setDetail(e.target.value)}
+          onChange={(e) => {
+            setDetail(e.target.value);
+            if (detailError) setDetailError("");
+          }}
         />
+        {detailError && (
+          <p className="feedback-form-error" id="feedback-detail-error" role="alert">
+            {detailError}
+          </p>
+        )}
 
         <label className="feedback-form-label" htmlFor="feedback-steps">
           复现步骤 <span className="feedback-form-optional">（选填）</span>
@@ -140,7 +189,19 @@ export default function FeedbackSubmitPage() {
         />
 
         <AltchaWidget ref={altchaRef} onError={(message) => toast(message, "warning")} />
-        <button className="feedback-submit-btn" type="button" disabled={submitting} onClick={submit}>
+        {submitError && (
+          <p className="feedback-form-error feedback-submit-error" id="feedback-submit-error" role="alert">
+            {submitError}
+          </p>
+        )}
+        <button
+          className="feedback-submit-btn"
+          type="button"
+          disabled={submitting}
+          aria-busy={submitting}
+          aria-describedby={submitError ? "feedback-submit-error" : undefined}
+          onClick={submit}
+        >
           {submitting ? "提交中..." : "提交反馈"}
         </button>
       </div>

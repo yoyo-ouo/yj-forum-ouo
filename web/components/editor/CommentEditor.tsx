@@ -6,7 +6,7 @@
 // - Ctrl/Cmd+Enter 提交；纯文本上限默认 500（可通过 maxChars 覆盖；纯图片 / 纯引用卡片视为有效）
 // - 紧凑尺寸（.comment-editor-*），评论以 HTML 存储（服务端统一净化）
 
-import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useId, useRef, useState } from "react";
 import Placeholder from "@tiptap/extension-placeholder";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -180,6 +180,8 @@ export default function CommentEditor({
 }) {
   const { toast } = useToast();
   const { userId } = useStore();
+  const emojiPanelId = useId();
+  const linkTitleId = useId();
   const [showEmoji, setShowEmoji] = useState(false);
   const [emojiCat, setEmojiCat] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -228,7 +230,13 @@ export default function CommentEditor({
     ],
     content: value,
     editorProps: {
-      attributes: { class: "comment-editor-body" },
+      // 可访问名称：优先取 placeholder（随场景变化），否则回退固定「评论内容」；TipTap 的 contenteditable 默认无名称
+      attributes: {
+        class: "comment-editor-body",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": placeholder || "评论内容",
+      },
       handleKeyDown: (_view, event) => {
         // Ctrl/Cmd+Enter 提交（普通 Enter 仍为换行）
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -361,7 +369,8 @@ export default function CommentEditor({
     setUploading(true);
     try {
       const r = await mediaApi.upload(file, uploadScene);
-      editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}` }).run();
+      // 带上 alt 属性（空串 = 装饰性图片），避免生成无 alt 的 img
+      editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}`, alt: "" }).run();
     } catch (err) {
       toast(err instanceof ApiException ? err.message : "图片上传失败", "error");
     } finally {
@@ -424,46 +433,77 @@ export default function CommentEditor({
             type="button"
             className={`editor-tool ${st.bold ? "active" : ""}`}
             title="加粗"
+            aria-label="加粗"
+            aria-pressed={st.bold}
             onClick={() => editor.chain().focus().toggleBold().run()}
           >
-            <i className="fa fa-bold"></i>
+            <i className="fa fa-bold" aria-hidden="true"></i>
           </button>
           <button
             type="button"
             className={`editor-tool ${st.italic ? "active" : ""}`}
             title="斜体"
+            aria-label="斜体"
+            aria-pressed={st.italic}
             onClick={() => editor.chain().focus().toggleItalic().run()}
           >
-            <i className="fa fa-italic"></i>
+            <i className="fa fa-italic" aria-hidden="true"></i>
           </button>
           <button
             type="button"
             className={`editor-tool ${st.strike ? "active" : ""}`}
             title="删除线"
+            aria-label="删除线"
+            aria-pressed={st.strike}
             onClick={() => editor.chain().focus().toggleStrike().run()}
           >
-            <i className="fa fa-strikethrough"></i>
+            <i className="fa fa-strikethrough" aria-hidden="true"></i>
           </button>
-          <button type="button" className={`editor-tool ${st.link ? "active" : ""}`} title="插入链接" onClick={openLinkModal}>
-            <i className="fa fa-link"></i>
+          <button
+            type="button"
+            className={`editor-tool ${st.link ? "active" : ""}`}
+            title="插入链接"
+            aria-label="插入链接"
+            aria-haspopup="dialog"
+            aria-expanded={linkOpen}
+            onClick={openLinkModal}
+          >
+            <i className="fa fa-link" aria-hidden="true"></i>
           </button>
-          <button type="button" className="editor-tool" title="插入图片" disabled={uploading} onClick={pickFile}>
-            <i className={uploading ? "fa fa-spinner fa-spin" : "fa fa-picture-o"}></i>
+          <button
+            type="button"
+            className="editor-tool"
+            title="插入图片"
+            aria-label={uploading ? "正在上传图片" : "插入图片"}
+            aria-busy={uploading || undefined}
+            disabled={uploading}
+            onClick={pickFile}
+          >
+            <i className={uploading ? "fa fa-spinner fa-spin" : "fa fa-picture-o"} aria-hidden="true"></i>
           </button>
           <div className="comment-emoji-wrap" ref={emojiWrapRef}>
             <button
               type="button"
               className={`editor-tool ${showEmoji ? "active" : ""}`}
               title="表情"
+              aria-label="表情"
+              aria-pressed={showEmoji}
+              aria-controls={showEmoji ? emojiPanelId : undefined}
               onClick={() => setShowEmoji((v) => !v)}
             >
-              <i className="fa fa-smile-o"></i>
+              <i className="fa fa-smile-o" aria-hidden="true"></i>
             </button>
             {showEmoji && (
-              <div className="comment-emoji-panel">
+              <div className="comment-emoji-panel" id={emojiPanelId} role="group" aria-label="表情面板">
                 <div className="comment-emoji-grid">
                   {EMOJI_CATEGORIES[emojiCat].emojis.map((e) => (
-                    <button type="button" className="comment-emoji-item" key={e} onClick={() => insertEmoji(e)}>
+                    <button
+                      type="button"
+                      className="comment-emoji-item"
+                      key={e}
+                      aria-label={`插入表情 ${e}`}
+                      onClick={() => insertEmoji(e)}
+                    >
                       {e}
                     </button>
                   ))}
@@ -474,10 +514,11 @@ export default function CommentEditor({
                       type="button"
                       className={`comment-emoji-tab ${i === emojiCat ? "active" : ""}`}
                       key={c.name}
+                      aria-pressed={i === emojiCat}
                       onClick={() => setEmojiCat(i)}
                       title={c.name}
                     >
-                      <span className="comment-emoji-tab-icon">{c.icon}</span>
+                      <span className="comment-emoji-tab-icon" aria-hidden="true">{c.icon}</span>
                       <span className="comment-emoji-tab-label">{c.name}</span>
                     </button>
                   ))}
@@ -493,12 +534,12 @@ export default function CommentEditor({
               aria-label="提及用户"
               onClick={() => editor.chain().focus().insertContent("@").run()}
             >
-              <i className="fa fa-at"></i>
+              <i className="fa fa-at" aria-hidden="true"></i>
             </button>
           )}
           {allowQuotePicker && (
             <>
-              <span className="editor-sep"></span>
+              <span className="editor-sep" aria-hidden="true"></span>
               <button
                 type="button"
                 className="editor-tool"
@@ -506,7 +547,7 @@ export default function CommentEditor({
                 aria-label="插入引用"
                 onClick={() => setPickerKind("user")}
               >
-                <i className="fa fa-quote-left"></i>
+                <i className="fa fa-quote-left" aria-hidden="true"></i>
               </button>
             </>
           )}
@@ -519,13 +560,14 @@ export default function CommentEditor({
 
       {/* 图片宽度条（选中图片时）：与发帖端一致的 25/50/75/100% + 自定义 40-2400px + 还原 */}
       {st.isImage && (
-        <div className="rich-editor-option-bar comment-editor-option-bar">
+        <div className="rich-editor-option-bar comment-editor-option-bar" role="group" aria-label="图片宽度">
           <span className="rich-editor-option-label">图片宽度</span>
           {[25, 50, 75, 100].map((pct) => (
             <button
               key={pct}
               type="button"
               className={`rich-editor-option-btn ${st.imageWidthPct === pct ? "active" : ""}`}
+              aria-pressed={st.imageWidthPct === pct}
               onClick={() => {
                 setWidthDraft(null);
                 applyImagePercent(pct);
@@ -538,6 +580,7 @@ export default function CommentEditor({
           <input
             type="number"
             className="rich-editor-number"
+            aria-label="自定义图片宽度（像素）"
             min={MIN_IMAGE_WIDTH}
             max={MAX_IMAGE_WIDTH}
             step={20}
@@ -573,7 +616,13 @@ export default function CommentEditor({
 
       <div className="comment-editor-actions">
         <span className="comment-editor-hint">Ctrl/⌘+Enter 发送</span>
-        <button className="comment-send-btn" onClick={trySubmit} disabled={uploading || submitting || verifying}>
+        <button
+          type="button"
+          className="comment-send-btn"
+          onClick={trySubmit}
+          disabled={uploading || submitting || verifying}
+          aria-busy={submitting || verifying || undefined}
+        >
           {verifying ? "验证中..." : submitting ? "发送中..." : "发送"}
         </button>
       </div>
@@ -595,13 +644,14 @@ export default function CommentEditor({
 
       {/* 链接 URL 输入（留空移除） */}
       {linkOpen && (
-        <Modal open onClose={() => setLinkOpen(false)} cardStyle={{ maxWidth: 420 }}>
-          <h3 className="donate-title">
-            <i className="fa fa-link"></i> 插入链接
+        <Modal open onClose={() => setLinkOpen(false)} cardStyle={{ maxWidth: 420 }} labelledBy={linkTitleId}>
+          <h3 id={linkTitleId} className="donate-title">
+            <i className="fa fa-link" aria-hidden="true"></i> 插入链接
           </h3>
           <input
             className="form-input"
             type="text"
+            aria-label="链接地址"
             value={linkUrl}
             placeholder="https://example.com（留空并应用可移除链接）"
             autoFocus
@@ -614,10 +664,10 @@ export default function CommentEditor({
             }}
           />
           <div className="report-actions">
-            <button className="report-cancel" onClick={() => setLinkOpen(false)}>
+            <button type="button" className="report-cancel" onClick={() => setLinkOpen(false)}>
               取消
             </button>
-            <button className="report-submit" onClick={applyLink}>
+            <button type="button" className="report-submit" onClick={applyLink}>
               应用
             </button>
           </div>

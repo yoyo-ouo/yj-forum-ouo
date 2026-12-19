@@ -91,6 +91,8 @@ export default function ImageEditModal({ file, mode, busy, onConfirm, onCancel }
   const [exporting, setExporting] = useState(false);
   const [dragging, setDragging] = useState(false);
   const zoomInputId = useId();
+  const titleId = useId();
+  const subtitleId = useId();
   const isClient = useIsClient();
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -472,12 +474,14 @@ export default function ImageEditModal({ file, mode, busy, onConfirm, onCancel }
       cardClassName="ie-card"
       closeClassName="ie-close"
       lockScroll
+      labelledBy={titleId}
+      describedBy={subtitleId}
     >
-      <h3 className="ie-title">
+      <h3 className="ie-title" id={titleId}>
         <i className={`fa ${mode === "avatar" ? "fa-user-circle" : "fa-image"}`} aria-hidden="true"></i>
         {mode === "avatar" ? "编辑头像" : "编辑图片"}
       </h3>
-      <p className="ie-subtitle">拖动图片调整位置，滚轮或滑杆缩放，确认后上传裁剪结果。</p>
+      <p className="ie-subtitle" id={subtitleId}>拖动图片调整位置，滚轮或滑杆缩放，确认后上传裁剪结果。</p>
 
       <div className="ie-body">
         <div

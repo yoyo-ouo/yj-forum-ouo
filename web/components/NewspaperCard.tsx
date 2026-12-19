@@ -14,7 +14,7 @@ export default function NewspaperCard({ issue }: { issue: NewspaperIssueSummary 
         {cover ? (
           <img src={cover} alt={`${issue.title} 封面`} loading="lazy" />
         ) : (
-          <i className="fa fa-newspaper-o"></i>
+          <i className="fa fa-newspaper-o" aria-hidden="true"></i>
         )}
       </div>
       <div className="news-card-body">
@@ -26,7 +26,7 @@ export default function NewspaperCard({ issue }: { issue: NewspaperIssueSummary 
         {issue.summary && <p className="news-card-summary">{issue.summary}</p>}
         <div className="news-card-footer">
           <span>
-            <i className="fa fa-file-text-o"></i> {issue.item_count} 篇稿件
+            <i className="fa fa-file-text-o" aria-hidden="true"></i> {issue.item_count} 篇稿件
           </span>
           {issue.editor_name && <span>主编 {issue.editor_name}</span>}
         </div>

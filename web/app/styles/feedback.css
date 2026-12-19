@@ -2,6 +2,27 @@
 
 .feedback-page {
     max-width: 1000px;
+    /* 四态色：浅底文字对比度 ≥ 4.5:1（保持橙/蓝/绿/灰色相，改用深色） */
+    --fb-status-0: #9a4a0b; /* 未处理：深橙 */
+    --fb-status-0-bg: rgba(230, 128, 61, 0.14);
+    --fb-status-1: #1d4ed8; /* 处理中：深蓝 */
+    --fb-status-1-bg: rgba(59, 130, 246, 0.14);
+    --fb-status-2: #0f6b45; /* 已处理：深绿 */
+    --fb-status-2-bg: rgba(34, 160, 107, 0.14);
+    --fb-status-3: #4f5b66; /* 关闭：深灰 */
+    --fb-status-3-bg: rgba(138, 151, 163, 0.16);
+}
+
+/* 夜间：换成浅色变体，在深色卡片与浅底 pill 上同样 ≥ 4.5:1 */
+.night-mode .feedback-page {
+    --fb-status-0: #f0a868;
+    --fb-status-0-bg: rgba(240, 168, 104, 0.16);
+    --fb-status-1: #8fb8ff;
+    --fb-status-1-bg: rgba(143, 184, 255, 0.16);
+    --fb-status-2: #7bd8aa;
+    --fb-status-2-bg: rgba(123, 216, 170, 0.16);
+    --fb-status-3: #b4c2c0;
+    --fb-status-3-bg: rgba(180, 194, 192, 0.18);
 }
 
 /* 分隔式标题：两侧连线 + 居中文字 */
@@ -62,7 +83,7 @@
     font-size: 30px;
     font-weight: 600;
     line-height: 1;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .feedback-stat-label {
@@ -159,7 +180,55 @@
     margin-bottom: 10px;
 }
 
-/* 状态 pill：浅底深字（底色透明度由内联 hex+alpha 给出） */
+/* 列表/详情加载失败态 */
+.feedback-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 180px;
+    padding: 36px 16px;
+    border: 1px dashed var(--color-border-primary);
+    border-radius: 14px;
+    background: var(--color-bg-card);
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    text-align: center;
+}
+
+.feedback-state-text {
+    margin: 0;
+    line-height: 1.7;
+}
+
+.feedback-state-text i {
+    margin-right: 6px;
+    color: #b42318;
+}
+
+.night-mode .feedback-state-text i {
+    color: #ff9a8f;
+}
+
+.feedback-retry-btn {
+    padding: 7px 20px;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--color-accent-text);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.feedback-retry-btn:hover {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+/* 状态 pill：浅底深字（颜色取自 --fb-status-*，随主题切换） */
 .feedback-status-pill {
     display: inline-flex;
     align-items: center;
@@ -324,7 +393,27 @@
 }
 
 .feedback-required {
-    color: #ef4444;
+    color: #b42318;
+}
+
+.night-mode .feedback-required {
+    color: #ff9a8f;
+}
+
+/* 字段级/提交级错误提示（与输入框 aria-describedby 关联） */
+.feedback-form-error {
+    margin: 6px 0 0;
+    color: #b42318;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.night-mode .feedback-form-error {
+    color: #ff9a8f;
+}
+
+.feedback-submit-error {
+    margin-top: 14px;
 }
 
 .feedback-form-optional {
@@ -347,7 +436,13 @@
 }
 
 .feedback-form-input:focus {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
+}
+
+/* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
+.feedback-form-input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .feedback-form-textarea {

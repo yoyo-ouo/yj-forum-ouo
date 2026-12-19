@@ -87,11 +87,11 @@ export default function ArticlePage() {
   if (failed) {
     return (
       <div className="article-page">
-        <div className="guild-empty">
-          <i className="fa fa-book"></i>
+        <div className="guild-empty" role="alert">
+          <i className="fa fa-book" aria-hidden="true"></i>
           <p className="guild-empty-title">文章不存在</p>
           <Link className="guild-empty-link" href="/forum">
-            前往论坛广场 <i className="fa fa-arrow-right"></i>
+            前往论坛广场 <i className="fa fa-arrow-right" aria-hidden="true"></i>
           </Link>
         </div>
       </div>
@@ -124,17 +124,17 @@ export default function ArticlePage() {
                 href={`/huiguan/${article.guild_slug}`}
                 style={{ background: theme, color: contrastText(theme) }}
               >
-                <i className="fa fa-home"></i> {article.guild_name}
+                <i className="fa fa-home" aria-hidden="true"></i> {article.guild_name}
               </Link>
             )}
             {article.author && (
               <Link className="article-meta-item article-meta-author" href={`/users/${article.author.id}`}>
-                <i className="fa fa-pencil"></i> {article.author.name}
+                <i className="fa fa-pencil" aria-hidden="true"></i> {article.author.name}
               </Link>
             )}
             {article.participants.length > 0 && (
               <span className="article-meta-participants">
-                <i className="fa fa-users"></i> 参与：
+                <i className="fa fa-users" aria-hidden="true"></i> 参与：
                 {article.participants.map((p) => (
                   <Link key={p.user_id} className="article-participant" href={`/users/${p.user_id}`} title={p.user_name}>
                     <UserAvatar src={p.avatar} />
@@ -144,13 +144,13 @@ export default function ArticlePage() {
               </span>
             )}
             <span className="article-meta-item">
-              <i className="fa fa-clock-o"></i> 创建 {formatTime(article.created_at)}
+              <i className="fa fa-clock-o" aria-hidden="true"></i> 创建 {formatTime(article.created_at)}
             </span>
             <span className="article-meta-item">
-              <i className="fa fa-refresh"></i> 更新 {formatTime(article.updated_at)}
+              <i className="fa fa-refresh" aria-hidden="true"></i> 更新 {formatTime(article.updated_at)}
             </span>
             <span className="article-meta-item">
-              <i className="fa fa-eye"></i> {article.views || 0}
+              <i className="fa fa-eye" aria-hidden="true"></i> {article.views || 0}
             </span>
           </div>
 
@@ -167,7 +167,7 @@ export default function ArticlePage() {
         {toc.length > 0 && (
           <nav className="article-toc" aria-label="章节导航">
             <div className="article-toc-title">
-              <i className="fa fa-list-ul"></i> 章节
+              <i className="fa fa-list-ul" aria-hidden="true"></i> 章节
             </div>
             <ul className="article-toc-list">
               {toc.map((t) => (
@@ -175,7 +175,9 @@ export default function ArticlePage() {
                   <button
                     className={`article-toc-item ${activeId === t.id ? "active theme-ink" : ""}`}
                     style={activeId === t.id ? { ...inkStyle, borderColor: ink } : undefined}
+                    aria-current={activeId === t.id ? "true" : undefined}
                     onClick={() => jumpTo(t.id)}
+                    type="button"
                   >
                     {t.text}
                   </button>

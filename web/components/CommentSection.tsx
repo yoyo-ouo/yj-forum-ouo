@@ -56,18 +56,28 @@ function CommentItem({
         </div>
         <div className="comment-footer">
           <button
+            type="button"
             className={`comment-like comment-like-btn ${c.liked_by_me ? "liked" : ""}`}
-            title="点赞"
+            title={c.liked_by_me ? "取消点赞" : "点赞"}
+            aria-pressed={!!c.liked_by_me}
+            aria-label={c.liked_by_me ? `取消点赞，${c.likes || 0} 次` : `点赞，${c.likes || 0} 次`}
             onClick={() => onLike(c)}
           >
-            <i className={`fa ${c.liked_by_me ? "fa-thumbs-up" : "fa-thumbs-o-up"}`}></i> {c.likes || 0}
+            <i className={`fa ${c.liked_by_me ? "fa-thumbs-up" : "fa-thumbs-o-up"}`} aria-hidden="true"></i> {c.likes || 0}
           </button>
-          <button className="comment-reply-btn" data-comment-id={c.id} data-user-name={c.user_name} onClick={() => onReply(c)}>
-            <i className="fa fa-reply"></i> 回复
+          <button
+            type="button"
+            className="comment-reply-btn"
+            data-comment-id={c.id}
+            data-user-name={c.user_name}
+            aria-label={`回复 ${c.user_name || "匿名"}`}
+            onClick={() => onReply(c)}
+          >
+            <i className="fa fa-reply" aria-hidden="true"></i> 回复
           </button>
           {canDelete && (
-            <button className="comment-delete-btn" title="删除" onClick={() => onDelete(c.id)}>
-              <i className="fa fa-trash-o"></i>
+            <button type="button" className="comment-delete-btn" title="删除" aria-label="删除评论" onClick={() => onDelete(c.id)}>
+              <i className="fa fa-trash-o" aria-hidden="true"></i>
             </button>
           )}
         </div>
@@ -125,6 +135,8 @@ export default function CommentSection({
   loadingMore = false,
   onLoadMore,
   canWrite = true,
+  error = "",
+  onRetry,
 }: {
   comments: Comment[];
   userId: string | null;
@@ -148,6 +160,10 @@ export default function CommentSection({
   onLoadMore?: () => void;
   /** 是否允许写入评论（需服务端已验证的登录态；不能只信 user_id Cookie） */
   canWrite?: boolean;
+  /** 评论加载失败信息（有值时展示错误与重试，不显示“暂无评论”） */
+  error?: string;
+  /** 点击“重试”重新拉取评论 */
+  onRetry?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -203,7 +219,7 @@ export default function CommentSection({
               <span>
                 回复 <b className="Username">{replyTo.name}</b>
               </span>
-              <button onClick={() => setReplyTo(null)}><i className="fa fa-times"></i></button>
+              <button type="button" aria-label="取消回复" onClick={() => setReplyTo(null)}><i className="fa fa-times" aria-hidden="true"></i></button>
             </div>
           )}
           <CommentEditor
@@ -219,7 +235,7 @@ export default function CommentSection({
         </div>
       ) : (
         <div className="comment-login-gate">
-          <i className="fa fa-lock"></i>
+          <i className="fa fa-lock" aria-hidden="true"></i>
           <span>登录后即可参与评论</span>
           <Link href="/auth" className="comment-login-btn">去登录</Link>
         </div>
@@ -238,6 +254,15 @@ export default function CommentSection({
               </div>
             ))}
           </div>
+        ) : error && comments.length === 0 ? (
+          <div className="comment-error" role="alert">
+            <span>评论加载失败{error && error !== "评论加载失败" ? `：${error}` : ""}</span>
+            {onRetry && (
+              <button type="button" className="comment-retry-btn" onClick={onRetry}>
+                重试
+              </button>
+            )}
+          </div>
         ) : comments.length === 0 ? (
           <div className="comment-empty">暂无评论，快来抢沙发~</div>
         ) : (
@@ -248,6 +273,7 @@ export default function CommentSection({
             // 用户操作优先；否则锚点目标所在组默认展开
             const shown = expanded[c.id] ?? c.id === anchorRootId;
             const visibleReplies = shown ? replies : replies.slice(-2);
+            const repliesId = `comment-replies-${c.id}`;
             return (
               <div key={c.id}>
                 <CommentItem
@@ -258,7 +284,7 @@ export default function CommentSection({
                   onLike={onLike}
                 />
                 {replies.length > 0 && (
-                  <div className="comment-replies">
+                  <div className="comment-replies" id={repliesId}>
                     {visibleReplies.map((r) => (
                       <CommentItem
                         key={r.id}
@@ -273,11 +299,14 @@ export default function CommentSection({
                     ))}
                     {hiddenCount > 0 && (
                       <button
+                        type="button"
                         className="comment-replies-toggle"
                         data-parent-id={c.id}
+                        aria-expanded={shown}
+                        aria-controls={repliesId}
                         onClick={() => setExpanded((p) => ({ ...p, [c.id]: !shown }))}
                       >
-                        <i className={`fa ${shown ? "fa-chevron-up" : "fa-chevron-down"}`}></i>{" "}
+                        <i className={`fa ${shown ? "fa-chevron-up" : "fa-chevron-down"}`} aria-hidden="true"></i>{" "}
                         {shown ? "收起回复" : `展开${hiddenCount}条回复`}
                       </button>
                     )}
@@ -292,6 +321,7 @@ export default function CommentSection({
                 className="comment-load-more"
                 onClick={onLoadMore}
                 disabled={loadingMore}
+                aria-busy={loadingMore || undefined}
               >
                 {loadingMore ? "加载中…" : "加载更早的评论"}
               </button>

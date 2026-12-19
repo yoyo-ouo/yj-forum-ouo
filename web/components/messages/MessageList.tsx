@@ -9,18 +9,23 @@ import type { FeedItem, MessageType } from "./types";
 
 function MessageListSkeleton() {
   return (
-    <div className="msg-skeleton-list" aria-hidden="true">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div className="msg-skeleton-row" key={i}>
-          <span className="msg-skeleton-avatar"></span>
-          <span className="msg-skeleton-main">
-            <span className="msg-skeleton-line w60"></span>
-            <span className="msg-skeleton-line w90"></span>
-            <span className="msg-skeleton-line w40"></span>
-          </span>
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="msg-skeleton-list" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map((i) => (
+          <div className="msg-skeleton-row" key={i}>
+            <span className="msg-skeleton-avatar"></span>
+            <span className="msg-skeleton-main">
+              <span className="msg-skeleton-line w60"></span>
+              <span className="msg-skeleton-line w90"></span>
+              <span className="msg-skeleton-line w40"></span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        正在加载消息…
+      </span>
+    </>
   );
 }
 
@@ -30,21 +35,23 @@ function StateBlock({
   hint,
   action,
   onAction,
+  role = "status",
 }: {
   icon: string;
   text: string;
   hint?: string;
   action?: string;
   onAction?: () => void;
+  role?: "status" | "alert";
 }) {
   return (
-    <div className="msg-state">
+    <div className="msg-state" role={role} aria-live={role === "alert" ? "assertive" : "polite"}>
       <i className={`fa ${icon} msg-state-icon`} aria-hidden="true"></i>
       <div className="msg-state-text">{text}</div>
       {hint && <div className="msg-state-hint">{hint}</div>}
       {action && onAction && (
         <button type="button" className="msg-retry-btn" onClick={onAction}>
-          <i className="fa fa-refresh"></i> {action}
+          <i className="fa fa-refresh" aria-hidden="true"></i> {action}
         </button>
       )}
     </div>
@@ -97,7 +104,16 @@ export default function MessageList({
 
   if (loading) return <MessageListSkeleton />;
   if (error) {
-    return <StateBlock icon="fa-exclamation-circle" text="消息加载失败" hint={error} action="重试" onAction={onRetry} />;
+    return (
+      <StateBlock
+        icon="fa-exclamation-circle"
+        text="消息加载失败"
+        hint={error}
+        action="重试"
+        onAction={onRetry}
+        role="alert"
+      />
+    );
   }
   if (items.length === 0) {
     return <StateBlock icon="fa-inbox" text={emptyText} hint="有新消息时会在这里提醒你" />;
@@ -110,10 +126,10 @@ export default function MessageList({
       ))}
       {hasMore && (
         <div className="msg-load-more">
-          <button type="button" onClick={onLoadMore} disabled={loadingMore}>
+          <button type="button" onClick={onLoadMore} disabled={loadingMore} aria-busy={loadingMore}>
             {loadingMore ? (
               <>
-                <i className="fa fa-spinner fa-spin"></i> 加载中...
+                <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 加载中...
               </>
             ) : (
               "加载更多"

@@ -58,13 +58,14 @@ const EMPTY_TOOLBAR_STATE = {
 /** 工具条按钮（active 高亮；复用全局 .editor-tool 样式） */
 function ToolbarButton({
   title,
-  active = false,
+  pressed,
   disabled = false,
   onClick,
   children,
 }: {
   title: string;
-  active?: boolean;
+  /** 切换型按钮（加粗/斜体等）的当前开合状态；不传表示普通动作按钮，不输出 aria-pressed */
+  pressed?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
@@ -72,9 +73,10 @@ function ToolbarButton({
   return (
     <button
       type="button"
-      className={`editor-tool ${active ? "active" : ""}`}
+      className={`editor-tool ${pressed ? "active" : ""}`}
       title={title}
       aria-label={title}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
     >
@@ -91,6 +93,8 @@ export default function RichTextEditor({
   stickyToolbar = true,
   contentMaxHeight,
   uploadScene = "post_image",
+  ariaLabel,
+  ariaRequired = false,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -101,6 +105,10 @@ export default function RichTextEditor({
   contentMaxHeight?: number;
   /** 图片上传场景（默认 post_image；论坛报投稿用 newspaper_image） */
   uploadScene?: string;
+  /** 正文编辑区可访问名称（对应表单 label 文案） */
+  ariaLabel?: string;
+  /** 正文是否必填（富文本没有原生 required，用 aria-required 暴露） */
+  ariaRequired?: boolean;
 }) {
   const { toast } = useToast();
   const [linkOpen, setLinkOpen] = useState(false);
@@ -113,6 +121,7 @@ export default function RichTextEditor({
   const [stuck, setStuck] = useState(false);
   const stickySentinelRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const linkInputRef = useRef<HTMLInputElement>(null);
   // 记录编辑器最近一次的产出：外部 value 与之相同则不回灌（避免光标跳动）
   const lastValueRef = useRef(value);
   const onChangeRef = useRef(onChange);
@@ -137,7 +146,16 @@ export default function RichTextEditor({
       Placeholder.configure({ placeholder }),
     ],
     content: value,
-    editorProps: { attributes: { class: "rich-editor-body" } },
+    editorProps: {
+      // 可访问名称：ariaLabel → placeholder → 兜底「正文内容」；TipTap 的 contenteditable 默认无名称
+      attributes: {
+        class: "rich-editor-body",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": ariaLabel ?? placeholder ?? "正文内容",
+        ...(ariaRequired ? { "aria-required": "true" } : {}),
+      },
+    },
     onUpdate: ({ editor: ed }) => {
       const html = ed.getHTML();
       lastValueRef.current = html;
@@ -273,7 +291,8 @@ export default function RichTextEditor({
     try {
       const r = await mediaApi.upload(file, uploadScene);
       // 站内相对路径（论坛站直通）
-      editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}` }).run();
+      // 装饰性插图（正文配图）无有效替代文本，显式给空 alt，避免读屏念出文件名
+      editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}`, alt: "" }).run();
     } catch (err) {
       toast(err instanceof ApiException ? err.message : "图片上传失败", "error");
     } finally {
@@ -301,92 +320,94 @@ export default function RichTextEditor({
           {/* 吸附哨兵：滚过顶栏后为吸附容器加阴影 */}
           <div ref={stickySentinelRef} className="rich-editor-sticky-sentinel" aria-hidden="true" />
           <div className={`rich-editor-sticky ${stuck ? "stuck" : ""}`}>
-            <div className="form-editor-toolbar rich-editor-toolbar">
-          <ToolbarButton title="加粗" active={st.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
-            <i className="fa fa-bold"></i>
+            <div className="form-editor-toolbar rich-editor-toolbar" role="group" aria-label="正文格式工具栏">
+          <ToolbarButton title="加粗" pressed={st.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+            <i className="fa fa-bold" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="斜体" active={st.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
-            <i className="fa fa-italic"></i>
+          <ToolbarButton title="斜体" pressed={st.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+            <i className="fa fa-italic" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="删除线" active={st.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
-            <i className="fa fa-strikethrough"></i>
+          <ToolbarButton title="删除线" pressed={st.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
+            <i className="fa fa-strikethrough" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="下划线" active={st.underline} onClick={() => editor.chain().focus().toggleUnderline().run()}>
-            <i className="fa fa-underline"></i>
+          <ToolbarButton title="下划线" pressed={st.underline} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+            <i className="fa fa-underline" aria-hidden="true"></i>
           </ToolbarButton>
           <span className="editor-sep"></span>
-          <ToolbarButton title="一级标题" active={st.h1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>
+          <ToolbarButton title="一级标题" pressed={st.h1} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>
             <span className="editor-tool-text">H1</span>
           </ToolbarButton>
-          <ToolbarButton title="二级标题" active={st.h2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+          <ToolbarButton title="二级标题" pressed={st.h2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
             <span className="editor-tool-text">H2</span>
           </ToolbarButton>
-          <ToolbarButton title="三级标题" active={st.h3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+          <ToolbarButton title="三级标题" pressed={st.h3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
             <span className="editor-tool-text">H3</span>
           </ToolbarButton>
-          <ToolbarButton title="四级标题" active={st.h4} onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}>
+          <ToolbarButton title="四级标题" pressed={st.h4} onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}>
             <span className="editor-tool-text">H4</span>
           </ToolbarButton>
-          <ToolbarButton title="行内代码" active={st.code} onClick={() => editor.chain().focus().toggleCode().run()}>
-            <i className="fa fa-code"></i>
+          <ToolbarButton title="行内代码" pressed={st.code} onClick={() => editor.chain().focus().toggleCode().run()}>
+            <i className="fa fa-code" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="代码块" active={st.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
-            <i className="fa fa-file-code-o"></i>
+          <ToolbarButton title="代码块" pressed={st.codeBlock} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+            <i className="fa fa-file-code-o" aria-hidden="true"></i>
           </ToolbarButton>
           <ToolbarButton title="分割线" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
-            <i className="fa fa-minus"></i>
+            <i className="fa fa-minus" aria-hidden="true"></i>
           </ToolbarButton>
           <ToolbarButton title="清除格式" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>
-            <i className="fa fa-eraser"></i>
+            <i className="fa fa-eraser" aria-hidden="true"></i>
           </ToolbarButton>
           <span className="editor-sep"></span>
-          <ToolbarButton title="无序列表" active={st.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-            <i className="fa fa-list-ul"></i>
+          <ToolbarButton title="无序列表" pressed={st.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+            <i className="fa fa-list-ul" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="有序列表" active={st.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-            <i className="fa fa-list-ol"></i>
+          <ToolbarButton title="有序列表" pressed={st.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+            <i className="fa fa-list-ol" aria-hidden="true"></i>
           </ToolbarButton>
-          <ToolbarButton title="引用段落" active={st.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
-            <i className="fa fa-quote-left"></i>
+          <ToolbarButton title="引用段落" pressed={st.blockquote} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+            <i className="fa fa-quote-left" aria-hidden="true"></i>
           </ToolbarButton>
           <span className="editor-sep"></span>
-          <ToolbarButton title="插入链接" active={st.link} onClick={openLinkModal}>
-            <i className="fa fa-link"></i>
+          <ToolbarButton title="插入链接" pressed={st.link} onClick={openLinkModal}>
+            <i className="fa fa-link" aria-hidden="true"></i>
           </ToolbarButton>
           <ToolbarButton title="插入图片" disabled={uploading} onClick={pickFile}>
-            <i className={uploading ? "fa fa-spinner fa-spin" : "fa fa-picture-o"}></i>
+            <i className={uploading ? "fa fa-spinner fa-spin" : "fa fa-picture-o"} aria-hidden="true"></i>
           </ToolbarButton>
           <span className="editor-sep"></span>
           <ToolbarButton title="撤销" disabled={!st.canUndo} onClick={() => editor.chain().focus().undo().run()}>
-            <i className="fa fa-undo"></i>
+            <i className="fa fa-undo" aria-hidden="true"></i>
           </ToolbarButton>
           <ToolbarButton title="重做" disabled={!st.canRedo} onClick={() => editor.chain().focus().redo().run()}>
-            <i className="fa fa-repeat"></i>
+            <i className="fa fa-repeat" aria-hidden="true"></i>
           </ToolbarButton>
           <span className="editor-sep"></span>
           <ToolbarButton title="引用用户" onClick={() => setPickerKind("user")}>
-            <i className="fa fa-user-o"></i>
+            <i className="fa fa-user-o" aria-hidden="true"></i>
             <span className="editor-tool-text">引用</span>
           </ToolbarButton>
           <ToolbarButton title="引用帖子" onClick={() => setPickerKind("post")}>
-            <i className="fa fa-file-text-o"></i>
+            <i className="fa fa-file-text-o" aria-hidden="true"></i>
             <span className="editor-tool-text">引用</span>
           </ToolbarButton>
           <ToolbarButton title="引用文章" onClick={() => setPickerKind("article")}>
-            <i className="fa fa-book"></i>
+            <i className="fa fa-book" aria-hidden="true"></i>
             <span className="editor-tool-text">引用</span>
           </ToolbarButton>
             </div>
 
             {/* 图片宽度条（选中图片时） */}
             {st.isImage && (
-              <div className="rich-editor-option-bar">
+              <div className="rich-editor-option-bar" role="group" aria-label="图片宽度设置">
           <span className="rich-editor-option-label">图片宽度</span>
           {[25, 50, 75, 100].map((pct) => (
             <button
               key={pct}
               type="button"
               className={`rich-editor-option-btn ${st.imageWidthPct === pct ? "active" : ""}`}
+              aria-label={`图片宽度 ${pct}%`}
+              aria-pressed={st.imageWidthPct === pct}
               onClick={() => {
                 setWidthDraft(null);
                 applyImagePercent(pct);
@@ -399,6 +420,7 @@ export default function RichTextEditor({
           <input
             type="number"
             className="rich-editor-number"
+            aria-label="自定义图片宽度（像素）"
             min={MIN_IMAGE_WIDTH}
             max={MAX_IMAGE_WIDTH}
             step={20}
@@ -420,6 +442,7 @@ export default function RichTextEditor({
           <button
             type="button"
             className="rich-editor-option-btn"
+            aria-label="还原图片原始宽度"
             onClick={() => {
               setWidthDraft(null);
               resetImageWidth();
@@ -432,11 +455,13 @@ export default function RichTextEditor({
 
             {/* 引用样式条（选中引用节点时） */}
             {st.isEmbed && (
-              <div className="rich-editor-option-bar">
+              <div className="rich-editor-option-bar" role="group" aria-label="引用样式设置">
           <span className="rich-editor-option-label">版式</span>
           <button
             type="button"
             className={`rich-editor-option-btn ${st.embedVariant === "card" ? "active" : ""}`}
+            aria-label="完整版式"
+            aria-pressed={st.embedVariant === "card"}
             onClick={() => editor.chain().focus().updateAttributes("embed", { variant: "card" }).run()}
           >
             完整
@@ -444,6 +469,8 @@ export default function RichTextEditor({
           <button
             type="button"
             className={`rich-editor-option-btn ${st.embedVariant === "compact" ? "active" : ""}`}
+            aria-label="紧凑版式"
+            aria-pressed={st.embedVariant === "compact"}
             onClick={() => editor.chain().focus().updateAttributes("embed", { variant: "compact" }).run()}
           >
             紧凑
@@ -458,6 +485,8 @@ export default function RichTextEditor({
               key={s.key}
               type="button"
               className={`rich-editor-option-btn ${st.embedSize === s.key ? "active" : ""}`}
+              aria-label={`卡片尺寸${s.label}`}
+              aria-pressed={st.embedSize === s.key}
               onClick={() => editor.chain().focus().updateAttributes("embed", { size: s.key }).run()}
             >
               {s.label}
@@ -475,6 +504,7 @@ export default function RichTextEditor({
                     key={f.key}
                     type="button"
                     className={`rich-editor-option-btn ${on ? "active" : ""}`}
+                    aria-pressed={on}
                     onClick={() => toggleEmbedField(f.key)}
                   >
                     {f.label}
@@ -487,6 +517,8 @@ export default function RichTextEditor({
           <button
             type="button"
             className={`rich-editor-option-btn ${st.embedAlign === "left" ? "active" : ""}`}
+            aria-label="左对齐"
+            aria-pressed={st.embedAlign === "left"}
             onClick={() => editor.chain().focus().updateAttributes("embed", { align: "left" }).run()}
           >
             左
@@ -494,6 +526,8 @@ export default function RichTextEditor({
           <button
             type="button"
             className={`rich-editor-option-btn ${st.embedAlign === "center" ? "active" : ""}`}
+            aria-label="居中对齐"
+            aria-pressed={st.embedAlign === "center"}
             onClick={() => editor.chain().focus().updateAttributes("embed", { align: "center" }).run()}
           >
             中
@@ -516,19 +550,29 @@ export default function RichTextEditor({
         ref={fileRef}
         type="file"
         accept="image/png,image/jpeg,image/webp,image/gif"
+        aria-hidden="true"
+        tabIndex={-1}
         style={{ display: "none" }}
         onChange={onFileChange}
       />
 
       {/* 链接 URL 输入（留空移除） */}
       {linkOpen && (
-        <Modal open onClose={() => setLinkOpen(false)} cardStyle={{ maxWidth: 420 }}>
-          <h3 className="donate-title">
-            <i className="fa fa-link"></i> 插入链接
+        <Modal
+          open
+          onClose={() => setLinkOpen(false)}
+          cardStyle={{ maxWidth: 420 }}
+          labelledBy="rich-editor-link-title"
+          initialFocusRef={linkInputRef}
+        >
+          <h3 className="donate-title" id="rich-editor-link-title">
+            <i className="fa fa-link" aria-hidden="true"></i> 插入链接
           </h3>
           <input
+            ref={linkInputRef}
             className="form-input"
             type="text"
+            aria-label="链接地址"
             value={linkUrl}
             placeholder="https://example.com（留空并应用可移除链接）"
             autoFocus
@@ -541,10 +585,10 @@ export default function RichTextEditor({
             }}
           />
           <div className="report-actions">
-            <button className="report-cancel" onClick={() => setLinkOpen(false)}>
+            <button type="button" className="report-cancel" onClick={() => setLinkOpen(false)}>
               取消
             </button>
-            <button className="report-submit" onClick={applyLink}>
+            <button type="button" className="report-submit" onClick={applyLink}>
               应用
             </button>
           </div>

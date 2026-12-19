@@ -26,7 +26,7 @@ export default function GuildPostsPage() {
         <h1 className="forum-title">会馆帖子</h1>
         <p className="forum-subtitle">来自各个会馆的讨论</p>
         <Link href="/post/create" className="forum-create-btn">
-          <i className="fa fa-pencil"></i> 发布帖子
+          <i className="fa fa-pencil" aria-hidden="true"></i> 发布帖子
         </Link>
       </div>
 

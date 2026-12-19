@@ -134,46 +134,56 @@ export default function NewspaperSubmitPage() {
   // 初始化：?edit=<id> 读取本人稿件；否则恢复当前账号的本地草稿（未登录不读）
   useEffect(() => {
     if (loadingUser) return;
-    if (!userId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const editId = Number(new URLSearchParams(window.location.search).get("edit") || "");
-    if (Number.isFinite(editId) && editId > 0) {
-      (async () => {
-        try {
-          const r = await newspaperApi.mineDetail(editId);
-          const s = r.submission;
-          if (s.status !== 0 && s.status !== 2) {
-            setError("当前状态的稿件不可修改");
-          } else {
-            setEditingId(s.id);
-            setTitle(s.title);
-            setCategory(s.category || "其他");
-            draftCategoryRef.current = s.category || "其他";
-            setContent(s.content_html || "");
+    let cancelled = false;
+    // 延后一个 tick 执行，避免在 effect 内同步更新加载态
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (!userId) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      const editId = Number(new URLSearchParams(window.location.search).get("edit") || "");
+      if (Number.isFinite(editId) && editId > 0) {
+        void (async () => {
+          try {
+            const r = await newspaperApi.mineDetail(editId);
+            if (cancelled) return;
+            const s = r.submission;
+            if (s.status !== 0 && s.status !== 2) {
+              setError("当前状态的稿件不可修改");
+            } else {
+              setEditingId(s.id);
+              setTitle(s.title);
+              setCategory(s.category || "其他");
+              draftCategoryRef.current = s.category || "其他";
+              setContent(s.content_html || "");
+            }
+          } catch (err) {
+            if (!cancelled) setError(err instanceof ApiException ? err.message : "稿件加载失败");
+          } finally {
+            if (!cancelled) setLoading(false);
           }
-        } catch (err) {
-          setError(err instanceof ApiException ? err.message : "稿件加载失败");
-        } finally {
-          setLoading(false);
-        }
-      })();
-      return;
-    }
-    const draft = readDraft(userId);
-    if (draft) {
-      setTitle(draft.title);
-      setCategory(draft.category);
-      draftCategoryRef.current = draft.categoryRaw || draft.category;
-      setContent(draft.content);
-      setClientToken(draft.clientToken);
-    } else {
-      draftCategoryRef.current = "随笔";
-      setClientToken(genToken());
-    }
-    setLoading(false);
+        })();
+        return;
+      }
+      const draft = readDraft(userId);
+      if (draft) {
+        setTitle(draft.title);
+        setCategory(draft.category);
+        draftCategoryRef.current = draft.categoryRaw || draft.category;
+        setContent(draft.content);
+        setClientToken(draft.clientToken);
+      } else {
+        draftCategoryRef.current = "随笔";
+        setClientToken(genToken());
+      }
+      setLoading(false);
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [loadingUser, userId]);
 
   // 本地草稿：1 秒防抖；编辑已有稿件时不覆盖新投稿草稿；未登录不写
@@ -263,12 +273,18 @@ export default function NewspaperSubmitPage() {
   };
 
   if (loadingUser || loading) {
-    return <div className="np-page"><div className="np-empty">加载中…</div></div>;
+    return (
+      <div className="np-page">
+        <h1 className="sr-only">投稿</h1>
+        <div className="np-empty" role="status">加载中…</div>
+      </div>
+    );
   }
 
   if (!user) {
     return (
       <div className="np-page">
+        <h1 className="sr-only">投稿</h1>
         <div className="np-empty">
           登录后即可向论坛报投稿。{" "}
           <Link className="np-btn primary" href="/auth?next=/newspaper/submit">去登录</Link>
@@ -282,7 +298,7 @@ export default function NewspaperSubmitPage() {
       <div className="np-submit">
         <div className="np-toolbar">
           <Link className="np-btn" href="/newspaper">
-            <i className="fa fa-angle-left" /> 返回论坛报
+            <i className="fa fa-angle-left" aria-hidden="true" /> 返回论坛报
           </Link>
           <span className="np-pill">{editingId ? "修改稿件" : "投稿"}</span>
         </div>
@@ -295,28 +311,35 @@ export default function NewspaperSubmitPage() {
             过审只代表稿件合格，编辑会把它编入某一期；正式发布后才会公开，届时会在消息中心通知你。
           </p>
 
-          {error && <div className="np-note" style={{ color: "#a25a5a" }}>{error}</div>}
+          {error && <div className="np-note np-note-error" role="alert">{error}</div>}
 
           <div className="np-field">
-            <label>标题 <span className="hint">2-80 字</span></label>
+            <label htmlFor="np-title-input">标题 <span className="hint">2-80 字</span></label>
             <input
+              id="np-title-input"
               className="np-input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={80}
               placeholder="给这篇稿子起个名字"
+              required
+              aria-required="true"
               disabled={!!error}
             />
           </div>
 
           <div className="np-field">
-            <label>栏目{categoriesLoaded ? "" : <span className="hint">加载中…</span>}</label>
-            <div className="np-cats">
+            <label id="np-category-label">
+              栏目
+              {categoriesLoaded ? "" : <span className="hint" role="status">加载中…</span>}
+            </label>
+            <div className="np-cats" role="group" aria-labelledby="np-category-label">
               {categoryOptions.map((c) => (
                 <button
                   key={c.name}
                   type="button"
                   className={`np-cat ${category === c.name ? "on" : ""}`}
+                  aria-pressed={category === c.name}
                   onClick={() => {
                     draftCategoryRef.current = c.name;
                     setCategory(c.name);
@@ -332,7 +355,7 @@ export default function NewspaperSubmitPage() {
           </div>
 
           <div className="np-field">
-            <label>正文 <span className="hint">富文本，支持图片与引用卡片；{counts.plain} / 20000</span></label>
+            <label id="np-content-label">正文 <span className="hint">富文本，支持图片与引用卡片；{counts.plain} / 20000</span></label>
             <RichTextEditor
               value={content}
               onChange={setContent}
@@ -340,6 +363,8 @@ export default function NewspaperSubmitPage() {
               stickyToolbar={false}
               contentMaxHeight={560}
               uploadScene="newspaper_image"
+              ariaLabel="正文"
+              ariaRequired
             />
           </div>
 
@@ -351,7 +376,13 @@ export default function NewspaperSubmitPage() {
             <Link className="np-btn" href={user ? `/users/${encodeURIComponent(user.id)}?tab=submissions` : "/newspaper"}>
               我的投稿
             </Link>
-            <button type="button" className="np-btn primary" onClick={() => void submit()} disabled={submitting || !!error || !categoriesLoaded}>
+            <button
+              type="button"
+              className="np-btn primary"
+              aria-busy={submitting}
+              onClick={() => void submit()}
+              disabled={submitting || !!error || !categoriesLoaded}
+            >
               {submitting ? "提交中…" : editingId ? "保存并重新提交" : "提交审核"}
             </button>
           </div>

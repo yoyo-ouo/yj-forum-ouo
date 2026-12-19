@@ -99,9 +99,29 @@
 
 .cb-error-inline {
     grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
     margin: 0;
     font-size: 12px;
-    color: #c0443c;
+    color: #B91C1C;
+}
+
+.cb-error-retry {
+    padding: 1px 9px;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: 11.5px;
+    line-height: 1.7;
+    cursor: pointer;
+}
+
+.cb-error-retry:hover {
+    background: var(--color-bg-item-hover);
 }
 
 /* ---------- AI 帮助入口（批量页） ---------- */
@@ -161,7 +181,7 @@
     align-items: center;
     gap: 3px;
     font-size: 11.5px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     white-space: nowrap;
 }
 
@@ -241,7 +261,7 @@
     height: 20px;
     border-radius: 50%;
     background: rgba(106, 140, 137, 0.16);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 11px;
     font-weight: 600;
 }
@@ -253,12 +273,12 @@
 
 .cb-ai-steps li strong {
     margin-left: 4px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-weight: 600;
 }
 
 .cb-ai-steps a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: underline;
     text-underline-offset: 2px;
 }
@@ -290,7 +310,7 @@
 }
 
 .cb-ai-details summary:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .cb-ai-prompt {
@@ -400,7 +420,7 @@
 
 .cb-hint.cb-hint-bad,
 .cb-hint.cb-hint-bad i {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 /* ---------- 输入 ---------- */
@@ -429,8 +449,14 @@
 }
 
 .cb-textarea:focus {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     box-shadow: 0 0 0 3px rgba(106, 140, 137, 0.16);
+}
+
+/* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
+.cb-textarea:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .cb-textarea:disabled {
@@ -502,7 +528,7 @@
 
 .cb-errors h2,
 .cb-errors h2 i {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cb-errors ul {
@@ -530,7 +556,7 @@
     flex: 0 0 auto;
     font-size: 11.5px;
     font-weight: 600;
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cb-err-id {
@@ -604,7 +630,7 @@
 
 .cb-preview-head b.is-bad,
 .cb-quota-bad {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cb-quota-bad {
@@ -662,7 +688,7 @@
     padding: 0 6px;
     border-radius: 9px;
     background: rgba(106, 140, 137, 0.16);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 13px;
     font-weight: 700;
 }
@@ -750,7 +776,7 @@
     padding: 1px 7px;
     border-radius: 999px;
     background: rgba(106, 140, 137, 0.16);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 10px;
     font-weight: 500;
 }
@@ -899,7 +925,7 @@
 }
 
 .cb-modal-summary b.is-bad {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cb-modal-body {
@@ -916,7 +942,7 @@
     margin: 0;
     padding: 10px 20px;
     font-size: 12.5px;
-    color: #c0443c;
+    color: #B91C1C;
     background: rgba(192, 68, 60, 0.08);
 }
 
@@ -963,7 +989,7 @@
 }
 
 .cb-success-title i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .cb-success-list {
@@ -1139,7 +1165,7 @@
 
 .cb-doc-warn i {
     margin-top: 3px;
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cb-rules-foot {

@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useId } from "react";
 import { useToast } from "@/components/Toast";
 import Modal from "@/components/ui/Modal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import CommentSection from "@/components/CommentSection";
@@ -15,9 +16,14 @@ import CategoryBadge from "@/components/ui/CategoryBadge";
 import SpaceBadge from "@/components/ui/SpaceBadge";
 import BackButton from "@/components/ui/BackButton";
 import OpenInAppButton from "@/components/OpenInAppButton";
-import { postApi, Comment, ApiException } from "@/lib/api";
+import { postApi, Comment, ApiException, type Post } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { formatTime, isScheduledPost } from "@/lib/constants";
+
+/** 提取接口错误文案：ApiException 用服务端消息，其余用兜底文案 */
+function errorText(e: unknown, fallback: string): string {
+  return e instanceof ApiException ? e.message : fallback;
+}
 
 /** 定时发布时间展示（YYYY-MM-DD HH:mm，本地时区） */
 function fmtDateTime(v?: string) {
@@ -32,7 +38,7 @@ export default function PostDetailPage() {
   const router = useRouter();
   const { userId, user, loadingUser } = useStore();
   const { toast } = useToast();
-  const [post, setPost] = useState<any | null>(null);
+  const [post, setPost] = useState<Post | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [liked, setLiked] = useState(false);
   const [favorited, setFavorited] = useState(false);
@@ -47,6 +53,11 @@ export default function PostDetailPage() {
   const [loadingMoreComments, setLoadingMoreComments] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [submittingComment, setSubmittingComment] = useState(false);
+  // 评论加载失败提示（与“暂无评论”区分，可重试）
+  const [commentsError, setCommentsError] = useState("");
+  // 删除确认：待确认的评论/帖子（替代 window.confirm）
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: "comment"; id: string } | { kind: "post" } | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const commentEditorRef = useRef<CommentEditorHandle>(null);
   const commentSectionRef = useRef<HTMLDivElement>(null);
 
@@ -70,12 +81,21 @@ export default function PostDetailPage() {
       setComments(r.comments || []);
       setCommentsHasMore(!!r.has_more);
       setCommentsCursor(r.next_cursor || "");
-    } catch {
-      // 评论拉取失败不打断阅读，保持骨架/空态即可
+      setCommentsError("");
+    } catch (e) {
+      // 评论拉取失败不打断正文阅读，但要显式提示失败并提供重试（不能显示成“暂无评论”）
+      setCommentsError(e instanceof ApiException ? e.message : "评论加载失败");
     } finally {
       setCommentsLoading(false);
     }
   }, [id]);
+
+  /** 评论加载失败后的重试 */
+  const retryComments = useCallback(() => {
+    setCommentsError("");
+    setCommentsLoading(true);
+    void loadComments();
+  }, [loadComments]);
 
   /** 加载更早的评论：更早的一页拼到数组前面，整体保持时间升序（渲染时 reverse 即最新在前） */
   const loadMoreComments = useCallback(async () => {
@@ -90,16 +110,22 @@ export default function PostDetailPage() {
       });
       setCommentsHasMore(!!r.has_more);
       setCommentsCursor(r.next_cursor || "");
-    } catch (e: any) {
-      toast(e instanceof ApiException ? e.message : "加载更早的评论失败", "error");
+    } catch (e) {
+      toast(errorText(e, "加载更早的评论失败"), "error");
     } finally {
       setLoadingMoreComments(false);
     }
   }, [id, commentsCursor, loadingMoreComments, toast]);
 
   useEffect(() => {
-    void load();
-    void loadComments();
+    let cancelled = false;
+    void (async () => {
+      await load();
+      if (!cancelled) await loadComments();
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [load, loadComments]);
 
   // 从个人中心评论卡片跳转：滚动定位到目标评论并高亮
@@ -123,9 +149,9 @@ export default function PostDetailPage() {
     try {
       const r = await postApi.like(id);
       setLiked(r.liked);
-      setPost((p: any) => (p ? { ...p, likes: r.likes } : p));
-    } catch (e: any) {
-      toast(e.message, "error");
+      setPost((p) => (p ? { ...p, likes: r.likes } : p));
+    } catch (e) {
+      toast(errorText(e, "操作失败，请稍后再试"), "error");
     }
   };
 
@@ -134,8 +160,8 @@ export default function PostDetailPage() {
     try {
       const r = await postApi.likeComment(c.id);
       setComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, likes: r.likes, liked_by_me: r.liked } : x)));
-    } catch (e: any) {
-      toast(e instanceof ApiException ? e.message : "操作失败，请稍后再试", "error");
+    } catch (e) {
+      toast(errorText(e, "操作失败，请稍后再试"), "error");
     }
   };
 
@@ -144,8 +170,8 @@ export default function PostDetailPage() {
     try {
       const r = await postApi.favorite(id);
       setFavorited(r.favorited);
-    } catch (e: any) {
-      toast(e.message, "error");
+    } catch (e) {
+      toast(errorText(e, "操作失败，请稍后再试"), "error");
     }
   };
 
@@ -165,36 +191,56 @@ export default function PostDetailPage() {
       setCommentText("");
       setReplyTo(null);
       toast(replyTo ? "回复发送成功" : "评论发送成功", "success");
-    } catch (e: any) {
-      toast(e instanceof ApiException ? e.message : "发送失败，请稍后再试", "error");
+    } catch (e) {
+      toast(errorText(e, "发送失败，请稍后再试"), "error");
     } finally {
       setSubmittingComment(false);
     }
   };
 
-  const deleteComment = async (cid: string) => {
-    if (!window.confirm("确定删除这条评论吗？")) return;
+  /** 点击删除：先打开确认对话框，确认后再执行 */
+  const deleteComment = (cid: string) => {
+    setDeleteTarget({ kind: "comment", id: cid });
+  };
+
+  const deletePost = () => {
+    setDeleteTarget({ kind: "post" });
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
     try {
-      await postApi.deleteComment(cid);
-      // 删除后重拉评论：服务端归并/提升口径（父级缺失等）以最新数据为准
-      await loadComments();
-    } catch (e: any) {
-      toast(e.message, "error");
+      if (deleteTarget.kind === "comment") {
+        await postApi.deleteComment(deleteTarget.id);
+        // 删除后重拉评论：服务端归并/提升口径（父级缺失等）以最新数据为准
+        await loadComments();
+      } else {
+        await postApi.remove(id);
+        router.push("/forum");
+      }
+      setDeleteTarget(null);
+    } catch (e) {
+      toast(errorText(e, "操作失败，请稍后再试"), "error");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const deletePost = async () => {
-    if (!window.confirm("确定删除这篇帖子吗？")) return;
-    try {
-      await postApi.remove(id);
-      router.push("/forum");
-    } catch (e: any) {
-      toast(e.message, "error");
-    }
-  };
-
-  if (loading) return <div className="post-loading" style={{ padding: 40 }}>加载中...</div>;
-  if (!post) return <div className="post-error" style={{ padding: 40 }}>{err || "帖子不存在"}</div>;
+  if (loading)
+    return (
+      <div className="post-loading" role="status" style={{ padding: 40 }}>
+        <h1 className="sr-only">帖子详情</h1>
+        加载中...
+      </div>
+    );
+  if (!post)
+    return (
+      <div className="post-error" role="alert" style={{ padding: 40 }}>
+        <h1 className="sr-only">帖子详情</h1>
+        {err || "帖子不存在"}
+      </div>
+    );
 
   const mainCount = comments.filter((c) => !c.parent_id).length;
 
@@ -226,7 +272,7 @@ export default function PostDetailPage() {
             {isScheduledPost(post.published_at, post.created_at) && (
               <span className="post-scheduled-tag-wrap">
                 <span className="post-scheduled-tag" title="尚未到达发布时间，仅自己可见">
-                  <i className="fa fa-clock-o"></i> 定时发布 {fmtDateTime(post.published_at)}
+                  <i className="fa fa-clock-o" aria-hidden="true"></i> 定时发布 {fmtDateTime(post.published_at)}
                 </span>
               </span>
             )}
@@ -247,7 +293,10 @@ export default function PostDetailPage() {
               <div className="post-author-meta">
                 <span>{formatTime(post.created_at)}</span>
                 <span>·</span>
-                <span><i className="fa fa-eye"></i> {post.views || 0}</span>
+                <span>
+                  <i className="fa fa-eye" aria-hidden="true"></i>
+                  <span className="sr-only">浏览</span> {post.views || 0}
+                </span>
               </div>
             </div>
           </div>
@@ -261,31 +310,50 @@ export default function PostDetailPage() {
           )}
 
           <div className="post-actions">
-            <button className={`post-action-btn ${liked ? "liked" : ""}`} id="post-like-btn" onClick={doLike}>
-              <i className="fa fa-thumbs-up"></i>
+            <button
+              type="button"
+              className={`post-action-btn ${liked ? "liked" : ""}`}
+              id="post-like-btn"
+              aria-pressed={liked}
+              aria-label={liked ? `取消点赞，${post.likes || 0} 次` : `点赞，${post.likes || 0} 次`}
+              onClick={doLike}
+            >
+              <i className="fa fa-thumbs-up" aria-hidden="true"></i>
               <span id="post-like-count">{post.likes || 0}</span>
             </button>
-            <button className={`post-action-btn ${favorited ? "favorited" : ""}`} id="post-favorite-btn" onClick={doFavorite}>
-              <i className="fa fa-bookmark"></i>
+            <button
+              type="button"
+              className={`post-action-btn ${favorited ? "favorited" : ""}`}
+              id="post-favorite-btn"
+              aria-pressed={favorited}
+              aria-label={favorited ? "取消收藏" : "收藏"}
+              onClick={doFavorite}
+            >
+              <i className="fa fa-bookmark" aria-hidden="true"></i>
               <span className="post-action-label">收藏</span>
             </button>
-            <button className="post-action-btn" onClick={() => commentEditorRef.current?.focus()}>
-              <i className="fa fa-comment"></i>
+            <button
+              type="button"
+              className="post-action-btn"
+              aria-label={`写评论，当前 ${mainCount} 条评论`}
+              onClick={() => commentEditorRef.current?.focus()}
+            >
+              <i className="fa fa-comment" aria-hidden="true"></i>
               <span>{mainCount}</span>
             </button>
-            <button className="post-action-btn" onClick={sharePost}>
-              <i className="fa fa-share-alt"></i>
+            <button type="button" className="post-action-btn" onClick={sharePost}>
+              <i className="fa fa-share-alt" aria-hidden="true"></i>
               <span className="post-action-label">分享</span>
             </button>
             {(!userId || post.user_id !== userId) && (
-              <button className="post-action-btn" onClick={() => setShowReport(true)}>
-                <i className="fa fa-flag"></i>
+              <button type="button" className="post-action-btn" onClick={() => setShowReport(true)}>
+                <i className="fa fa-flag" aria-hidden="true"></i>
                 <span className="post-action-label">举报</span>
               </button>
             )}
             {userId && post.user_id === userId && (
-              <button className="post-action-btn post-delete-btn" onClick={deletePost}>
-                <i className="fa fa-trash-o"></i>
+              <button type="button" className="post-action-btn post-delete-btn" onClick={deletePost}>
+                <i className="fa fa-trash-o" aria-hidden="true"></i>
                 <span className="post-action-label">删除</span>
               </button>
             )}
@@ -314,6 +382,8 @@ export default function PostDetailPage() {
             loadingMore={loadingMoreComments}
             onLoadMore={loadMoreComments}
             canWrite={!loadingUser && (!!user || !!userId)}
+            error={commentsError}
+            onRetry={retryComments}
             onDelete={deleteComment}
             onLike={doLikeComment}
           />
@@ -331,6 +401,19 @@ export default function PostDetailPage() {
       </button>
 
       {showReport && <ReportPostDialog postId={id} onClose={() => setShowReport(false)} />}
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title={deleteTarget?.kind === "post" ? "删除帖子" : "删除评论"}
+        message={deleteTarget?.kind === "post" ? "确定删除这篇帖子吗？" : "确定删除这条评论吗？"}
+        confirmLabel={deleteTarget?.kind === "post" ? "删除帖子" : "删除评论"}
+        danger
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </>
   );
 }
@@ -341,6 +424,7 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
   const [reason, setReason] = useState("spam");
   const [detail, setDetail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const titleId = useId();
 
   const reasons = [
     { value: "spam", label: "垃圾广告" },
@@ -362,16 +446,16 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
       await postApi.report(postId, reason, detail.trim());
       toast("举报成功，感谢反馈！", "success");
       onClose();
-    } catch (e: any) {
-      toast(e instanceof ApiException ? e.message : "举报失败", "error");
+    } catch (e: unknown) {
+      toast(errorText(e, "举报失败"), "error");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal open onClose={onClose} cardStyle={{ maxWidth: 480 }}>
-      <h3 className="donate-title"><i className="fa fa-flag"></i> 举报帖子</h3>
+    <Modal open onClose={onClose} cardStyle={{ maxWidth: 480 }} labelledBy={titleId}>
+      <h3 id={titleId} className="donate-title"><i className="fa fa-flag" aria-hidden="true"></i> 举报帖子</h3>
       <div className="report-reason-list">
         {reasons.map((r) => (
           <label className="report-reason-item" key={r.value}>
@@ -383,6 +467,7 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
       <textarea
         className="report-detail-input textarea"
         id="report-detail"
+        aria-label="补充说明（可选，最多500字）"
         placeholder="补充说明（可选，最多500字）"
         maxLength={500}
         rows={4}
@@ -390,8 +475,8 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
         onChange={(e) => setDetail(e.target.value)}
       />
       <div className="report-actions">
-        <button className="report-cancel" onClick={onClose}>取消</button>
-        <button className="report-submit" disabled={submitting} onClick={submit}>
+        <button type="button" className="report-cancel" onClick={onClose}>取消</button>
+        <button type="button" className="report-submit" disabled={submitting} aria-busy={submitting || undefined} onClick={submit}>
           {submitting ? "提交中..." : "提交举报"}
         </button>
       </div>

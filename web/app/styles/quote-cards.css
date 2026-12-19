@@ -11,7 +11,7 @@
     max-width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--color-border-card);
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     border-radius: 10px;
     background: var(--color-bg-item);
     font-size: 14px;

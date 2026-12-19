@@ -15,16 +15,15 @@ export default function BackButton({
 }) {
   const router = useRouter();
   return (
-    <a
-      href="#"
+    <button
+      type="button"
       className={className}
-      onClick={(e) => {
-        e.preventDefault();
+      onClick={() => {
         if (onClick) onClick();
         else router.back();
       }}
     >
-      <i className="fa fa-arrow-left"></i> {label}
-    </a>
+      <i className="fa fa-arrow-left" aria-hidden="true"></i> {label}
+    </button>
   );
 }

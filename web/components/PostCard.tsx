@@ -34,7 +34,7 @@ export default function PostCard({
         <div className="post-card-header">
           {isDraft && (
             <span className="post-draft-tag">
-              <i className="fa fa-file-text-o"></i> 草稿
+              <i className="fa fa-file-text-o" aria-hidden="true"></i> 草稿
             </span>
           )}
           <CategoryBadge category={post.category} />
@@ -54,18 +54,21 @@ export default function PostCard({
         <div className="post-card-footer">
           {isDraft ? (
             <span className="post-card-stats post-card-draft-hint">
-              <i className="fa fa-lock"></i> 仅自己可见
+              <i className="fa fa-lock" aria-hidden="true"></i> 仅自己可见
             </span>
           ) : (
             <>
               <span className="post-card-stats">
-                <i className="fa fa-eye"></i> {post.views || 0}
+                <i className="fa fa-eye" aria-hidden="true"></i>
+                <span className="sr-only">浏览</span> {post.views || 0}
               </span>
               <span className="post-card-stats">
-                <i className="fa fa-thumbs-up"></i> {post.likes || 0}
+                <i className="fa fa-thumbs-up" aria-hidden="true"></i>
+                <span className="sr-only">点赞</span> {post.likes || 0}
               </span>
               <span className="post-card-stats">
-                <i className="fa fa-comment"></i> {post.comment_count ?? 0}
+                <i className="fa fa-comment" aria-hidden="true"></i>
+                <span className="sr-only">评论</span> {post.comment_count ?? 0}
               </span>
             </>
           )}

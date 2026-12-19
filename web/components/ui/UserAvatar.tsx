@@ -60,7 +60,7 @@ export function UserAvatar({
       onError={handleError}
     />
   ) : (
-    <i className={`fa fa-user ${fallbackClassName}`}></i>
+    <i className={`fa fa-user ${fallbackClassName}`} aria-hidden="true"></i>
   );
 
   const corner = !!prefixBadgeColor(userId);

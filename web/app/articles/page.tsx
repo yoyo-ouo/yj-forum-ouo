@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import ArticleCard from "@/components/ArticleCard";
-import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
 import { articleApi, type FeedItem } from "@/lib/api";
 import { usePagedList } from "@/lib/use-paged-list";
 
@@ -27,16 +27,11 @@ export default function ArticlesPage() {
       <div className="forum-post-list">
         {list.loading ? (
           <ListLoading />
+        ) : list.failed && list.items.length === 0 ? (
+          <ListError text="加载失败，请重试" onRetry={list.retry} />
         ) : list.items.length === 0 ? (
           <div className="articles-empty">
-            <ListEmpty text={list.failed ? "加载失败，请稍后重试" : "暂无会馆文章"} />
-            {list.failed && (
-              <div className="forum-load-more">
-                <button type="button" onClick={list.retry}>
-                  重试
-                </button>
-              </div>
-            )}
+            <ListEmpty text="暂无会馆文章" />
           </div>
         ) : (
           list.items.map((it) => <ArticleCard key={it.id} item={it} showSpace />)

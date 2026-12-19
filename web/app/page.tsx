@@ -155,7 +155,7 @@ function FeedSection({
     <section className="home-section">
       <div className="home-section-head">
         <h2 className="home-section-title">
-          <i className={`fa ${icon}`}></i>
+          <i className={`fa ${icon}`} aria-hidden="true"></i>
           <span>{title}</span>
           <span className="home-section-desc">{desc}</span>
         </h2>
@@ -171,7 +171,7 @@ function FeedSection({
           <ListEmpty className="home-section-empty-text" text={failed ? "加载失败" : emptyText} />
           {failed && (
             <button type="button" className="home-load-more-btn" onClick={retry}>
-              <i className="fa fa-refresh"></i> 重试
+              <i className="fa fa-refresh" aria-hidden="true"></i> 重试
             </button>
           )}
         </div>
@@ -187,17 +187,17 @@ function FeedSection({
             >
               {loadingMore ? (
                 <>
-                  <i className="fa fa-spinner fa-spin"></i> 加载中…
+                  <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 加载中…
                 </>
               ) : failed ? (
                 <>
-                  <i className="fa fa-refresh"></i> 重新加载
+                  <i className="fa fa-refresh" aria-hidden="true"></i> 重新加载
                 </>
               ) : exhausted ? (
                 "没有更多了"
               ) : (
                 <>
-                  <i className="fa fa-plus"></i> 加载更多
+                  <i className="fa fa-plus" aria-hidden="true"></i> 加载更多
                 </>
               )}
             </button>
@@ -223,6 +223,9 @@ export default function HomePage() {
   // 右侧榜单：仅在桌面端（侧栏可见，>1180px）请求；手机/平板不发这个请求
   const [rankings, setRankings] = useState<RankingsData | null>(null);
   const [rankingsLoading, setRankingsLoading] = useState(true);
+  const [rankingsError, setRankingsError] = useState(false);
+  // 重试计数：+1 触发重新拉取
+  const [rankingsRetry, setRankingsRetry] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -239,7 +242,10 @@ export default function HomePage() {
           if (!cancelled) setRankings(r.data);
         })
         .catch(() => {
-          if (!cancelled) setRankings(null);
+          if (!cancelled) {
+            setRankings(null);
+            setRankingsError(true);
+          }
         })
         .finally(() => {
           if (!cancelled) setRankingsLoading(false);
@@ -256,7 +262,14 @@ export default function HomePage() {
       cancelled = true;
       mq.removeEventListener("change", onChange);
     };
-  }, []);
+  }, [rankingsRetry]);
+
+  const retryRankings = () => {
+    setRankings(null);
+    setRankingsError(false);
+    setRankingsLoading(true);
+    setRankingsRetry((n) => n + 1);
+  };
 
   useEffect(() => {
     void startPosts();
@@ -271,6 +284,7 @@ export default function HomePage() {
       <AnnouncementBanner />
       <div className="home-layout">
         <div className="home-main">
+          <h1 className="sr-only">妖精论坛</h1>
           <FeedSection
             icon="fa-paper-plane-o"
             title="帖子"
@@ -325,7 +339,7 @@ export default function HomePage() {
         </div>
 
         <aside className="home-sidebar" aria-label="热门榜单">
-          <RankingsSidebar data={rankings} loading={rankingsLoading} />
+          <RankingsSidebar data={rankings} loading={rankingsLoading} error={rankingsError} onRetry={retryRankings} />
         </aside>
       </div>
     </>

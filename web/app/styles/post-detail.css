@@ -118,7 +118,7 @@
 }
 
 .post-body-html blockquote {
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     padding-left: 12px;
     color: var(--color-text-secondary);
     margin: 8px 0;
@@ -192,9 +192,20 @@
     transform: scale(1.05);
 }
 
+/* 键盘焦点环：基础样式在 base.css，这里显式保证按钮可见品牌色焦点 */
+.post-action-btn:focus-visible,
+.post-comment-fab:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
 .post-action-btn.liked {
     background: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
+    color: #B91C1C;
+}
+
+.night-mode .post-action-btn.liked {
+    color: #FCA5A5;
 }
 
 .post-action-btn.liked:hover {
@@ -203,7 +214,11 @@
 
 .post-action-btn.favorited {
     background: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
+    color: #B45309;
+}
+
+.night-mode .post-action-btn.favorited {
+    color: #FBBF24;
 }
 
 .post-action-btn.favorited:hover {
@@ -229,7 +244,7 @@
     right: 20px;
     padding: 6px 16px;
     border-radius: 20px;
-    border: 1px solid var(--color-primary);
+    border: 1px solid var(--color-primary-border);
     background: var(--color-primary);
     color: #fff;
     cursor: pointer;
@@ -253,8 +268,13 @@
 
 .user-follow-btn.following:hover {
     background: rgba(239, 68, 68, 0.1);
-    color: #ef4444;
-    border-color: #ef4444;
+    color: #B91C1C;
+    border-color: #B91C1C;
+}
+
+.night-mode .user-follow-btn.following:hover {
+    color: #FCA5A5;
+    border-color: #FCA5A5;
 }
 
 
@@ -280,8 +300,8 @@
 }
 
 .post-comment-fab:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     transform: translateY(-1px);
 }
 
@@ -321,7 +341,7 @@
     border: 0;
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 14px;
     font-weight: 600;
     font-family: inherit;
@@ -351,6 +371,6 @@
 }
 
 .open-in-app-download:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: underline;
 }

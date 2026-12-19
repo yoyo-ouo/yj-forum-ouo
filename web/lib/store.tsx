@@ -15,6 +15,12 @@ interface StoreState {
   logout: () => Promise<void>;
 }
 
+// 主题切换：仅操作根节点 class（防闪屏脚本已先按同一规则加上 night-mode，此处为客户端校正）
+function applyTheme(t: Theme) {
+  if (t === "night") document.documentElement.classList.add("night-mode");
+  else document.documentElement.classList.remove("night-mode");
+}
+
 const StoreContext = createContext<StoreState>({
   theme: "default",
   setTheme: () => {},
@@ -31,24 +37,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadingUser, setLoadingUser] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // 主题：读取 localStorage + 默认按时间
+  // 主题：读取 localStorage + 默认按时间（DOM 校正当场执行，setState 推迟到下一轮任务避免级联渲染）
   useEffect(() => {
     const saved = localStorage.getItem("forum-theme") as Theme | null;
-    if (saved === "day" || saved === "night") {
-      setThemeState(saved);
-      applyTheme(saved);
-    } else {
-      const h = new Date().getHours();
-      const auto: Theme = h < 6 || h >= 18 ? "night" : "day";
-      setThemeState("default");
-      applyTheme(auto);
-    }
+    const h = new Date().getHours();
+    const auto: Theme = h < 6 || h >= 18 ? "night" : "day";
+    const resolved: Theme = saved === "day" || saved === "night" ? saved : auto;
+    applyTheme(resolved);
+    const timer = window.setTimeout(() => {
+      setThemeState(saved === "day" || saved === "night" ? saved : "default");
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
-
-  const applyTheme = (t: Theme) => {
-    if (t === "night") document.documentElement.classList.add("night-mode");
-    else document.documentElement.classList.remove("night-mode");
-  };
 
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
@@ -103,7 +103,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    // 延迟一轮任务调用，避免 effect 内同步触发刷新；清理时取消未执行的调用
+    const timer = window.setTimeout(() => {
+      void refreshUser();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [refreshUser]);
 
   return (

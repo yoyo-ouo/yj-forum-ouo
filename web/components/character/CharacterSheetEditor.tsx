@@ -413,9 +413,9 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       }
     >
       {loading ? (
-        <div className="cs-editor-state">加载中…</div>
+        <div className="cs-editor-state" role="status">加载中…</div>
       ) : loadError ? (
-        <div className="cs-editor-state is-error">{loadError}</div>
+        <div className="cs-editor-state is-error" role="alert">{loadError}</div>
       ) : (
         <div className="cs-editor-inner">
           <nav className="cs-editor-nav" aria-label="表单分区">
@@ -424,6 +424,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                 key={s.key}
                 type="button"
                 className={activeSection === s.key ? "active" : ""}
+                aria-current={activeSection === s.key ? "true" : undefined}
                 onClick={() => gotoSection(s.key)}
               >
                 {s.label}
@@ -479,12 +480,13 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
               {sectionTitle("attrs", "基础属性")}
               <div className="cs-field">
                 <span>性别<em>*</em></span>
-                <div className="cs-seg">
+                <div className="cs-seg" role="group" aria-label="性别">
                   {CHARACTER_GENDERS.map((g) => (
                     <button
                       key={g.value}
                       type="button"
                       className={form.gender === g.value ? "on" : ""}
+                      aria-pressed={form.gender === g.value}
                       onClick={() => update({ gender: g.value })}
                     >
                       {g.label}
@@ -514,12 +516,13 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                   />
                 </label>
               </div>
-              <div className="cs-chips">
+              <div className="cs-chips" role="group" aria-label="体态预设">
                 {CHARACTER_BUILD_PRESETS.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     className={form.build === preset ? "on" : ""}
+                    aria-pressed={form.build === preset}
                     onClick={() => update({ build: preset })}
                   >
                     {preset}
@@ -618,6 +621,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                 placeholder="详细描写这个角色：来历、性格、与谁有关…"
                 stickyToolbar={false}
                 contentMaxHeight={300}
+                ariaLabel="角色描述"
               />
             </section>
 
@@ -632,7 +636,11 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                   ) : (
                     <span>{uploading === "avatar" ? "…" : "头像"}</span>
                   )}
-                  <button type="button" onClick={() => avatarInputRef.current?.click()}>
+                  <button
+                    type="button"
+                    aria-label={form.avatar_media_id ? "更换头像" : "上传头像"}
+                    onClick={() => avatarInputRef.current?.click()}
+                  >
                     {form.avatar_media_id ? "更换" : "上传"}
                   </button>
                 </div>
@@ -657,6 +665,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                     <button
                       type="button"
                       className="cs-media-slot"
+                      aria-label="添加图片"
                       onClick={() => imageInputRef.current?.click()}
                       disabled={uploading === "image"}
                     >
@@ -692,10 +701,11 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
               {sectionTitle("guild", "归属与语录")}
               <div className="cs-field">
                 <span>所属会馆</span>
-                <div className="cs-seg">
+                <div className="cs-seg" role="group" aria-label="所属会馆方式">
                   <button
                     type="button"
                     className={form.guild.mode === "none" ? "on" : ""}
+                    aria-pressed={form.guild.mode === "none"}
                     onClick={() => update({ guild: { mode: "none", guild_id: 0, custom_name: "" } })}
                   >
                     不填写
@@ -703,6 +713,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                   <button
                     type="button"
                     className={form.guild.mode === "existing" ? "on" : ""}
+                    aria-pressed={form.guild.mode === "existing"}
                     onClick={() => {
                       void ensureGuilds();
                       update({ guild: { ...form.guild, mode: "existing" } });
@@ -713,6 +724,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                   <button
                     type="button"
                     className={form.guild.mode === "custom" ? "on" : ""}
+                    aria-pressed={form.guild.mode === "custom"}
                     onClick={() => update({ guild: { ...form.guild, mode: "custom" } })}
                   >
                     自填名称

@@ -16,7 +16,8 @@
     --altcha-color-primary-content: #ffffff;
     --altcha-color-success: var(--color-primary);
     --altcha-color-success-content: #ffffff;
-    --altcha-color-error: #e74c3c;
+    /* 错误气泡为红色底 + 白色文字：底色加深到 #B91C1C，白字对比度 ≈ 6.4:1（原 #e74c3c ≈ 3.4:1） */
+    --altcha-color-error: #B91C1C;
     --altcha-color-error-content: #ffffff;
     --altcha-color-neutral: var(--color-bg-secondary);
     --altcha-color-neutral-content: var(--color-text-secondary);

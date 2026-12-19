@@ -194,6 +194,36 @@
     display: block;
 }
 
+/* ===== 无障碍：跳到主要内容（skip link，layout.tsx 首个可聚焦元素）===== */
+/* 默认移出视口；键盘聚焦时固定显示在左上角（品牌色底 + 白字，不用白边） */
+.skip-link {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 2000;
+    padding: 10px 16px;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.4;
+    text-decoration: none;
+    border-radius: 0 0 8px 0;
+    transform: translateY(-120%);
+    transition: transform 0.2s ease;
+}
+
+.skip-link:focus-visible {
+    transform: translateY(0);
+}
+
+/* ===== 无障碍：BackButton 由 <a href="#"> 改为 <button> ===== */
+/* 全局 button 重置已处理背景/描边/字体，这里补齐链接与按钮的交互差异 */
+button.post-back-btn,
+button.post-create-back {
+    line-height: inherit;
+    cursor: pointer;
+}
+
 /* ===== 悬浮气泡提示（HoverTip 组件，替代原生 title）===== */
 .hover-tip-wrap {
     position: relative;

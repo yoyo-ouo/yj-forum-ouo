@@ -126,12 +126,15 @@ export default function CharacterBatchConfirmModal({
             <button type="button" className="cb-btn cb-btn-ghost" onClick={onClose} disabled={submitting}>
               返回修改
             </button>
+            {/* 屏幕阅读器只播报一次静态状态；按钮上的秒数倒计时不再每秒朗读 */}
+            <span className="sr-only" role="status">
+              {ready ? "倒计时结束，现在可以确认创建。" : "确认后将在 3 秒后提交，请先阅读本次解析结果。"}
+            </span>
             <button
               type="button"
               className="cb-btn cb-btn-primary"
               onClick={onConfirm}
               disabled={!ready || submitting || after < 0}
-              aria-live="polite"
             >
               {submitting ? (
                 <>

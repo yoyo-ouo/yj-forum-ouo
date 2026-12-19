@@ -62,10 +62,10 @@ export default function ResetPasswordPage() {
     };
   }, []);
 
-  // 成功态：约 3 秒后自动跳转登录页
+  // 成功态：约 8 秒后自动跳转登录页（同时提供「立即前往登录」按钮）
   useEffect(() => {
     if (status !== "success") return;
-    const timer = setTimeout(() => router.replace("/auth"), 3000);
+    const timer = setTimeout(() => router.replace("/auth"), 8000);
     return () => clearTimeout(timer);
   }, [status, router]);
 
@@ -101,65 +101,77 @@ export default function ResetPasswordPage() {
     <div className="auth-container">
       <div className="auth-card reset-password-card">
         {status === "validating" && (
-          <div className="auth-form reset-status">
-            <div className="reset-icon"><i className="fa fa-spinner fa-spin"></i></div>
-            <h2>正在校验重置链接...</h2>
+          <div className="auth-form reset-status" role="status">
+            <div className="reset-icon" aria-hidden="true"><i className="fa fa-spinner fa-spin" aria-hidden="true"></i></div>
+            <h1>正在校验重置链接...</h1>
             <p className="reset-desc">请稍候</p>
           </div>
         )}
 
         {status === "invalid" && (
-          <div className="auth-form reset-status">
-            <div className="reset-icon invalid"><i className="fa fa-times-circle"></i></div>
-            <h2>链接无效或已过期</h2>
+          <div className="auth-form reset-status" role="alert">
+            <div className="reset-icon invalid" aria-hidden="true"><i className="fa fa-times-circle" aria-hidden="true"></i></div>
+            <h1>链接无效或已过期</h1>
             <p className="reset-desc">{message || "重置链接无效、已过期或打开次数已达上限"}</p>
             <Link href="/auth" className="auth-btn primary reset-link-btn">重新申请</Link>
           </div>
         )}
 
         {status === "success" && (
-          <div className="auth-form reset-status">
-            <div className="reset-icon success"><i className="fa fa-check-circle"></i></div>
-            <h2>密码重置成功，请使用新密码登录</h2>
-            <p className="reset-desc">约 3 秒后自动跳转登录页</p>
-            <button className="auth-btn primary" onClick={() => router.replace("/auth")}>前往登录</button>
+          <div className="auth-form reset-status" role="status">
+            <div className="reset-icon success" aria-hidden="true"><i className="fa fa-check-circle" aria-hidden="true"></i></div>
+            <h1>密码重置成功，请使用新密码登录</h1>
+            <p className="reset-desc">约 8 秒后自动跳转登录页</p>
+            <button type="button" className="auth-btn primary" onClick={() => router.replace("/auth")}>立即前往登录</button>
           </div>
         )}
 
         {(status === "valid" || status === "submitting") && (
-          <div className="auth-form">
+          <form
+            className="auth-form"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); void submit(); }}
+          >
             <div className="auth-header">
-              <h2>设置新密码</h2>
+              <h1>设置新密码</h1>
               <p>{email ? `重置链接对应邮箱：${email}` : "请设置新的登录密码"}</p>
             </div>
             <AuthInput
               icon="lock"
               type="password"
+              label="新密码"
+              autoComplete="new-password"
               placeholder="新密码（至少8位，含字母和数字）"
               value={password}
               onChange={(v) => { setPassword(v); if (err) setErr(""); }}
+              ariaInvalid={!!err}
+              ariaDescribedBy={err ? "reset-password-error" : undefined}
             />
             <AuthInput
               icon="lock"
               type="password"
+              label="确认新密码"
+              autoComplete="new-password"
               placeholder="确认新密码"
               value={password2}
               onChange={(v) => { setPassword2(v); if (err) setErr(""); }}
-              onKeyDown={(e) => e.key === "Enter" && submit()}
+              ariaInvalid={!!err}
+              ariaDescribedBy={err ? "reset-password-error" : undefined}
             />
             <AltchaWidget ref={altchaRef} onError={(message) => setErr(message)} />
-            <div className="auth-error">{err}</div>
-            <button className="auth-btn primary" disabled={status === "submitting"} onClick={submit}>
+            <div id="reset-password-error" className="auth-error" role="alert">{err}</div>
+            <button type="submit" className="auth-btn primary" disabled={status === "submitting"} aria-busy={status === "submitting"}>
               {status === "submitting" ? "提交中..." : "确认重置"}
             </button>
             <button
+              type="button"
               className="auth-btn secondary"
               style={{ marginTop: 12, background: "var(--color-bg-icon)", color: "var(--color-text-secondary)" }}
               onClick={() => router.replace("/auth")}
             >
               返回登录
             </button>
-          </div>
+          </form>
         )}
       </div>
     </div>

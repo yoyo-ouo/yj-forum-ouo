@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { userApi, ApiException } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -41,7 +41,7 @@ function DeleteConfirmCard({
 
   return (
     <div className="account-delete-confirm">
-      <h3><i className="fa fa-exclamation-triangle"></i> 确认注销账号？</h3>
+      <h3><i className="fa fa-exclamation-triangle" aria-hidden="true"></i> 确认注销账号？</h3>
       <p className="account-delete-confirm-mode">
         已选择：<strong>{mode === "purge" ? "彻底删除" : "匿名化保留"}</strong>
       </p>
@@ -50,12 +50,44 @@ function DeleteConfirmCard({
           ? "此操作不可恢复：你的账号与全部个人数据将被永久删除。"
           : "注销后账号将无法登录：公开内容（含会馆文章）将以匿名形式保留。"}
       </p>
-      {error && <p className="account-delete-confirm-error">{error}</p>}
+      {error && <p className="account-delete-confirm-error" role="alert">{error}</p>}
       <div className="account-delete-confirm-actions">
         <button type="button" className="account-btn-cancel" onClick={onCancel} disabled={busy}>取消</button>
-        <button type="button" className="account-btn-danger" onClick={confirm} disabled={busy}>
+        <button
+          type="button"
+          className="account-btn-danger"
+          aria-disabled={busy}
+          data-busy={busy || undefined}
+          aria-busy={busy}
+          style={busy ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
+          onClick={() => {
+            if (busy) return;
+            void confirm();
+          }}
+        >
           {busy ? "注销中..." : "确认注销"}
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** 注销成功卡：延迟自动返回首页（≈8 秒），并提供「立即前往首页」按钮 */
+function DeleteSuccessCard({ onGo }: { onGo: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onGo, 8000);
+    return () => clearTimeout(timer);
+  }, [onGo]);
+  return (
+    <div className="account-delete-confirm">
+      <h3 className="account-delete-success-title">
+        <i className="fa fa-check-circle" aria-hidden="true"></i> 账号已注销
+      </h3>
+      <p className="account-delete-confirm-mode" role="status">
+        本地登录状态已清除，约 8 秒后自动返回首页。
+      </p>
+      <div className="account-delete-confirm-actions">
+        <button type="button" className="account-btn-danger" onClick={onGo}>立即前往首页</button>
       </div>
     </div>
   );
@@ -71,12 +103,18 @@ export default function AccountDeletePage() {
   const [password, setPassword] = useState("");
   const [confirmName, setConfirmName] = useState("");
 
+  const goHome = useCallback(() => {
+    // 整页跳转以清空 store 会话状态（router.push 不会清空内存中的 store）
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/");
+  }, []);
+
   // 未登录（且加载完毕）→ 跳登录页
   useEffect(() => {
     if (!loadingUser && !user) router.replace("/auth");
   }, [loadingUser, user, router]);
 
-  if (loadingUser) return <div className="loading-text" style={{ padding: 40 }}>加载中...</div>;
+  if (loadingUser) return <div className="loading-text" role="status" style={{ padding: 40 }}>加载中...</div>;
   if (!user) return null;
 
   const nameMatched = confirmName === user.name;
@@ -93,8 +131,8 @@ export default function AccountDeletePage() {
         onSuccess={() => {
           hide();
           toast("账号已注销", "success");
-          // 注销后本地会话已失效：整页跳回首页以清理 store 状态（稍候让 Toast 展示完）
-          setTimeout(() => { window.location.href = "/"; }, 1200);
+          // 注销后本地会话已失效：保留成功提示约 8 秒（并提供「立即前往首页」），再整页跳回首页以清理 store 状态
+          show(<DeleteSuccessCard onGo={goHome} />);
         }}
       />
     );
@@ -104,18 +142,19 @@ export default function AccountDeletePage() {
     <div className="account-page">
       <div className="account-card">
         <div className="account-page-header">
-          <h1><i className="fa fa-user-times"></i> 账号注销</h1>
+          <h1><i className="fa fa-user-times" aria-hidden="true"></i> 账号注销</h1>
           <p>注销前请仔细阅读以下说明，选择适合你的注销方式。</p>
         </div>
 
         <div className="account-warn-bar">
-          <i className="fa fa-exclamation-triangle"></i> 注销后无法恢复，请谨慎操作。
+          <i className="fa fa-exclamation-triangle" aria-hidden="true"></i> 注销后无法恢复，请谨慎操作。
         </div>
 
         <div className="account-mode-list">
           <button
             type="button"
             className={`account-mode-card ${mode === "purge" ? "selected" : ""}`}
+            aria-pressed={mode === "purge"}
             onClick={() => setMode("purge")}
           >
             <div className="account-mode-head">
@@ -133,6 +172,7 @@ export default function AccountDeletePage() {
           <button
             type="button"
             className={`account-mode-card ${mode === "anonymize" ? "selected" : ""}`}
+            aria-pressed={mode === "anonymize"}
             onClick={() => setMode("anonymize")}
           >
             <div className="account-mode-head">
@@ -169,12 +209,16 @@ export default function AccountDeletePage() {
                 type="text"
                 placeholder={`输入「${user.name}」以确认`}
                 autoComplete="off"
+                aria-invalid={confirmName && !nameMatched ? true : undefined}
+                aria-describedby={confirmName && !nameMatched ? "account-delete-name-hint" : undefined}
                 value={confirmName}
                 onChange={(e) => setConfirmName(e.target.value)}
               />
             </div>
             {confirmName && !nameMatched && (
-              <p className="account-field-hint">用户名不一致，请与当前用户名完全一致</p>
+              <p id="account-delete-name-hint" className="account-field-hint" aria-live="polite">
+                用户名不一致，请与当前用户名完全一致
+              </p>
             )}
             <button type="button" className="account-btn-danger account-submit-btn" disabled={!canSubmit} onClick={openConfirm}>
               确认注销

@@ -14,8 +14,11 @@ export default function GuildMembersPage() {
   const { slug } = useParams<{ slug: string }>();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效
   const [guildData, setGuildData] = useState<{ slug: string; guild: GuildDetail | null } | null>(null);
-  const [listData, setListData] = useState<{ slug: string; members: GuildMember[]; hasMore: boolean } | null>(null);
+  const [listData, setListData] = useState<{ slug: string; members: GuildMember[]; hasMore: boolean; failed: boolean } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  // 会馆详情加载失败（记录 slug，切换会馆后旧失败态自动失效）
+  const [detailFailedSlug, setDetailFailedSlug] = useState<string | null>(null);
+  const [detailRetryKey, setDetailRetryKey] = useState(0);
   const pageRef = useRef(1);
 
   // 会馆详情（名称/成员数/馆长）
@@ -24,34 +27,48 @@ export default function GuildMembersPage() {
     guildApi
       .detail(slug)
       .then((r) => {
-        if (alive) setGuildData({ slug, guild: r.guild });
+        if (alive) {
+          setGuildData({ slug, guild: r.guild });
+          setDetailFailedSlug(null);
+        }
       })
       .catch(() => {
-        if (alive) setGuildData({ slug, guild: null });
+        if (alive) {
+          setGuildData({ slug, guild: null });
+          setDetailFailedSlug(slug);
+        }
       });
     return () => {
       alive = false;
     };
-  }, [slug]);
+  }, [slug, detailRetryKey]);
+
+  const retryDetail = () => {
+    setDetailFailedSlug(null);
+    setDetailRetryKey((k) => k + 1);
+  };
 
   const loadMembers = useCallback(
     async (pageNo: number, append: boolean) => {
       try {
         const r = await guildApi.members(slug, pageNo, 24);
         setListData((prev) => {
-          const base = prev && prev.slug === slug ? prev : { slug, members: [] as GuildMember[], hasMore: false };
+          const base = prev && prev.slug === slug ? prev : { slug, members: [] as GuildMember[], hasMore: false, failed: false };
           return {
             slug,
             members: append ? [...base.members, ...(r.members || [])] : r.members || [],
             hasMore: !!r.has_more,
+            failed: false,
           };
         });
       } catch {
-        setListData((prev) =>
-          prev && prev.slug === slug
-            ? { ...prev, members: append ? prev.members : [], hasMore: false }
-            : { slug, members: [], hasMore: false }
-        );
+        if (append) {
+          // 加载更多失败：保留已加载成员并回退页码，用户可再次点击加载更多
+          pageRef.current = Math.max(1, pageRef.current - 1);
+        } else {
+          // 首屏失败：错误态 + 重试，而不是伪装成空名单
+          setListData({ slug, members: [], hasMore: false, failed: true });
+        }
       } finally {
         setLoadingMore(false);
       }
@@ -72,10 +89,19 @@ export default function GuildMembersPage() {
     loadMembers(pageRef.current, true);
   };
 
+  // 名单加载失败后重试（回到第一页，展示加载态）
+  const retryMembers = () => {
+    pageRef.current = 1;
+    setListData(null);
+    loadMembers(1, false);
+  };
+
   const guild = guildData && guildData.slug === slug ? guildData.guild : null;
   const members = listData && listData.slug === slug ? listData.members : [];
   const hasMore = !!(listData && listData.slug === slug && listData.hasMore);
+  const failed = !!(listData && listData.slug === slug && listData.failed);
   const loading = !listData || listData.slug !== slug;
+  const detailFailed = detailFailedSlug === slug;
   // 馆长特写已单独展示，网格中跳过
   const gridMembers = members.filter((m) => !m.is_leader);
 
@@ -91,9 +117,19 @@ export default function GuildMembersPage() {
 
       <div className="guild-members-header">
         <h1 className="guild-members-title">
-          <i className="fa fa-users"></i> 会馆成员{guild ? ` · 共 ${guild.member_count} 人` : ""}
+          <i className="fa fa-users" aria-hidden="true"></i> 会馆成员{guild ? ` · 共 ${guild.member_count} 人` : ""}
         </h1>
       </div>
+
+      {detailFailed && (
+        <div className="guild-inline-error" role="alert">
+          <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+          <span>会馆信息加载失败</span>
+          <button type="button" className="guild-retry-btn" onClick={retryDetail}>
+            重试
+          </button>
+        </div>
+      )}
 
       {/* 馆长特写（居中，整卡跳转个人主页） */}
       {guild?.leader && (
@@ -118,7 +154,7 @@ export default function GuildMembersPage() {
               </span>
             ) : null}
             <span className="guild-leader-tag" style={{ background: theme, color: contrastText(theme) }}>
-              <i className="fa fa-crown"></i> 馆长
+              <i className="fa fa-crown" aria-hidden="true"></i> 馆长
             </span>
           </div>
           <p className="guild-members-leader-intro">{guild.leader.intro || "这位馆长很低调～"}</p>
@@ -129,6 +165,14 @@ export default function GuildMembersPage() {
       <div className="guild-members-list">
         {loading ? (
           <ListLoading className="guild-members-loading" text="成员加载中..." />
+        ) : failed ? (
+          <div className="guild-feed-error" role="alert">
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+            <span>加载失败，请重试</span>
+            <button type="button" className="guild-retry-btn" onClick={retryMembers}>
+              重试
+            </button>
+          </div>
         ) : gridMembers.length === 0 ? (
           <ListEmpty className="forum-empty" text="还没有成员" />
         ) : (

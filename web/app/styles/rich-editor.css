@@ -104,13 +104,13 @@
 }
 
 .rich-editor-option-btn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .rich-editor-option-btn.active {
     background: var(--color-primary);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     color: #fff !important;
 }
 
@@ -123,7 +123,6 @@
     color: var(--color-text-primary);
     font-size: 12px;
     font-family: inherit;
-    outline: none;
 }
 
 .rich-editor-number:focus {
@@ -137,6 +136,11 @@
     background: var(--color-bg-search);
 }
 
+/* 正文编辑区本身 outline:none（避免内容区出现内嵌焦点框），改用外框高亮指示键盘焦点 */
+.rich-editor-content:focus-within {
+    border-color: var(--color-border-focus);
+}
+
 .rich-editor-body {
     min-height: 300px;
     padding: 14px 16px;
@@ -145,6 +149,13 @@
     line-height: 1.8;
     color: var(--color-text-primary);
     word-break: break-word;
+}
+
+/* 正文编辑区去掉了 outline（由外层 .rich-editor-content:focus-within 变色提示），
+   键盘聚焦时补显式品牌色焦点环（内嵌区域用负偏移，避免超出外层边框） */
+.rich-editor-body:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: -2px;
 }
 
 .rich-editor-body p {
@@ -218,12 +229,12 @@
 .rich-editor-body blockquote {
     margin: 8px 0;
     padding-left: 12px;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     color: var(--color-text-secondary);
 }
 
 .rich-editor-body a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     word-break: break-all;
 }
 
@@ -271,7 +282,7 @@
 }
 
 .embed-node-selected {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     border-style: solid;
 }
 
@@ -286,7 +297,8 @@
     height: 24px;
     border: none;
     border-radius: 50%;
-    background: #ef4444;
+    /* 白字按钮：#DC2626 与白字对比度 ≈ 4.8:1（原 #ef4444 ≈ 3.8:1） */
+    background: #DC2626;
     color: #fff !important;
     font-size: 12px;
     cursor: pointer;
@@ -312,7 +324,7 @@
 }
 
 .embed-node .quote-card:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
 }
 
 .embed-node-selected .quote-card {

@@ -160,12 +160,19 @@
 
 /* 链接 / 强调 */
 .rich-content a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: none;
 }
 
 .rich-content a:hover {
     text-decoration: underline;
+}
+
+/* 键盘焦点：正文链接可见品牌色焦点环（不要白边） */
+.rich-content a:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+    border-radius: 3px;
 }
 
 .rich-content strong {

@@ -14,6 +14,8 @@ export default function GuildLeaderPage() {
   const { slug } = useParams<{ slug: string }>();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效
   const [data, setData] = useState<{ slug: string; page: GuildLeaderPageData | null; failed: boolean } | null>(null);
+  // 失败后的重试计数（变化时重新拉取）
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -28,30 +30,61 @@ export default function GuildLeaderPage() {
     return () => {
       alive = false;
     };
-  }, [slug]);
+  }, [slug, retryKey]);
 
   const page = data && data.slug === slug ? data.page : null;
   const failed = !!(data && data.slug === slug && data.failed);
 
-  // 加载中（含切换会馆时旧数据失效）
+  // 加载中（含切换会馆时旧数据失效）；GlobalLoading 自带 role="status"
   if (!data || data.slug !== slug) {
     return (
       <div className="guild-page guild-leader-page">
+        <h1 className="sr-only">馆长介绍</h1>
         <GlobalLoading />
       </div>
     );
   }
 
-  // 无馆长（或请求失败）→ 空态 + 返回会馆页
+  // 请求失败 → 错误态 + 重试（role="alert"）
+  if (failed) {
+    return (
+      <div className="guild-page guild-leader-page">
+        <h1 className="sr-only">馆长介绍</h1>
+        <div className="guild-empty guild-error" role="alert">
+          <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+          <p className="guild-empty-title">加载失败，请重试</p>
+          <p className="guild-empty-desc">馆长介绍暂时无法加载</p>
+          <div className="guild-error-actions">
+            <button
+              type="button"
+              className="guild-retry-btn"
+              onClick={() => {
+                setData(null);
+                setRetryKey((k) => k + 1);
+              }}
+            >
+              重试
+            </button>
+            <Link className="guild-empty-link" href={`/huiguan/${slug}`}>
+              返回会馆 <i className="fa fa-arrow-right" aria-hidden="true"></i>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 无馆长 → 空态 + 返回会馆页
   if (!page || !page.leader) {
     return (
       <div className="guild-page guild-leader-page">
+        <h1 className="sr-only">馆长介绍</h1>
         <div className="guild-empty">
-          <i className="fa fa-user-o"></i>
+          <i className="fa fa-user-o" aria-hidden="true"></i>
           <p className="guild-empty-title">馆长虚位以待</p>
-          <p className="guild-empty-desc">{failed ? "馆长介绍暂时无法加载" : "这个会馆还没有馆长"}</p>
+          <p className="guild-empty-desc">这个会馆还没有馆长</p>
           <Link className="guild-empty-link" href={`/huiguan/${slug}`}>
-            返回会馆 <i className="fa fa-arrow-right"></i>
+            返回会馆 <i className="fa fa-arrow-right" aria-hidden="true"></i>
           </Link>
         </div>
       </div>
@@ -84,7 +117,7 @@ export default function GuildLeaderPage() {
         <div className="guild-hero-shade"></div>
         <div className="guild-leader-hero-body">
           <p className="guild-leader-hero-guild">
-            <i className="fa fa-home"></i> {guild.name}
+            <i className="fa fa-home" aria-hidden="true"></i> {guild.name}
           </p>
           <div className="guild-leader-hero-avatar">
             <UserAvatar
@@ -98,7 +131,7 @@ export default function GuildLeaderPage() {
             <h1 className="guild-leader-hero-name">{leader.name}</h1>
             {leader.title ? <span className="guild-leader-hero-title">{leader.title}</span> : null}
             <span className="guild-leader-hero-tag">
-              <i className="fa fa-crown"></i> 馆长
+              <i className="fa fa-crown" aria-hidden="true"></i> 馆长
             </span>
           </div>
           <p className="guild-leader-hero-intro">{leader.intro || "这位馆长很低调～"}</p>
@@ -108,7 +141,7 @@ export default function GuildLeaderPage() {
       {/* 寄语（短引用样式） */}
       <section className="guild-leader-panel">
         <h2 className="guild-leader-panel-title theme-ink" style={inkStyle}>
-          <i className="fa fa-quote-left"></i> 馆长寄语
+          <i className="fa fa-quote-left" aria-hidden="true"></i> 馆长寄语
         </h2>
         {page.leader_bio ? (
           <blockquote className="guild-leader-quote">{page.leader_bio}</blockquote>
@@ -120,7 +153,7 @@ export default function GuildLeaderPage() {
       {/* 正文（管理端编辑的 HTML） */}
       <section className="guild-leader-panel">
         <h2 className="guild-leader-panel-title theme-ink" style={inkStyle}>
-          <i className="fa fa-star"></i> 馆长介绍
+          <i className="fa fa-star" aria-hidden="true"></i> 馆长介绍
         </h2>
         {page.content ? (
           <RichContent content={page.content} className="guild-leader-content" />
@@ -135,7 +168,7 @@ export default function GuildLeaderPage() {
           href={`/users/${leader.id}`}
           style={{ background: theme, color: contrastText(theme) }}
         >
-          访问完整个人主页 <i className="fa fa-arrow-right"></i>
+          访问完整个人主页 <i className="fa fa-arrow-right" aria-hidden="true"></i>
         </Link>
       </div>
     </div>

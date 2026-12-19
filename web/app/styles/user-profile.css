@@ -47,7 +47,7 @@
     min-width: 200px;
 }
 
-.user-profile-info h2 {
+.user-profile-info h1 {
     margin: 0 0 8px 0;
     font-size: 24px;
     color: var(--color-text-primary);
@@ -58,7 +58,7 @@
     overflow: hidden;
 }
 
-.user-profile-info h2 #user-profile-name {
+.user-profile-info h1 #user-profile-name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -66,18 +66,18 @@
     flex-shrink: 1;
 }
 
-.user-profile-info h2 .email-verified-badge {
+.user-profile-info h1 .email-verified-badge {
     flex-shrink: 0;
 }
 
-.user-profile-info h2 button#user-profile-name,
-.user-profile-info h2 div#user-profile-name {
+.user-profile-info h1 button#user-profile-name,
+.user-profile-info h1 div#user-profile-name {
     display: inline-block;
     vertical-align: middle;
 }
 
-.user-profile-info h2 button#user-profile-name *,
-.user-profile-info h2 div#user-profile-name * {
+.user-profile-info h1 button#user-profile-name *,
+.user-profile-info h1 div#user-profile-name * {
     display: inline !important;
     white-space: nowrap !important;
 }
@@ -97,7 +97,7 @@
 }
 
 .user-meta-clickable:hover {
-    color: var(--color-primary, #3b82f6);
+    color: var(--color-accent-text, #3b82f6);
     background-color: var(--color-bg-item-hover, rgba(59, 130, 246, 0.08));
 }
 
@@ -117,7 +117,7 @@
 }
 
 .user-name-clickable:hover {
-    color: var(--color-primary, #3b82f6);
+    color: var(--color-accent-text, #3b82f6);
 }
 
 .profile-edit-hint {
@@ -165,7 +165,7 @@
     display: block;
     font-size: 28px;
     font-weight: bold;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .stat-label {
@@ -203,8 +203,8 @@
 }
 
 .profile-tab.active {
-    color: var(--color-primary);
-    border-bottom-color: var(--color-primary);
+    color: var(--color-accent-text);
+    border-bottom-color: var(--color-primary-border);
 }
 
 .profile-tab-create {
@@ -243,7 +243,7 @@
 }
 
 .post-item:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     transform: translateY(-2px);
     box-shadow: 0 8px 24px var(--color-shadow-card);
 }
@@ -360,9 +360,13 @@
     border: 1px solid rgba(245, 158, 11, 0.35);
     border-radius: 10px;
     background: rgba(245, 158, 11, 0.12);
-    color: #f59e0b;
+    color: #B45309;
     font-size: 12px;
     white-space: nowrap;
+}
+
+.night-mode .post-scheduled-tag {
+    color: #FBBF24;
 }
 
 /* 定时发布标签容器：移动端独占一行（包裹层保留标签自然宽度；桌面随行内联） */
@@ -413,14 +417,14 @@
 }
 
 .profile-sub-tab:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .profile-sub-tab.active {
     background: var(--color-primary);
     color: #fff;
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
 }
 
 .post-item-stats span {
@@ -485,14 +489,14 @@
         min-width: 0;
     }
 
-    .user-profile-info h2 {
+    .user-profile-info h1 {
         justify-content: center;
         font-size: 20px;
         max-width: 100%;
     }
 
-    .user-profile-info h2 button#user-profile-name,
-    .user-profile-info h2 div#user-profile-name {
+    .user-profile-info h1 button#user-profile-name,
+    .user-profile-info h1 div#user-profile-name {
         max-width: 100%;
     }
 
@@ -565,8 +569,8 @@
     }
 
     .user-mobile-edit-btn:hover {
-        border-color: var(--color-primary);
-        color: var(--color-primary);
+        border-color: var(--color-primary-border);
+        color: var(--color-accent-text);
     }
 
     /* 账号设置区：整行居中（分隔线随整行居中） */
@@ -632,7 +636,7 @@
         padding: 14px;
     }
 
-    .user-profile-info h2 {
+    .user-profile-info h1 {
         font-size: 18px;
     }
 
@@ -734,6 +738,11 @@
     background: rgba(239, 68, 68, 0.12);
 }
 
+.night-mode .post-draft-delete-btn:hover,
+.night-mode .post-draft-delete-btn.is-confirming {
+    color: #fca5a5;
+}
+
 /* 草稿列表：移动端允许标签/时间/删除按钮换行，避免窄屏溢出 */
 @media (max-width: 640px) {
     .post-item-draft .post-item-footer {
@@ -751,4 +760,98 @@
         justify-content: space-between;
         gap: 8px;
     }
+}
+
+/* ===== 无障碍：可点击控件 button 化后的基础样式与焦点环 ===== */
+/* 已注销态标题已改为 h1（account.css 的 h2 规则不再命中，此处补齐居中） */
+.user-profile-deleted .user-profile-info h1 {
+    justify-content: center;
+}
+
+/* 关注/粉丝统计由 div 改为 button：去掉原生按钮外观，保持原视觉 */
+.user-profile-stats .stat-item-clickable {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.user-profile-stats .stat-item-clickable:focus-visible,
+.user-name-clickable:focus-visible,
+.user-meta-clickable:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+/* 昵称位于 overflow:hidden 的 h1 内，焦点环改为向内收避免被裁剪 */
+.user-profile-info h1 button#user-profile-name:focus-visible {
+    outline-offset: -2px;
+}
+
+/* 帖子/收藏条目为整卡链接（Link）：保持卡片原布局与文字左对齐，去掉链接默认样式 */
+a.post-item {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+a.post-item:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+    border-color: var(--color-border-focus);
+}
+
+/* 草稿卡片：标题链接（卡片内嵌套删除按钮，不再整卡可点） */
+.post-item-title-link {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.post-item-title-link:hover {
+    color: var(--color-accent-text);
+}
+
+.post-item-title-link:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* 邮箱验证码弹窗 */
+.user-verify-desc {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--color-text-secondary);
+}
+
+.user-verify-error {
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #b91c1c;
+}
+
+.night-mode .user-verify-error {
+    color: #fca5a5;
+}
+
+/* 验证码弹窗确认按钮 busy 时改用 aria-disabled（保留焦点），保持去强调外观 */
+.profile-action-save[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.profile-action-save[aria-disabled="true"]:hover {
+    opacity: 0.6;
 }

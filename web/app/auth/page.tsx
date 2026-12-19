@@ -36,13 +36,12 @@ function LoginInner() {
   // URL ?mode=reset&token= 兼容：带 token 的旧链接跳转到重置链接页；仅 mode=reset 时落到忘记密码
   const modeParam = params.get("mode");
   const tokenParam = params.get("token");
+  // 是否由用户手动切过模式；未切过时以 URL 为准（避免 effect 内同步 setState 引发级联渲染）
+  const [modePicked, setModePicked] = useState(false);
+  const activeMode: Mode = modePicked ? mode : modeParam === "reset" && !tokenParam ? "forgot" : "login";
   useEffect(() => {
-    if (modeParam === "reset") {
-      if (tokenParam) {
-        router.replace(`/reset-password?token=${encodeURIComponent(tokenParam)}`);
-      } else {
-        setMode("forgot");
-      }
+    if (modeParam === "reset" && tokenParam) {
+      router.replace(`/reset-password?token=${encodeURIComponent(tokenParam)}`);
     }
   }, [modeParam, tokenParam, router]);
 
@@ -193,6 +192,7 @@ function LoginInner() {
   };
 
   const switchMode = (m: Mode) => {
+    setModePicked(true);
     setMode(m);
     setPwdMatch("");
   };
@@ -206,24 +206,29 @@ function LoginInner() {
     <div className="auth-container">
       <div className="auth-card">
         <div className="auth-tabs">
-          <button className={`auth-tab ${mode === "login" ? "active" : ""}`} data-tab="login" onClick={() => switchMode("login")}>登录</button>
-          <button className={`auth-tab ${mode === "register" ? "active" : ""}`} data-tab="register" onClick={() => switchMode("register")}>注册</button>
+          <button type="button" className={`auth-tab ${activeMode === "login" ? "active" : ""}`} data-tab="login" aria-pressed={activeMode === "login"} onClick={() => switchMode("login")}>登录</button>
+          <button type="button" className={`auth-tab ${activeMode === "register" ? "active" : ""}`} data-tab="register" aria-pressed={activeMode === "register"} onClick={() => switchMode("register")}>注册</button>
         </div>
 
-        {mode === "login" && (
-          <div className="auth-form" id="loginForm">
+        {activeMode === "login" && (
+          <form
+            className="auth-form"
+            id="loginForm"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); login(); }}
+          >
             <div className="auth-header">
-              <h2>欢迎回来</h2>
+              <h1>欢迎回来</h1>
               <p>登录您的妖精论坛账号</p>
             </div>
-            <AuthInput icon="user" placeholder="用户名或邮箱" value={name} onChange={setName} />
-            <AuthInput icon="lock" type="password" placeholder="密码" value={password} onChange={setPassword} onKeyDown={(e) => e.key === "Enter" && login()} />
+            <AuthInput icon="user" label="用户名或邮箱" autoComplete="username" placeholder="用户名或邮箱" value={name} onChange={setName} />
+            <AuthInput icon="lock" type="password" label="密码" autoComplete="current-password" placeholder="密码" value={password} onChange={setPassword} />
             <div className="auth-options">
               <label className="remember-me">
                 <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
                 <span>记住我</span>
               </label>
-              <a href="#" className="forgot-password" onClick={(e) => { e.preventDefault(); switchMode("forgot"); }}>忘记密码？</a>
+              <button type="button" className="forgot-password" onClick={() => switchMode("forgot")}>忘记密码？</button>
             </div>
             <label className="auth-agree">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -235,21 +240,28 @@ function LoginInner() {
               </span>
             </label>
             {altchaWidget}
-            <button className="auth-btn primary" disabled={busy} onClick={login}>{busy ? "登录中..." : "登录"}</button>
-          </div>
+            <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "登录中..." : "登录"}</button>
+          </form>
         )}
 
-        {mode === "register" && (
-          <div className="auth-form" id="registerForm">
+        {activeMode === "register" && (
+          <form
+            className="auth-form"
+            id="registerForm"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); register(); }}
+          >
             <div className="auth-header">
-              <h2>加入我们</h2>
+              <h1>加入我们</h1>
               <p>创建您的妖精论坛账号</p>
             </div>
-            <AuthInput icon="user" placeholder="用户名（2-20个字符）" value={name} onChange={setName} />
-            <AuthInput icon="envelope" type="email" placeholder="邮箱" value={email} onChange={setEmail} />
+            <AuthInput icon="user" label="用户名" autoComplete="username" placeholder="用户名（2-20个字符）" value={name} onChange={setName} />
+            <AuthInput icon="envelope" type="email" label="邮箱" autoComplete="email" placeholder="邮箱" value={email} onChange={setEmail} />
             <AuthInput
               icon="lock"
               type="password"
+              label="密码"
+              autoComplete="new-password"
               placeholder="密码（至少8位，含字母和数字）"
               value={password}
               onChange={(v) => { setPassword(v); setPwdMatch(password2 && v === password2 ? "ok" : password2 ? "no" : ""); }}
@@ -257,14 +269,29 @@ function LoginInner() {
             <AuthInput
               icon="lock"
               type="password"
+              label="确认密码"
+              autoComplete="new-password"
               placeholder="确认密码"
               value={password2}
               onChange={(v) => { setPassword2(v); setPwdMatch(password && v === password ? "ok" : v ? "no" : ""); }}
+              ariaInvalid={pwdMatch === "no"}
+              ariaDescribedBy={pwdMatch === "no" ? "register-pwd-error" : undefined}
             />
             <div className="auth-input-group auth-code-group">
-              <span className="auth-icon"><i className="fa fa-shield"></i></span>
-              <input type="text" placeholder="验证码（6位数字）" maxLength={6} inputMode="numeric" pattern="[0-9]*" value={code} onChange={(e) => setCode(e.target.value)} />
-              <button className="auth-btn code-btn" disabled={busy || countdown > 0} onClick={sendRegisterCode}>
+              <span className="auth-icon" aria-hidden="true"><i className="fa fa-shield" aria-hidden="true"></i></span>
+              <input
+                id="register-code"
+                type="text"
+                placeholder="验证码（6位数字）"
+                maxLength={6}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
+                aria-label="邮箱验证码"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+              <button type="button" className="auth-btn code-btn" disabled={busy || countdown > 0} onClick={sendRegisterCode}>
                 {countdown > 0 ? `${countdown}s` : "获取验证码"}
               </button>
             </div>
@@ -278,22 +305,27 @@ function LoginInner() {
               </span>
             </label>
             {altchaWidget}
-            <button className="auth-btn primary" disabled={busy} onClick={register}>{busy ? "注册中..." : "注册"}</button>
-            <div className="auth-error">{pwdMatch === "no" ? "❌ 两次密码不一致" : pwdMatch === "ok" ? "✅ 密码一致" : ""}</div>
-          </div>
+            <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "注册中..." : "注册"}</button>
+            <div id="register-pwd-error" className="auth-error" role="alert">{pwdMatch === "no" ? "❌ 两次密码不一致" : pwdMatch === "ok" ? "✅ 密码一致" : ""}</div>
+          </form>
         )}
 
-        {mode === "forgot" && (
-          <div className="auth-form" id="forgotPasswordForm">
+        {activeMode === "forgot" && (
+          <form
+            className="auth-form"
+            id="forgotPasswordForm"
+            noValidate
+            onSubmit={(e) => { e.preventDefault(); void sendResetLink(); }}
+          >
             <div className="auth-header">
-              <h2>重置密码</h2>
+              <h1>重置密码</h1>
               <p>输入注册邮箱，我们将发送重置链接</p>
             </div>
-            <AuthInput icon="envelope" type="email" placeholder="注册邮箱" value={email} onChange={setEmail} onKeyDown={(e) => e.key === "Enter" && sendResetLink()} />
+            <AuthInput icon="envelope" type="email" label="注册邮箱" autoComplete="email" placeholder="注册邮箱" value={email} onChange={setEmail} />
             {altchaWidget}
-            <button className="auth-btn primary" disabled={busy} onClick={sendResetLink}>{busy ? "发送中..." : "发送重置链接"}</button>
-            <button className="auth-btn secondary" style={{ marginTop: 12, background: "var(--color-bg-icon)", color: "var(--color-text-secondary)" }} onClick={() => switchMode("login")}>返回登录</button>
-          </div>
+            <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "发送中..." : "发送重置链接"}</button>
+            <button type="button" className="auth-btn secondary" style={{ marginTop: 12, background: "var(--color-bg-icon)", color: "var(--color-text-secondary)" }} onClick={() => switchMode("login")}>返回登录</button>
+          </form>
         )}
 
         <div className="auth-footer">
@@ -309,8 +341,9 @@ function LoginInner() {
         onClose={dismissAgreement}
         lockScroll
         cardClassName="donate-card auth-agree-card"
+        labelledBy="auth-agree-title"
       >
-        <h3 className="auth-agree-title">
+        <h3 className="auth-agree-title" id="auth-agree-title">
           <i className="fa fa-shield" aria-hidden="true"></i> 同意隐私政策与服务条款
         </h3>
         <p className="auth-agree-text">

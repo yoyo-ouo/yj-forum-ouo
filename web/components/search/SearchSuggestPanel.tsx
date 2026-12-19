@@ -88,21 +88,29 @@ export default function SearchSuggestPanel({
 
   useEffect(() => {
     if (!open) return;
-    loadHistory();
-    if (!hotLoaded && !hotLoading) void loadHot("hot");
+    // 延后一个 tick 读取历史/热搜，避免在 effect 内同步 setState 触发级联渲染
+    const t = window.setTimeout(() => {
+      loadHistory();
+      if (!hotLoaded && !hotLoading) void loadHot("hot");
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [open, hotLoaded, hotLoading, loadHot, loadHistory]);
 
   useEffect(() => {
     if (!open) return;
     if (!q) {
       seqRef.current++;
-      setSuggestions([]);
-      setSuggestLoading(false);
-      setActive(-1);
-      return;
+      // 延后一个 tick 清空联想态，避免在 effect 内同步 setState 触发级联渲染
+      const t = window.setTimeout(() => {
+        setSuggestions([]);
+        setSuggestLoading(false);
+        setActive(-1);
+      }, 0);
+      return () => window.clearTimeout(t);
     }
-    setSuggestLoading(true);
     const seq = ++seqRef.current;
+    // 延后一个 tick 进入加载态，避免在 effect 内同步 setState 触发级联渲染
+    const loadingTimer = window.setTimeout(() => setSuggestLoading(true), 0);
     const timer = window.setTimeout(async () => {
       try {
         const r = await searchExtApi.suggest(q);
@@ -116,7 +124,10 @@ export default function SearchSuggestPanel({
         if (seq === seqRef.current) setSuggestLoading(false);
       }
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(loadingTimer);
+      window.clearTimeout(timer);
+    };
   }, [q, open]);
 
   const pick = useCallback(
@@ -166,10 +177,15 @@ export default function SearchSuggestPanel({
     if (!el) return;
     const hasList = Boolean(q) && suggestions.length > 0;
     const activeId = open && q && active >= 0 && active < suggestions.length ? `${listId}-opt-${active}` : "";
+    // 输入框没有可访问名称时补一个（各搜索入口通用）
+    if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) {
+      el.setAttribute("aria-label", "搜索帖子、用户、文章");
+    }
     el.setAttribute("role", "combobox");
     el.setAttribute("aria-autocomplete", "list");
-    el.setAttribute("aria-expanded", hasList ? "true" : "false");
-    if (hasList) el.setAttribute("aria-controls", listId);
+    // aria-expanded 反映整个面板（历史/热搜/联想）是否打开
+    el.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open && hasList) el.setAttribute("aria-controls", listId);
     else el.removeAttribute("aria-controls");
     if (activeId) el.setAttribute("aria-activedescendant", activeId);
     else el.removeAttribute("aria-activedescendant");
@@ -204,14 +220,18 @@ export default function SearchSuggestPanel({
         <div className="ss-section">
           <div className="ss-head">
             <div className="ss-title">
-              <i className="fa fa-search" />
+              <i className="fa fa-search" aria-hidden="true" />
               <span className="ss-title-label">搜索联想</span>
               <span className="ss-sub">匹配「{q}」</span>
             </div>
             <span className="ss-kbd">↑↓ 选择 · Enter 搜索</span>
           </div>
-          {suggestLoading && suggestions.length === 0 && <div className="ss-empty">正在联想…</div>}
-          {!suggestLoading && suggestions.length === 0 && <div className="ss-empty">没有找到相关搜索</div>}
+          {suggestLoading && suggestions.length === 0 && (
+            <div className="ss-empty" role="status">正在联想…</div>
+          )}
+          {!suggestLoading && suggestions.length === 0 && (
+            <div className="ss-empty" role="status">没有找到相关搜索</div>
+          )}
           {suggestions.length > 0 && (
             <div className="ss-suggest-list" id={listId} role="listbox" aria-label="搜索联想">
               {suggestions.map((item, i) => (
@@ -221,11 +241,12 @@ export default function SearchSuggestPanel({
                   id={`${listId}-opt-${i}`}
                   role="option"
                   aria-selected={active === i}
+                  tabIndex={-1}
                   className={`ss-suggest ${active === i ? "active" : ""}`}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => pick(item.keyword)}
                 >
-                  <i className="fa fa-search" />
+                  <i className="fa fa-search" aria-hidden="true" />
                   <span className="ss-suggest-text" title={item.keyword}>
                     <Highlight text={item.keyword} query={q} />
                   </span>
@@ -235,7 +256,7 @@ export default function SearchSuggestPanel({
             </div>
           )}
           <button type="button" className="ss-suggest ss-suggest-submit" onClick={() => pick(q)}>
-            <i className="fa fa-arrow-right ss-enter" />
+            <i className="fa fa-arrow-right ss-enter" aria-hidden="true" />
             <span className="ss-submit-text" title={q}>
               搜索「<b>{q}</b>」
             </span>
@@ -254,7 +275,7 @@ export default function SearchSuggestPanel({
       <div className="ss-section">
         <div className="ss-head">
           <div className="ss-title">
-            <i className="fa fa-clock-o" />
+            <i className="fa fa-clock-o" aria-hidden="true" />
             <span className="ss-title-label">搜索历史</span>
             <span className="ss-sub">仅存本机</span>
           </div>
@@ -269,7 +290,7 @@ export default function SearchSuggestPanel({
             {history.map((item) => (
               <span className="ss-chip" key={item}>
                 <button type="button" className="ss-chip-main" onClick={() => pick(item)}>
-                  <i className="fa fa-clock-o" />
+                  <i className="fa fa-clock-o" aria-hidden="true" />
                   <span className="ss-chip-text" title={item}>{item}</span>
                 </button>
                 <button
@@ -278,7 +299,7 @@ export default function SearchSuggestPanel({
                   aria-label={`删除历史 ${item}`}
                   onClick={() => setHistory(removeSearchHistory(item))}
                 >
-                  <i className="fa fa-times" />
+                  <i className="fa fa-times" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -291,7 +312,11 @@ export default function SearchSuggestPanel({
       <div className="ss-section">
         <div className="ss-head">
           <div className="ss-title">
-            {mode === "random" ? <i className="fa fa-random" /> : <i className="fa fa-fire" />}
+            {mode === "random" ? (
+              <i className="fa fa-random" aria-hidden="true" />
+            ) : (
+              <i className="fa fa-fire" aria-hidden="true" />
+            )}
             <span className="ss-title-label">{mode === "random" ? "随机热搜" : "热门搜索"}</span>
             <span className="ss-sub">
               {mode === "random" ? "随机推荐 · 不代表热度" : "近 30 天全站"}
@@ -310,21 +335,21 @@ export default function SearchSuggestPanel({
               title="换一批"
               onClick={() => void loadHot("random")}
             >
-              <i className="fa fa-refresh" />
+              <i className="fa fa-refresh" aria-hidden="true" />
             </button>
           </div>
         </div>
         {hotLoading ? (
-          <div className="ss-empty">正在加载热搜…</div>
+          <div className="ss-empty" role="status">正在加载热搜…</div>
         ) : hotError ? (
-          <div className="ss-empty">
+          <div className="ss-empty ss-error" role="alert">
             热搜加载失败{" "}
             <button type="button" className="ss-link" onClick={() => void loadHot(mode)}>
               重试
             </button>
           </div>
         ) : hot.length === 0 ? (
-          <div className="ss-empty">暂无热搜，先搜你想找的</div>
+          <div className="ss-empty" role="status">暂无热搜，先搜你想找的</div>
         ) : (
           <div className="ss-hot-grid">
             {hot.map((item, i) => (

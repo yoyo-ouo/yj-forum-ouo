@@ -80,8 +80,12 @@
 }
 
 .profile-edit-input:focus {
-    outline: none;
-    border-color: var(--color-primary);
+    border-color: var(--color-border-focus);
+}
+
+.profile-edit-input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 1px;
 }
 
 .profile-edit-textarea {
@@ -198,14 +202,14 @@
 }
 
 .profile-gender-opt:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .profile-gender-opt.active {
     background: var(--color-primary);
     color: #fff;
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
 }
 
 .profile-birthday-picker {
@@ -231,8 +235,8 @@
 }
 
 .profile-birthday-picker .bp-arrow:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 
@@ -303,8 +307,8 @@
 }
 
 .profile-cal-btn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 /* 窄屏：生日选择器收窄，避免在编辑弹窗中横向溢出 */
@@ -365,8 +369,8 @@
 }
 
 .profile-cal-nav:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .profile-cal-title {
@@ -378,7 +382,7 @@
 
 .profile-cal-title i {
     margin-right: 6px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .profile-cal-month-title {
@@ -458,6 +462,47 @@
 .profile-action-save:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* ===== 无障碍：焦点环（品牌色）与 button 化样式补齐 ===== */
+/* 头像上传区由 div 改为 button：保持原卡片外观，补禁用态 */
+.profile-avatar-upload-area {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    color: inherit;
+}
+
+.profile-avatar-upload-area:disabled {
+    cursor: default;
+    opacity: 0.75;
+}
+
+/* 生日年月日输入框原有 outline:none，补清晰的品牌色焦点环 */
+.profile-birthday-picker .bp-year:focus,
+.profile-birthday-picker .bp-month:focus,
+.profile-birthday-picker .bp-day:focus {
+    border-color: var(--color-border-focus);
+}
+
+.profile-birthday-picker .bp-year:focus-visible,
+.profile-birthday-picker .bp-month:focus-visible,
+.profile-birthday-picker .bp-day:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 1px;
+}
+
+.profile-detail-edit-btn:focus-visible,
+.profile-avatar-switch-btn:focus-visible,
+.profile-avatar-upload-area:focus-visible,
+.profile-gender-opt:focus-visible,
+.profile-birthday-picker .bp-arrow:focus-visible,
+.profile-cal-btn:focus-visible,
+.profile-cal-nav:focus-visible,
+.profile-cal-day:focus-visible,
+.profile-action-btn:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 

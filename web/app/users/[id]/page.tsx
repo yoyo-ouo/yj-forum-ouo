@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useRef } from "react";
-import PostCard from "@/components/PostCard";
 import FollowListModal, { FollowTab } from "@/components/FollowListModal";
 import UserProfileModal from "@/components/UserProfileModal";
 import EmailChangeModal from "@/components/EmailChangeModal";
 import CategoryBadge from "@/components/ui/CategoryBadge";
 import SpaceBadge from "@/components/ui/SpaceBadge";
 import { LoadMoreButton } from "@/components/ui/ListState";
+import Modal from "@/components/ui/Modal";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import HoverTip from "@/components/ui/HoverTip";
@@ -20,6 +21,17 @@ import { userApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem,
 import { newspaperApi, type NewspaperSubmission } from "@/lib/api/newspaper";
 import { ageDisplay, contrastText, isScheduledPost, themeColor } from "@/lib/constants";
 import { useStore } from "@/lib/store";
+
+interface ProfileStats {
+  post_count?: number;
+  total_likes?: number;
+  total_views?: number;
+}
+
+interface FollowStats {
+  following_count?: number;
+  follower_count?: number;
+}
 
 function fmtDate(v?: string) {
   if (!v) return "-";
@@ -74,8 +86,8 @@ export default function UserPage() {
   const { user: me, userId, refreshUser } = useStore();
   const { toast } = useToast();
   const [profile, setProfile] = useState<User | null>(null);
-  const [stats, setStats] = useState<any>(null);
-  const [followStats, setFollowStats] = useState<any>(null);
+  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [followStats, setFollowStats] = useState<FollowStats | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   // 帖子列表分页（has_more 由后端多取一条探测）
   const [postsLoading, setPostsLoading] = useState(true);
@@ -91,12 +103,20 @@ export default function UserPage() {
   const [showFollowList, setShowFollowList] = useState<FollowTab | null>(null);
   const [followUsers, setFollowUsers] = useState<UserBrief[]>([]);
   const [followHasMore, setFollowHasMore] = useState(false);
+  const [followLoading, setFollowLoading] = useState(false);
   const [followLoadingMore, setFollowLoadingMore] = useState(false);
+  const [followError, setFollowError] = useState("");
   const followPageRef = useRef(1);
   const [showProfileModal, setShowProfileModal] = useState(false);
   // 移动端「编辑」按钮：直接打开编辑态；点名字/资料仍打开详情态
   const [profileModalEdit, setProfileModalEdit] = useState(false);
   const [showEmailChange, setShowEmailChange] = useState(false);
+  // 邮箱验证码弹窗（替代 window.prompt）
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false);
+  const [verifyCode, setVerifyCode] = useState("");
+  const [verifyError, setVerifyError] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const verifyInputRef = useRef<HTMLInputElement | null>(null);
   const [activeTab, setActiveTab] = useState<"posts" | "comments" | "likes" | "submissions">("posts");
   const [submissions, setSubmissions] = useState<NewspaperSubmission[] | null>(null);
   const [submissionsError, setSubmissionsError] = useState("");
@@ -104,17 +124,23 @@ export default function UserPage() {
   const submissionsInFlightRef = useRef(false);
   const [postView, setPostView] = useState<"posts" | "favorites" | "drafts">("posts");
   const [comments, setComments] = useState<ReplyItem[] | null>(null);
+  const [commentsError, setCommentsError] = useState("");
   const [commentsHasMore, setCommentsHasMore] = useState(false);
   const [commentsLoadingMore, setCommentsLoadingMore] = useState(false);
   const commentsPageRef = useRef(1);
   const [favorites, setFavorites] = useState<Post[] | null>(null);
+  const [favoritesError, setFavoritesError] = useState("");
   const [favoritesHasMore, setFavoritesHasMore] = useState(false);
   const [favoritesLoadingMore, setFavoritesLoadingMore] = useState(false);
   const favoritesPageRef = useRef(1);
   // 我的草稿（仅本人；服务端按 user_id 隔离）
   const [drafts, setDrafts] = useState<PostDraftItem[] | null>(null);
+  const [draftsError, setDraftsError] = useState("");
   const [confirmDraftId, setConfirmDraftId] = useState("");
   const draftConfirmTimerRef = useRef<number | null>(null);
+  // 撤回投稿：ConfirmDialog 控制的待确认稿件与提交中状态
+  const [withdrawTargetId, setWithdrawTargetId] = useState<number | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
   // 谁赞了我（仅本人）：cursor 分页
   const [likes, setLikes] = useState<LikeItem[] | null>(null);
 
@@ -135,20 +161,22 @@ export default function UserPage() {
     }
   }, []);
 
-  const withdrawSubmission = useCallback(
-    async (id: number) => {
-      if (!window.confirm("确定撤回这篇稿件吗？撤回后可重新投稿。")) return;
-      try {
-        await newspaperApi.withdraw(id);
-        toast("稿件已撤回", "success");
-        setSubmissions(null);
-        await loadSubmissions();
-      } catch (e) {
-        toast(e instanceof ApiException ? e.message : "撤回失败", "error");
-      }
-    },
-    [loadSubmissions, toast]
-  );
+  /** 确认撤回投稿（由 ConfirmDialog 触发） */
+  const confirmWithdraw = useCallback(async () => {
+    if (withdrawTargetId === null || withdrawing) return;
+    setWithdrawing(true);
+    try {
+      await newspaperApi.withdraw(withdrawTargetId);
+      toast("稿件已撤回", "success");
+      setWithdrawTargetId(null);
+      setSubmissions(null);
+      await loadSubmissions();
+    } catch (e) {
+      toast(e instanceof ApiException ? e.message : "撤回失败", "error");
+    } finally {
+      setWithdrawing(false);
+    }
+  }, [withdrawTargetId, withdrawing, loadSubmissions, toast]);
   const [likesCursor, setLikesCursor] = useState("");
   const [likesHasMore, setLikesHasMore] = useState(false);
   const [likesLoading, setLikesLoading] = useState(false);
@@ -208,8 +236,8 @@ export default function UserPage() {
         return;
       }
       setSignedToday(!!r.user.last_sign_in && r.user.last_sign_in === shanghaiDateStr());
-      setStats(r.stats);
-      setFollowStats(r.follow_stats);
+      setStats(r.stats ?? null);
+      setFollowStats(r.follow_stats ?? null);
       setIsFollowing(!!r.is_following);
       setIsSelf(!!r.is_self || userId === id);
       setGuild(r.guild || null);
@@ -220,8 +248,14 @@ export default function UserPage() {
       if (r.is_self || userId === id) {
         postDraftApi
           .list(50)
-          .then((dr) => setDrafts(dr.drafts || []))
-          .catch(() => setDrafts([]));
+          .then((dr) => {
+            setDraftsError("");
+            setDrafts(dr.drafts || []);
+          })
+          .catch((e) => {
+            setDrafts([]);
+            setDraftsError(e instanceof ApiException ? e.message : "草稿加载失败");
+          });
       }
     } catch (e) {
       toast(e instanceof ApiException ? e.message : "用户不存在", "error");
@@ -230,26 +264,38 @@ export default function UserPage() {
     }
   }, [id, userId, toast, loadPosts]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // 延后一个 tick，避免在 effect 内同步触发加载态更新
+    const t = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(t);
+  }, [load]);
 
   const loadComments = useCallback(
     async (pageNo: number, append: boolean) => {
-      if (append) setCommentsLoadingMore(true);
+      if (append) {
+        setCommentsLoadingMore(true);
+      } else {
+        setCommentsError("");
+        setComments(null);
+      }
       try {
         const r = await userApi.comments(id, pageNo, 50);
         setComments((prev) => (append ? [...(prev || []), ...(r.comments || [])] : r.comments || []));
         setCommentsHasMore(!!r.has_more);
         commentsPageRef.current = pageNo;
-      } catch {
-        if (!append) {
+      } catch (e) {
+        if (append) {
+          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+        } else {
           setComments([]);
           setCommentsHasMore(false);
+          setCommentsError(e instanceof ApiException ? e.message : "评论加载失败");
         }
       } finally {
         if (append) setCommentsLoadingMore(false);
       }
     },
-    [id]
+    [id, toast]
   );
 
   useEffect(() => {
@@ -261,35 +307,48 @@ export default function UserPage() {
 
   const loadFavorites = useCallback(
     async (pageNo: number, append: boolean) => {
-      if (append) setFavoritesLoadingMore(true);
+      if (append) {
+        setFavoritesLoadingMore(true);
+      } else {
+        setFavoritesError("");
+        setFavorites(null);
+      }
       try {
         const r = await userApi.favorites(id, pageNo, 50);
         setFavorites((prev) => (append ? [...(prev || []), ...(r.posts || [])] : r.posts || []));
         setFavoritesHasMore(!!r.has_more);
         favoritesPageRef.current = pageNo;
-      } catch {
-        if (!append) {
+      } catch (e) {
+        if (append) {
+          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+        } else {
           setFavorites([]);
           setFavoritesHasMore(false);
+          setFavoritesError(e instanceof ApiException ? e.message : "收藏加载失败");
         }
       } finally {
         if (append) setFavoritesLoadingMore(false);
       }
     },
-    [id]
+    [id, toast]
   );
 
   useEffect(() => {
-    if (isSelf && postView === "favorites" && favorites === null) void loadFavorites(1, false);
+    if (!isSelf || postView !== "favorites" || favorites !== null) return;
+    // 延后一个 tick，避免在 effect 内同步触发加载态更新
+    const t = window.setTimeout(() => void loadFavorites(1, false), 0);
+    return () => window.clearTimeout(t);
   }, [isSelf, postView, favorites, loadFavorites]);
 
   const loadDrafts = useCallback(async () => {
     setDrafts(null);
+    setDraftsError("");
     try {
       const r = await postDraftApi.list(50);
       setDrafts(r.drafts || []);
-    } catch {
+    } catch (e) {
       setDrafts([]);
+      setDraftsError(e instanceof ApiException ? e.message : "草稿加载失败");
     }
   }, []);
 
@@ -375,8 +434,8 @@ export default function UserPage() {
     try {
       const r = await userApi.follow(id);
       setIsFollowing(r.following);
-    } catch (e: any) {
-      toast(e.message, "error");
+    } catch (e) {
+      toast(e instanceof ApiException ? e.message : "操作失败", "error");
     }
   };
 
@@ -385,6 +444,12 @@ export default function UserPage() {
   const loadFollow = useCallback(
     async (tab: FollowTab, pageNo: number, append: boolean) => {
       const seq = ++followSeqRef.current;
+      if (append) {
+        setFollowLoadingMore(true);
+      } else {
+        setFollowLoading(true);
+        setFollowError("");
+      }
       try {
         const r =
           tab === "following"
@@ -395,43 +460,81 @@ export default function UserPage() {
         if (seq !== followSeqRef.current) return; // 已切换 Tab/关闭，丢弃过期响应
         setFollowUsers((prev) => (append ? [...prev, ...(r.users || [])] : r.users || []));
         setFollowHasMore(!!r.has_more);
-      } catch {
+        setFollowError("");
+      } catch (e) {
         if (seq !== followSeqRef.current) return;
-        if (!append) setFollowUsers([]);
-        setFollowHasMore(false);
+        if (append) {
+          // 追加失败回退页码：保留已加载项，重试仍请求同一页，避免跳页
+          followPageRef.current = Math.max(1, followPageRef.current - 1);
+          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+        } else {
+          setFollowUsers([]);
+          setFollowHasMore(false);
+          setFollowError(e instanceof ApiException ? e.message : "列表加载失败");
+        }
       } finally {
-        if (seq === followSeqRef.current) setFollowLoadingMore(false);
+        if (seq === followSeqRef.current) {
+          setFollowLoading(false);
+          setFollowLoadingMore(false);
+        }
       }
     },
-    [id]
+    [id, toast]
   );
 
   const openFollowList = (kind: FollowTab) => {
     setShowFollowList(kind);
     setFollowUsers([]);
     setFollowHasMore(false);
+    setFollowLoadingMore(false);
     followPageRef.current = 1;
     loadFollow(kind, 1, false);
+  };
+
+  const retryFollow = () => {
+    if (!showFollowList) return;
+    followPageRef.current = 1;
+    loadFollow(showFollowList, 1, false);
   };
 
   const loadMoreFollow = () => {
     if (!showFollowList) return;
     followPageRef.current += 1;
-    setFollowLoadingMore(true);
     loadFollow(showFollowList, followPageRef.current, true);
   };
 
+  /** 发送邮箱验证码并打开输入弹窗（不再使用 window.prompt） */
   const sendVerifyEmail = async () => {
     try {
       await userApi.verifyEmail();
-      const code = window.prompt("验证码已发送至你的邮箱，请输入收到的 6 位验证码：");
-      if (!code) return;
-      await userApi.verifyEmailConfirm(code.trim());
+      setVerifyCode("");
+      setVerifyError("");
+      setVerifyModalOpen(true);
+    } catch (e) {
+      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+    }
+  };
+
+  /** 提交邮箱验证码 */
+  const confirmVerifyEmail = async () => {
+    if (verifyBusy) return;
+    const code = verifyCode.trim();
+    if (!code) {
+      setVerifyError("请输入收到的 6 位验证码");
+      return;
+    }
+    setVerifyBusy(true);
+    setVerifyError("");
+    try {
+      await userApi.verifyEmailConfirm(code);
+      setVerifyModalOpen(false);
       toast("邮箱验证成功", "success");
       await refreshUser();
       load();
-    } catch (e: any) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+    } catch (e) {
+      setVerifyError(e instanceof ApiException ? e.message : "验证失败，请重试");
+    } finally {
+      setVerifyBusy(false);
     }
   };
 
@@ -469,14 +572,31 @@ export default function UserPage() {
   useEffect(() => {
     if (!isSelf) return;
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "submissions") {
+    if (tab !== "submissions") return;
+    // 延后一个 tick，避免在 effect 内同步触发状态更新
+    const t = window.setTimeout(() => {
       setActiveTab("submissions");
       if (submissions === null) void loadSubmissions();
-    }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [isSelf, loadSubmissions, submissions]);
 
-  if (loading) return <div className="loading-text" style={{ padding: 40 }}>加载中...</div>;
-  if (!profile) return <div className="loading-text" style={{ padding: 40 }}>用户不存在</div>;
+  if (loading) {
+    return (
+      <>
+        <h1 className="sr-only">用户主页</h1>
+        <div className="loading-text" role="status" style={{ padding: 40 }}>加载中...</div>
+      </>
+    );
+  }
+  if (!profile) {
+    return (
+      <>
+        <h1 className="sr-only">用户主页</h1>
+        <div className="loading-text" style={{ padding: 40 }}>用户不存在</div>
+      </>
+    );
+  }
 
   // 已注销用户：简洁态（默认头像 + 说明文案，隐藏 Tab/帖子列表/关注等交互）
   if (profile.deleted) {
@@ -485,13 +605,13 @@ export default function UserPage() {
         <div className="user-profile-card user-profile-deleted">
           <div className="user-profile-avatar-wrapper">
             <div className="user-profile-avatar">
-              <i className="fa fa-user avatar-fallback avatar-fallback-lg"></i>
+              <i className="fa fa-user avatar-fallback avatar-fallback-lg" aria-hidden="true"></i>
             </div>
           </div>
           <div className="user-profile-info">
-            <h2>
+            <h1>
               <span className="user-profile-deleted-name">已注销账户</span>
-            </h2>
+            </h1>
             <p className="user-profile-intro">该账号已注销，内容已匿名化保留</p>
           </div>
         </div>
@@ -515,32 +635,60 @@ export default function UserPage() {
             </div>
           </div>
           <div className="user-profile-info">
-            <h2>
-              <div id="user-profile-name" className="user-name-clickable Username" title="点击查看详情" onClick={() => { setProfileModalEdit(false); setShowProfileModal(true); }}>
+            <h1>
+              <button
+                type="button"
+                id="user-profile-name"
+                className="user-name-clickable Username"
+                title="点击查看详情"
+                aria-label={`${profile.name}，查看个人资料`}
+                onClick={() => { setProfileModalEdit(false); setShowProfileModal(true); }}
+              >
                 {profile.name}
-              </div>
-            </h2>
+              </button>
+            </h1>
             <p className="user-profile-intro" id="user-profile-intro">{profile.intro || "这个人很懒，什么都没留下~"}</p>
             <div className="user-profile-meta">
-              <span className="user-meta-item user-meta-clickable" id="user-profile-gender" title="点击查看详情" onClick={() => setShowProfileModal(true)}>
-                <i className="fa fa-user"></i> {profile.gender === 1 ? "男" : profile.gender === 2 ? "女" : "保密"}
-              </span>
-              <span className="user-meta-item user-meta-clickable" id="user-profile-age" title="点击查看详情" onClick={() => setShowProfileModal(true)}>
-                <i className="fa fa-birthday-cake"></i> {ageDisplay(profile.age)}
-              </span>
+              <button
+                type="button"
+                className="user-meta-item user-meta-clickable"
+                id="user-profile-gender"
+                title="点击查看详情"
+                aria-label={`查看个人资料：性别 ${profile.gender === 1 ? "男" : profile.gender === 2 ? "女" : "保密"}`}
+                onClick={() => setShowProfileModal(true)}
+              >
+                <i className="fa fa-user" aria-hidden="true"></i> {profile.gender === 1 ? "男" : profile.gender === 2 ? "女" : "保密"}
+              </button>
+              <button
+                type="button"
+                className="user-meta-item user-meta-clickable"
+                id="user-profile-age"
+                title="点击查看详情"
+                aria-label={`查看个人资料：年龄 ${ageDisplay(profile.age)}`}
+                onClick={() => setShowProfileModal(true)}
+              >
+                <i className="fa fa-birthday-cake" aria-hidden="true"></i> {ageDisplay(profile.age)}
+              </button>
               {profile.region && (
-                <span className="user-meta-item user-meta-clickable" id="user-profile-region" title="点击查看详情" onClick={() => setShowProfileModal(true)}>
-                  <i className="fa fa-map-marker"></i> {profile.region}
-                </span>
+                <button
+                  type="button"
+                  className="user-meta-item user-meta-clickable"
+                  id="user-profile-region"
+                  title="点击查看详情"
+                  aria-label={`查看个人资料：地区 ${profile.region}`}
+                  onClick={() => setShowProfileModal(true)}
+                >
+                  <i className="fa fa-map-marker" aria-hidden="true"></i> {profile.region}
+                </button>
               )}
               {profile.email_verified === 1 ? (
                 <span className="user-meta-item email-verified-badge" id="user-profile-email-verified-meta" title="邮箱已验证">
-                  <i className="fa fa-envelope"></i> 已验证
+                  <i className="fa fa-envelope" aria-hidden="true"></i> 已验证
                 </span>
               ) : (
                 isSelf && (
                   <button type="button" className="user-meta-item user-meta-clickable email-verify-btn" id="user-profile-verify-email" onClick={sendVerifyEmail}>
-                    <i className="fa fa-envelope"></i> 验证邮箱
+                    <i className="fa fa-envelope" aria-hidden="true"></i> 验证邮箱
                   </button>
                 )
               )}
@@ -554,20 +702,20 @@ export default function UserPage() {
                       href={`/huiguan/${guild.slug}`}
                       style={{ background: themeColor(guild.theme_color), color: contrastText(themeColor(guild.theme_color)) }}
                     >
-                      <i className="fa fa-home"></i> {guild.name}
+                      <i className="fa fa-home" aria-hidden="true"></i> {guild.name}
                     </Link>
                   </HoverTip>
                   {isLeader && (
                     <HoverTip text={`TA 是「${guildTitle(guild.name)}」的馆长`}>
                       <span className="user-guild-chip user-leader-chip">
-                        <i className="fa fa-crown"></i> 馆长
+                        <i className="fa fa-crown" aria-hidden="true"></i> 馆长
                       </span>
                     </HoverTip>
                   )}
                 </>
               ) : (
                 <span className="user-guild-tag user-guild-none" id="user-profile-no-guild">
-                  <i className="fa fa-home"></i> 未加入会馆
+                  <i className="fa fa-home" aria-hidden="true"></i> 未加入会馆
                 </span>
               )}
             </div>
@@ -589,28 +737,46 @@ export default function UserPage() {
               <span className="stat-number" id="user-spirit">{profile.spirit ?? 0}</span>
               <span className="stat-label">灵力值</span>
             </div>
-            <div className="stat-item stat-item-clickable" onClick={() => openFollowList("following")}>
+            <button
+              type="button"
+              className="stat-item stat-item-clickable"
+              aria-label={`关注 ${followStats?.following_count || 0}`}
+              onClick={() => openFollowList("following")}
+            >
               <span className="stat-number" id="user-following-count">{followStats?.following_count || 0}</span>
               <span className="stat-label">关注</span>
-            </div>
-            <div className="stat-item stat-item-clickable" onClick={() => openFollowList("followers")}>
+            </button>
+            <button
+              type="button"
+              className="stat-item stat-item-clickable"
+              aria-label={`粉丝 ${followStats?.follower_count || 0}`}
+              onClick={() => openFollowList("followers")}
+            >
               <span className="stat-number" id="user-follower-count">{followStats?.follower_count || 0}</span>
               <span className="stat-label">粉丝</span>
-            </div>
+            </button>
           </div>
           {!isSelf && (
-            <button className={`user-follow-btn ${isFollowing ? "following" : ""}`} id="user-follow-btn" onClick={toggleFollow}>
+            <button
+              type="button"
+              className={`user-follow-btn ${isFollowing ? "following" : ""}`}
+              id="user-follow-btn"
+              aria-pressed={isFollowing}
+              onClick={toggleFollow}
+            >
               {isFollowing ? "已关注" : "+ 关注"}
             </button>
           )}
           {isSelf && (
             <button
+              type="button"
               className={`user-follow-btn user-signin-btn ${signedToday ? "signed" : ""}`}
               id="user-signin-btn"
               disabled={signingIn || signedToday}
+              aria-busy={signingIn || undefined}
               onClick={doSignIn}
             >
-              <i className="fa fa-calendar-check-o"></i>
+              <i className="fa fa-calendar-check-o" aria-hidden="true"></i>
               <span className="user-signin-label user-signin-label-desktop">{signedToday ? "今日已签到" : "今日签到 +10"}</span>
               <span className="user-signin-label user-signin-label-mobile">{signedToday ? "已签到" : "签到"}</span>
             </button>
@@ -625,7 +791,7 @@ export default function UserPage() {
                 setShowProfileModal(true);
               }}
             >
-              <i className="fa fa-pencil"></i> 编辑
+              <i className="fa fa-pencil" aria-hidden="true"></i> 编辑
             </button>
           )}
           {/* 设定信息：位于账号设置（更换邮箱/注销）上方，全宽 */}
@@ -633,51 +799,67 @@ export default function UserPage() {
           {isSelf && !profile.deleted && (
             <div className="user-account-settings" id="user-account-settings">
               <button type="button" className="account-settings-btn" onClick={() => setShowEmailChange(true)}>
-                <i className="fa fa-envelope-o"></i> 更换邮箱
+                <i className="fa fa-envelope-o" aria-hidden="true"></i> 更换邮箱
               </button>
               <Link href="/account/delete" className="account-settings-btn account-settings-danger">
-                <i className="fa fa-user-times"></i> 注销账号
+                <i className="fa fa-user-times" aria-hidden="true"></i> 注销账号
               </Link>
             </div>
           )}
         </div>
 
         <div className="user-profile-tabs">
-          <button className={`profile-tab ${visibleTab === "posts" ? "active" : ""}`} data-tab="posts" onClick={() => setActiveTab("posts")}>
-            <i className="fa fa-file-text"></i> 帖子列表
+          <button
+            type="button"
+            className={`profile-tab ${visibleTab === "posts" ? "active" : ""}`}
+            data-tab="posts"
+            aria-pressed={visibleTab === "posts"}
+            onClick={() => setActiveTab("posts")}
+          >
+            <i className="fa fa-file-text" aria-hidden="true"></i> 帖子列表
           </button>
           {isSelf && (
-            <button className={`profile-tab ${activeTab === "comments" ? "active" : ""}`} data-tab="comments" onClick={() => setActiveTab("comments")}>
-              <i className="fa fa-comment-o"></i> 评论列表
+            <button
+              type="button"
+              className={`profile-tab ${activeTab === "comments" ? "active" : ""}`}
+              data-tab="comments"
+              aria-pressed={activeTab === "comments"}
+              onClick={() => setActiveTab("comments")}
+            >
+              <i className="fa fa-comment-o" aria-hidden="true"></i> 评论列表
             </button>
           )}
           {isSelf && (
             <button
+              type="button"
               className={`profile-tab ${activeTab === "likes" ? "active" : ""}`}
               data-tab="likes"
+              aria-pressed={activeTab === "likes"}
               onClick={() => {
                 setActiveTab("likes");
                 if (likes === null) void loadLikes("", false);
               }}
             >
-              <i className="fa fa-thumbs-up"></i> 谁赞了我
+              <i className="fa fa-thumbs-up" aria-hidden="true"></i> 谁赞了我
             </button>
           )}
           {isSelf && (
             <button
+              type="button"
               className={`profile-tab ${activeTab === "submissions" ? "active" : ""}`}
               data-tab="submissions"
+              aria-pressed={activeTab === "submissions"}
               onClick={() => {
                 setActiveTab("submissions");
                 if (submissions === null) void loadSubmissions();
               }}
             >
-              <i className="fa fa-newspaper-o"></i> 我的投稿
+              <i className="fa fa-newspaper-o" aria-hidden="true"></i> 我的投稿
             </button>
           )}
           {isSelf && (
             <Link href="/post/create" className="profile-tab profile-tab-create">
-              <i className="fa fa-pencil"></i> 发布新帖
+              <i className="fa fa-pencil" aria-hidden="true"></i> 发布新帖
             </Link>
           )}
         </div>
@@ -688,34 +870,40 @@ export default function UserPage() {
               {isSelf && (
                 <div className="profile-sub-tabs">
                   <button
+                    type="button"
                     className={`profile-sub-tab ${postView === "posts" ? "active" : ""}`}
+                    aria-pressed={postView === "posts"}
                     onClick={() => setPostView("posts")}
                   >
-                    <i className="fa fa-file-text"></i> 帖子
+                    <i className="fa fa-file-text" aria-hidden="true"></i> 帖子
                   </button>
                   <button
+                    type="button"
                     className={`profile-sub-tab ${postView === "favorites" ? "active" : ""}`}
+                    aria-pressed={postView === "favorites"}
                     onClick={() => setPostView("favorites")}
                   >
-                    <i className="fa fa-bookmark"></i> 我的收藏
+                    <i className="fa fa-bookmark" aria-hidden="true"></i> 我的收藏
                   </button>
                   <button
+                    type="button"
                     className={`profile-sub-tab ${postView === "drafts" ? "active" : ""}`}
+                    aria-pressed={postView === "drafts"}
                     onClick={() => {
                       setPostView("drafts");
                       void loadDrafts();
                     }}
                   >
-                    <i className="fa fa-file-o"></i> 草稿{drafts && drafts.length > 0 ? ` (${drafts.length})` : ""}
+                    <i className="fa fa-file-o" aria-hidden="true"></i> 草稿{drafts && drafts.length > 0 ? ` (${drafts.length})` : ""}
                   </button>
                 </div>
               )}
               {effectivePostView === "posts" ? (
                 <div id="user-posts-list" className="user-posts-list">
                   {postsLoading ? (
-                    <p className="loading-text">加载中...</p>
+                    <p className="loading-text" role="status">加载中...</p>
                   ) : postsError ? (
-                    <p className="loading-text">
+                    <p className="loading-text" role="alert">
                       {postsError}{" "}
                       <button type="button" className="user-likes-retry" onClick={() => void loadPosts(1, false)}>
                         重试
@@ -729,7 +917,11 @@ export default function UserPage() {
                         // 列表只下发 200 字摘要；个人中心不再提供展开全文，统一展示摘要
                         const summary = (p.summary || "").replace(/<[^>]+>/g, "").substring(0, 200);
                         return (
-                          <div className="post-item" key={p.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/post/${p.id}`)}>
+                          <Link
+                            href={`/post/${p.id}`}
+                            className="post-item"
+                            key={p.id}
+                          >
                             <h3 className="post-item-title">{p.title}</h3>
                             <p className="post-item-summary">
                               {summary}
@@ -741,20 +933,20 @@ export default function UserPage() {
                                 <SpaceBadge name={p.guild_name} color={p.guild_theme_color} />
                               </div>
                               <div className="post-item-stats">
-                                <span><i className="fa fa-eye"></i> {p.views || 0}</span>
-                                <span><i className="fa fa-thumbs-up"></i> {p.likes || 0}</span>
-                                <span><i className="fa fa-comment"></i> {p.comment_count ?? 0}</span>
-                                <span><i className="fa fa-clock-o"></i> {fmtDate(p.created_at)}</span>
+                                <span><i className="fa fa-eye" aria-hidden="true"></i><span className="sr-only">浏览 </span>{p.views || 0}</span>
+                                <span><i className="fa fa-thumbs-up" aria-hidden="true"></i><span className="sr-only">点赞 </span>{p.likes || 0}</span>
+                                <span><i className="fa fa-comment" aria-hidden="true"></i><span className="sr-only">评论 </span>{p.comment_count ?? 0}</span>
+                                <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.created_at)}</span>
                               </div>
                               {isSelf && isScheduledPost(p.published_at, p.created_at) && (
                                 <span className="post-scheduled-tag-wrap">
                                   <span className="post-scheduled-tag" title="尚未到达发布时间，仅自己可见">
-                                    <i className="fa fa-clock-o"></i> 定时发布 {fmtDateTime(p.published_at)}
+                                    <i className="fa fa-clock-o" aria-hidden="true"></i> 定时发布 {fmtDateTime(p.published_at)}
                                   </span>
                                 </span>
                               )}
                             </div>
-                          </div>
+                          </Link>
                         );
                       })}
                       {postsHasMore && (
@@ -770,42 +962,48 @@ export default function UserPage() {
             ) : effectivePostView === "drafts" ? (
               <div className="user-posts-list" id="user-drafts-list">
                 {drafts === null ? (
-                  <p className="loading-text">加载中...</p>
+                  <p className="loading-text" role="status">加载中...</p>
+                ) : draftsError ? (
+                  <p className="loading-text" role="alert">
+                    {draftsError}{" "}
+                    <button type="button" className="user-likes-retry" onClick={() => void loadDrafts()}>
+                      重试
+                    </button>
+                  </p>
                 ) : drafts.length === 0 ? (
                   <p className="loading-text">还没有草稿，正文会随编辑自动保存</p>
                 ) : (
                   drafts.map((d) => (
-                    <div
-                      className="post-item post-item-draft"
-                      key={d.id}
-                      style={{ cursor: "pointer" }}
-                      onClick={() => router.push(`/post/create?draft=${encodeURIComponent(d.id)}`)}
-                    >
-                      <h3 className="post-item-title">{d.title.trim() || "无标题草稿"}</h3>
+                    <div className="post-item post-item-draft" key={d.id}>
+                      <h3 className="post-item-title">
+                        <Link
+                          href={`/post/create?draft=${encodeURIComponent(d.id)}`}
+                          className="post-item-title-link"
+                        >
+                          {d.title.trim() || "无标题草稿"}
+                        </Link>
+                      </h3>
                       <p className="post-item-summary">
                         {(d.summary || "").replace(/<[^>]+>/g, "").substring(0, 200) || "（空草稿）"}
                       </p>
                       <div className="post-item-footer">
                         <div className="post-item-tags">
                           <span className="post-draft-tag">
-                            <i className="fa fa-file-text-o"></i> 草稿
+                            <i className="fa fa-file-text-o" aria-hidden="true"></i> 草稿
                           </span>
                           <CategoryBadge category={d.category} className="post-item-category" />
                           <SpaceBadge name={d.guild_name} color={d.guild_theme_color} />
                         </div>
                         <div className="post-item-stats">
                           <span>
-                            <i className="fa fa-clock-o"></i> 编辑于 {fmtDateTime(d.updated_at)}
+                            <i className="fa fa-clock-o" aria-hidden="true"></i> 编辑于 {fmtDateTime(d.updated_at)}
                           </span>
                           <button
                             type="button"
                             className={`post-draft-delete-btn ${confirmDraftId === d.id ? "is-confirming" : ""}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void removeDraft(d.id);
-                            }}
+                            onClick={() => void removeDraft(d.id)}
                           >
-                            <i className={`fa ${confirmDraftId === d.id ? "fa-exclamation-triangle" : "fa-trash-o"}`}></i>
+                            <i className={`fa ${confirmDraftId === d.id ? "fa-exclamation-triangle" : "fa-trash-o"}`} aria-hidden="true"></i>
                             {confirmDraftId === d.id ? "确认删除" : "删除"}
                           </button>
                         </div>
@@ -817,13 +1015,31 @@ export default function UserPage() {
             ) : (
               <div className="user-posts-list">
                 {favorites === null ? (
-                  <p className="loading-text">加载中...</p>
+                  <p className="loading-text" role="status">加载中...</p>
+                ) : favoritesError ? (
+                  <p className="loading-text" role="alert">
+                    {favoritesError}{" "}
+                    <button
+                      type="button"
+                      className="user-likes-retry"
+                      onClick={() => {
+                        setFavoritesError("");
+                        setFavorites(null);
+                      }}
+                    >
+                      重试
+                    </button>
+                  </p>
                 ) : favorites.length === 0 ? (
                   <p className="loading-text">还没有收藏帖子</p>
                 ) : (
                   <>
                   {favorites.map((p) => (
-                    <div className="post-item" key={p.id} style={{ cursor: "pointer" }} onClick={() => router.push(`/post/${p.id}`)}>
+                    <Link
+                      href={`/post/${p.id}`}
+                      className="post-item"
+                      key={p.id}
+                    >
                       <div className="post-item-header">
                         <div className="post-item-avatar">
                           <UserAvatar src={p.user_avatar} userId={p.user_id} />
@@ -831,7 +1047,7 @@ export default function UserPage() {
                         <div className="post-item-header-body">
                           <h3 className="post-item-title">{p.title}</h3>
                           <div className="post-item-sub-meta">
-                            <span className="post-item-author Username"><i className="fa fa-user-circle-o"></i> {p.user_name}</span>
+                            <span className="post-item-author Username"><i className="fa fa-user-circle-o" aria-hidden="true"></i> {p.user_name}</span>
                             <CategoryBadge category={p.category} className="post-item-category" />
                             <SpaceBadge name={p.guild_name} color={p.guild_theme_color} />
                           </div>
@@ -840,13 +1056,13 @@ export default function UserPage() {
                       <p className="post-item-summary">{(p.summary || "").replace(/<[^>]+>/g, "").substring(0, 200)}</p>
                       <div className="post-item-footer post-item-footer-right">
                         <div className="post-item-stats">
-                          <span><i className="fa fa-eye"></i> {p.views || 0}</span>
-                          <span><i className="fa fa-thumbs-up"></i> {p.likes || 0}</span>
-                          <span><i className="fa fa-comment"></i> {p.comment_count ?? 0}</span>
-                          <span><i className="fa fa-clock-o"></i> {fmtDate(p.created_at)}</span>
+                          <span><i className="fa fa-eye" aria-hidden="true"></i><span className="sr-only">浏览 </span>{p.views || 0}</span>
+                          <span><i className="fa fa-thumbs-up" aria-hidden="true"></i><span className="sr-only">点赞 </span>{p.likes || 0}</span>
+                          <span><i className="fa fa-comment" aria-hidden="true"></i><span className="sr-only">评论 </span>{p.comment_count ?? 0}</span>
+                          <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.created_at)}</span>
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                   {favoritesHasMore && (
                     <LoadMoreButton
@@ -863,7 +1079,21 @@ export default function UserPage() {
           ) : visibleTab === "comments" ? (
           <div className="user-comments-list">
             {comments === null ? (
-              <p className="loading-text">加载中...</p>
+              <p className="loading-text" role="status">加载中...</p>
+            ) : commentsError ? (
+              <p className="loading-text" role="alert">
+                {commentsError}{" "}
+                <button
+                  type="button"
+                  className="user-likes-retry"
+                  onClick={() => {
+                    setCommentsError("");
+                    setComments(null);
+                  }}
+                >
+                  重试
+                </button>
+              </p>
             ) : comments.length === 0 ? (
               <p className="loading-text">还没有发表评论</p>
             ) : (
@@ -899,7 +1129,7 @@ export default function UserPage() {
                       </div>
                       <div className="comment-footer">
                         <Link className="comment-post-link" href={href} onClick={(e) => e.stopPropagation()}>
-                          <i className="fa fa-commenting-o"></i> 评论于「{c.post_title}」
+                          <i className="fa fa-commenting-o" aria-hidden="true"></i> 评论于「{c.post_title}」
                         </Link>
                       </div>
                     </div>
@@ -919,9 +1149,9 @@ export default function UserPage() {
         ) : visibleTab === "likes" ? (
           <div className="user-comments-list">
             {likes === null ? (
-              <p className="loading-text">加载中...</p>
+              <p className="loading-text" role="status">加载中...</p>
             ) : likesError ? (
-              <p className="loading-text">
+              <p className="loading-text" role="alert">
                 {likesError}{" "}
                 <button type="button" className="user-likes-retry" onClick={() => void loadLikes("", false)}>
                   重试
@@ -970,7 +1200,7 @@ export default function UserPage() {
                         </div>
                         <div className="comment-footer">
                           <Link className="comment-post-link" href={href} onClick={(e) => e.stopPropagation()}>
-                            <i className="fa fa-thumbs-up"></i>{" "}
+                            <i className="fa fa-thumbs-up" aria-hidden="true"></i>{" "}
                             {isCharacterLike
                               ? item.target_title || "查看设定"
                               : item.post_title || "查看帖子"}
@@ -982,7 +1212,12 @@ export default function UserPage() {
                 })}
                 {likesHasMore && (
                   <div className="user-likes-more">
-                    <button type="button" disabled={likesLoading} onClick={() => void loadLikes(likesCursor, true)}>
+                    <button
+                      type="button"
+                      disabled={likesLoading}
+                      aria-busy={likesLoading || undefined}
+                      onClick={() => void loadLikes(likesCursor, true)}
+                    >
                       {likesLoading ? "加载中..." : "加载更多"}
                     </button>
                   </div>
@@ -1018,9 +1253,9 @@ export default function UserPage() {
               </Link>
             </div>
             {submissionsLoading && submissions === null ? (
-              <p className="loading-text" style={{ padding: 18 }}>加载中...</p>
+              <p className="loading-text" role="status" style={{ padding: 18 }}>加载中...</p>
             ) : submissionsError ? (
-              <p className="loading-text" style={{ padding: 18 }}>
+              <p className="loading-text" role="alert" style={{ padding: 18 }}>
                 {submissionsError}{" "}
                 <button type="button" className="user-likes-retry" onClick={() => void loadSubmissions()}>
                   重试
@@ -1052,7 +1287,7 @@ export default function UserPage() {
                       </Link>
                     )}
                     {(s.status === 0 || s.status === 1) && !s.issue && (
-                      <button type="button" className="np-btn" onClick={() => void withdrawSubmission(s.id)}>
+                      <button type="button" className="np-btn" onClick={() => setWithdrawTargetId(s.id)}>
                         撤回
                       </button>
                     )}
@@ -1082,6 +1317,86 @@ export default function UserPage() {
         <EmailChangeModal onClose={() => setShowEmailChange(false)} />
       )}
 
+      <Modal
+        open={verifyModalOpen}
+        onClose={() => {
+          if (!verifyBusy) setVerifyModalOpen(false);
+        }}
+        labelledBy="verify-email-title"
+        describedBy="verify-email-desc"
+        initialFocusRef={verifyInputRef}
+        closeable={!verifyBusy}
+      >
+        <h3 id="verify-email-title" className="donate-title">
+          <i className="fa fa-envelope" aria-hidden="true"></i> 验证邮箱
+        </h3>
+        <div className="profile-modal-body">
+          <p id="verify-email-desc" className="user-verify-desc">
+            验证码已发送至你的邮箱，请输入收到的 6 位验证码：
+          </p>
+          <div className="profile-edit-form">
+            <div className="profile-edit-group">
+              <label htmlFor="verify-email-code" className="sr-only">邮箱验证码</label>
+              <input
+                ref={verifyInputRef}
+                id="verify-email-code"
+                className="profile-edit-input"
+                value={verifyCode}
+                onChange={(e) => setVerifyCode(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="请输入 6 位验证码"
+                aria-invalid={verifyError ? true : undefined}
+                aria-describedby={verifyError ? "verify-email-desc verify-email-error" : "verify-email-desc"}
+              />
+              {verifyError && (
+                <p id="verify-email-error" className="user-verify-error" role="alert">
+                  {verifyError}
+                </p>
+              )}
+            </div>
+            <div className="profile-edit-actions">
+              <button
+                type="button"
+                className="profile-action-btn profile-action-cancel"
+                disabled={verifyBusy}
+                onClick={() => setVerifyModalOpen(false)}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="profile-action-btn profile-action-save"
+                aria-disabled={verifyBusy}
+                data-busy={verifyBusy || undefined}
+                aria-busy={verifyBusy || undefined}
+                onClick={() => {
+                  if (verifyBusy) return;
+                  void confirmVerifyEmail();
+                }}
+              >
+                {verifyBusy ? "验证中..." : "确认验证"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={withdrawTargetId !== null}
+        title="撤回投稿"
+        message="确定撤回这篇稿件吗？撤回后可重新投稿。"
+        confirmLabel="撤回"
+        cancelLabel="取消"
+        busy={withdrawing}
+        danger
+        onConfirm={() => void confirmWithdraw()}
+        onCancel={() => {
+          if (!withdrawing) setWithdrawTargetId(null);
+        }}
+      />
+
       {showFollowList && (
         <FollowListModal
           activeTab={showFollowList}
@@ -1090,10 +1405,13 @@ export default function UserPage() {
           isSelf={isSelf}
           showMutualTab={showMutualTab}
           hasMore={followHasMore}
+          loading={followLoading}
           loadingMore={followLoadingMore}
+          error={followError}
           onClose={() => setShowFollowList(null)}
           onTabChange={(tab) => openFollowList(tab)}
           onLoadMore={loadMoreFollow}
+          onRetry={retryFollow}
           onToggleFollow={onToggleFollowInList}
         />
       )}

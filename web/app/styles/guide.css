@@ -64,7 +64,7 @@
 
 .guide-tree-doc.active {
     background: var(--color-bg-item-active);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-weight: 500;
 }
 
@@ -153,12 +153,12 @@
 }
 
 .guide-doc-body a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     word-break: break-all;
 }
 
 .guide-doc-body blockquote {
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     background: var(--color-bg-item);
     color: var(--color-text-secondary);
     border-radius: 0 10px 10px 0;
@@ -218,9 +218,56 @@
     }
 }
 
+/* 目录加载/正文加载错误态 */
+.guide-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 28px 12px;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    text-align: center;
+}
+
+.guide-error-text {
+    margin: 0;
+    line-height: 1.7;
+}
+
+.guide-error-text i {
+    margin-right: 6px;
+    color: #b42318;
+}
+
+.night-mode .guide-error-text i {
+    color: #ff9a8f;
+}
+
+.guide-retry-btn {
+    padding: 7px 20px;
+    border: 1px solid var(--color-primary-border);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--color-accent-text);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.guide-retry-btn:hover {
+    background: var(--color-primary);
+    color: #fff;
+}
+
 /* 遮罩仅移动端抽屉使用（桌面不渲染） */
 .guide-drawer-overlay {
     display: none;
+    border: none;
+    padding: 0;
+    appearance: none;
 }
 
 @media (max-width: 760px) {
@@ -245,6 +292,10 @@
         z-index: 1310;
         box-shadow: 0 8px 24px var(--color-shadow-dropdown);
     }
+    /* 抽屉打开时隐藏按钮（保留 DOM 节点，关闭后能把焦点归还给它） */
+    .guide-tree-toggle.is-open {
+        display: none;
+    }
 
     /* 抽屉遮罩 */
     .guide-drawer-overlay {
@@ -262,7 +313,7 @@
         visibility: visible;
     }
 
-    /* 右侧抽屉 */
+    /* 右侧抽屉：关闭时 visibility:hidden + pointer-events:none，避免按钮仍在 Tab 顺序里 */
     .guide-sidebar {
         display: block;
         position: fixed;
@@ -277,11 +328,15 @@
         border-radius: 14px 0 0 14px;
         z-index: 1300;
         transform: translateX(105%);
-        transition: transform 0.28s ease;
+        visibility: hidden;
+        pointer-events: none;
+        transition: transform 0.28s ease, visibility 0.28s ease;
         box-shadow: -8px 0 28px rgba(0, 0, 0, 0.28);
     }
     .guide-sidebar.open {
         transform: translateX(0);
+        visibility: visible;
+        pointer-events: auto;
     }
 
     /* 正文卡片满宽 */

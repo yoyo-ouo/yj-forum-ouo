@@ -8,19 +8,18 @@ import { ApiException } from "@/lib/api";
 function OAuthInner() {
   const params = useSearchParams();
   const port = params.get("port") || "";
+  // 非法 app_id 在渲染期直接派生，避免 effect 内同步 setState（react-hooks/set-state-in-effect）
+  const invalidApp = params.get("app_id") !== "TheDoorOfBings";
   const [name, setName] = useState("Loading...");
   const [user, setUser] = useState<{ id: string; name: string; avatar: string } | null>(null);
   const [status, setStatus] = useState("");
   const [statusClass, setStatusClass] = useState("");
 
   useEffect(() => {
-    const appId = params.get("app_id");
-    if (appId !== "TheDoorOfBings") {
-      setStatus("Unknown application");
-      setStatusClass("status-err");
-      return;
-    }
+    if (invalidApp) return;
+    let cancelled = false;
     userApi.me().then((d) => {
+      if (cancelled) return;
       if (d.user) {
         setUser({ id: d.user.id, name: d.user.name, avatar: d.user.avatar || "" });
         setName(d.user.name);
@@ -30,6 +29,7 @@ function OAuthInner() {
         setStatusClass("status-err");
       }
     }).catch((e) => {
+      if (cancelled) return;
       if (e instanceof ApiException && e.status === 401) {
         setName("Not logged in");
         setStatus("Please login to the forum first");
@@ -38,7 +38,13 @@ function OAuthInner() {
         setName("Network error");
       }
     });
-  }, [params]);
+    return () => {
+      cancelled = true;
+    };
+  }, [invalidApp]);
+
+  const statusText = invalidApp ? "Unknown application" : status;
+  const statusIsError = invalidApp || statusClass === "status-err";
 
   const doAuth = () => {
     if (!user) return;
@@ -56,10 +62,10 @@ function OAuthInner() {
           <div style={{ fontSize: 18, fontWeight: "bold", color: "#58a6ff" }} id="username">{name}</div>
         </div>
         <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-          <button style={{ padding: "10px 24px", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: "pointer", background: "#238636", color: "white" }} disabled={!user} onClick={doAuth}>Authorize</button>
-          <button style={{ padding: "10px 24px", borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: "pointer", background: "#21262d", color: "#c9d1d9", border: "1px solid #30363d" }} onClick={() => window.close()}>Deny</button>
+          <button style={{ padding: "10px 24px", border: "none", borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: "pointer", background: "#238636", color: "white" }} disabled={!user} onClick={doAuth} type="button">Authorize</button>
+          <button style={{ padding: "10px 24px", borderRadius: 8, fontSize: 14, fontWeight: 500, cursor: "pointer", background: "#21262d", color: "#c9d1d9", border: "1px solid #30363d" }} onClick={() => window.close()} type="button">Deny</button>
         </div>
-        <div style={{ marginTop: 16, fontSize: 13, minHeight: 20, color: statusClass === "status-err" ? "#f85149" : "#3fb950" }}>{status}</div>
+        <div role={statusIsError ? "alert" : "status"} style={{ marginTop: 16, fontSize: 13, minHeight: 20, color: statusIsError ? "#f85149" : "#3fb950" }}>{statusText}</div>
       </div>
     </div>
   );

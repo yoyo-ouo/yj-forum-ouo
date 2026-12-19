@@ -64,8 +64,23 @@ export default function CharacterBatchPage() {
   }, [user]);
 
   useEffect(() => {
-    void loadQuota();
-  }, [loadQuota]);
+    if (!user) return;
+    let alive = true;
+    characterApi
+      .quota()
+      .then((r) => {
+        if (!alive) return;
+        setQuota(r.quota);
+        setQuotaError("");
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setQuotaError(e instanceof ApiException ? e.message : "配额加载失败");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [user]);
 
   const lineCount = useMemo(
     () => content.split("\n").filter((l) => l.trim()).length,
@@ -172,7 +187,8 @@ export default function CharacterBatchPage() {
   if (loadingUser) {
     return (
       <div className="cb-page">
-        <p className="cb-loading">加载中…</p>
+        <h1 className="sr-only">批量添加 OC</h1>
+        <p className="cb-loading" role="status">加载中…</p>
       </div>
     );
   }
@@ -264,13 +280,20 @@ export default function CharacterBatchPage() {
           <span>剩余可创建</span>
           <b>{quota ? quota.remaining : "—"}</b>
         </div>
-        {quotaError ? <p className="cb-error-inline">{quotaError}</p> : null}
+        {quotaError ? (
+          <p className="cb-error-inline" role="alert">
+            {quotaError}
+            <button type="button" className="cb-error-retry" onClick={() => void loadQuota()}>
+              重试
+            </button>
+          </p>
+        ) : null}
       </section>
 
       {/* 不想手写时的捷径：去规则页复制 AI 提示词 */}
       <Link href="/character/batch/rules#ai" className="cb-ai-callout">
         <span className="cb-ai-callout-icon" aria-hidden="true">
-          <i className="fa fa-magic"></i>
+          <i className="fa fa-magic" aria-hidden="true"></i>
         </span>
         <span className="cb-ai-callout-text">
           <b>太麻烦了？使用 AI 来帮你</b>
@@ -371,7 +394,7 @@ export default function CharacterBatchPage() {
               </p>
             </div>
             {!preview.within_quota ? (
-              <p className="cb-quota-bad">
+              <p className="cb-quota-bad" role="alert">
                 超出剩余配额 {overBy} 个，无法继续。
               </p>
             ) : null}

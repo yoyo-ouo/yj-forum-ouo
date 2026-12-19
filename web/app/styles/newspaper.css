@@ -63,7 +63,7 @@
 }
 
 .np-btn:hover { background: var(--color-bg-item-hover); }
-.np-btn.primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+.np-btn.primary { background: var(--color-primary); border-color: var(--color-primary-border); color: #fff; }
 .np-btn.primary:hover { background: var(--color-secondary); }
 
 .np-grid {
@@ -455,6 +455,8 @@
   outline: 0;
 }
 .np-input:focus { border-color: var(--color-border-focus); box-shadow: 0 0 0 3px var(--color-shadow-search-focus); }
+/* 键盘焦点：补品牌色焦点环（上方 outline:0 会盖掉全局 :focus-visible） */
+.np-input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 .np-cats { display: flex; flex-wrap: wrap; gap: 8px; }
 .np-cat {
   border: 1px solid var(--color-border);
@@ -478,12 +480,14 @@
   padding: 10px 12px;
   margin: 14px 0;
 }
+.np-note-error { color: #B91C1C; }
 .np-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .np-status { font-size: 11.5px; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
-.np-st-pending { background: rgba(192, 138, 78, 0.14); color: #a2763f; }
-.np-st-approved { background: rgba(106, 140, 137, 0.14); color: #4a6d69; }
+/* 状态色：日间用深色保证浅底上 ≥4.5:1（夜间覆盖见文末） */
+.np-st-pending { background: rgba(192, 138, 78, 0.14); color: #92400E; }
+.np-st-approved { background: rgba(106, 140, 137, 0.14); color: #2F6663; }
 .np-st-published { background: rgba(87, 148, 145, 0.16); color: #2f6c69; }
-.np-st-rejected { background: rgba(178, 92, 92, 0.12); color: #a25a5a; }
+.np-st-rejected { background: rgba(178, 92, 92, 0.12); color: #B91C1C; }
 .np-st-withdrawn { background: rgba(106, 140, 137, 0.1); color: var(--color-text-tertiary); }
 .np-sub-row {
   display: flex;
@@ -495,8 +499,8 @@
 .np-sub-row:last-child { border-bottom: 0; }
 .np-sub-row .t { font-size: 14px; font-weight: 600; color: var(--color-text-primary); }
 .np-sub-row .s { font-size: 11.5px; color: var(--color-text-tertiary); margin-top: 3px; }
-.np-sub-row .note { font-size: 11.5px; color: #a25a5a; margin-top: 5px; }
-.np-sub-row .note.ok { color: #4a6d69; }
+.np-sub-row .note { font-size: 11.5px; color: #B91C1C; margin-top: 5px; }
+.np-sub-row .note.ok { color: #2F6663; }
 
 @media (max-width: 900px) {
   .np-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -510,3 +514,12 @@
   .np-toc-fab { top: 78px; right: 14px; }
   .np-toc-modal { padding-top: 82px; }
 }
+
+/* 夜间：状态 / 提示文字改用亮色，保证深色卡片上 ≥ 4.5:1 */
+.night-mode .np-st-pending { color: #F5C26B; }
+.night-mode .np-st-approved { color: #8FC7C1; }
+.night-mode .np-st-published { color: #8FC7C1; }
+.night-mode .np-st-rejected { color: #FCA5A5; }
+.night-mode .np-sub-row .note { color: #FCA5A5; }
+.night-mode .np-sub-row .note.ok { color: #8FC7C1; }
+.night-mode .np-note-error { color: #FCA5A5; }

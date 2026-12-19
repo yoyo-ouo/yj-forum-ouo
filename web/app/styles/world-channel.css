@@ -31,7 +31,7 @@
 }
 
 .world-channel-launcher:focus-visible {
-    outline: 2px solid var(--color-text-accent-light);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 3px;
 }
 
@@ -57,7 +57,8 @@
     height: 18px;
     padding: 0 4px;
     border-radius: 9px;
-    background: #ef4444;
+    /* 白字徽标：#DC2626 与白字对比度 ≈ 4.8:1（原 #ef4444 ≈ 3.8:1） */
+    background: #DC2626;
     color: #fff !important;
     font-size: 10px;
     line-height: 18px;
@@ -235,7 +236,11 @@
 }
 
 .world-live.polling i {
-    color: #f59e0b !important;
+    color: #B45309 !important;
+}
+
+.night-mode .world-live.polling i {
+    color: #FBBF24 !important;
 }
 
 /* 实时 / 轮询 手动分段切换：紧凑低干扰，选中态用项目变量而非白色边 */
@@ -280,7 +285,7 @@
 }
 
 .world-transport-btn:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 1px;
 }
 
@@ -306,7 +311,7 @@
 }
 
 .world-window-close:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
 
@@ -424,7 +429,7 @@
 }
 
 .world-msg-name:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .world-msg-time {
@@ -504,14 +509,14 @@
 }
 
 .world-msg-content a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     word-break: break-all;
 }
 
 .world-msg-content blockquote {
     margin: 6px 0;
     padding-left: 10px;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     color: var(--color-text-secondary);
 }
 
@@ -546,8 +551,8 @@
 }
 
 .world-load-older:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .world-load-older:disabled {
@@ -613,7 +618,11 @@
 }
 
 .world-state-error > i {
-    color: #ef4444;
+    color: #B91C1C;
+}
+
+.night-mode .world-state-error > i {
+    color: #FCA5A5;
 }
 
 .world-state-btn {
@@ -621,7 +630,7 @@
     border: 1px solid var(--color-border-card);
     border-radius: 14px;
     background: var(--color-bg-item);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 12px;
     font-family: inherit;
     cursor: pointer;
@@ -679,7 +688,15 @@
 }
 
 .world-error-inline i {
-    color: #ef4444 !important;
+    color: #B91C1C !important;
+}
+
+.night-mode .world-error-inline {
+    color: #FCA5A5;
+}
+
+.night-mode .world-error-inline i {
+    color: #FCA5A5 !important;
 }
 
 .world-error-inline span {
@@ -720,7 +737,7 @@
 }
 
 .world-input-hint a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: none;
 }
 

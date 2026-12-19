@@ -134,7 +134,7 @@ export default function CharacterBatchAiHelp() {
     <section className="cb-ai-help" id="ai" aria-labelledby="cb-ai-title">
       <header className="cb-ai-head">
         <span className="cb-ai-badge" aria-hidden="true">
-          <i className="fa fa-magic"></i>
+          <i className="fa fa-magic" aria-hidden="true"></i>
         </span>
         <div>
           <h2 id="cb-ai-title">不想手动整理？让 AI 来帮你</h2>

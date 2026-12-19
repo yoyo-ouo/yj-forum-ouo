@@ -21,7 +21,12 @@
     transition: border-color 0.2s ease;
 }
 .search-page-input:focus {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
+}
+/* .search-page-input 去掉了默认 outline（与全局 :focus-visible 同权重且更靠后），这里补回品牌色键盘焦点环 */
+.search-page-input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 .search-page-btn {
     position: absolute;

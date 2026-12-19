@@ -85,9 +85,9 @@ export default function CharacterSheetWindow({ sheetId, onClose, onLikeChange }:
       className="cs-viewer"
     >
       {error ? (
-        <div className="cs-editor-state is-error">{error}</div>
+        <div className="cs-editor-state is-error" role="alert">{error}</div>
       ) : !sheet ? (
-        <div className="cs-editor-state">加载中…</div>
+        <div className="cs-editor-state" role="status">加载中…</div>
       ) : (
         <div className="cs-viewer-inner">
           <CharacterSheetCard sheet={sheet} expanded hideExpand onLike={sheet.mine ? undefined : handleLike} showOwner />

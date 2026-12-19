@@ -22,12 +22,12 @@ export function UserGuildChip({
   return (
     <>
       <span className="user-guild-chip" style={{ background: c, color: contrastText(c) }} title={`会馆：${name}`}>
-        <i className="fa fa-home"></i>
+        <i className="fa fa-home" aria-hidden="true"></i>
         {name}
       </span>
       {isLeader && (
         <span className="user-guild-chip user-leader-chip" title="会馆馆长">
-          <i className="fa fa-crown"></i>
+          <i className="fa fa-crown" aria-hidden="true"></i>
           馆长
         </span>
       )}

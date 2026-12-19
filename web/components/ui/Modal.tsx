@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useRef, type RefObject } from "react";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 // 滚动锁计数：支持弹窗叠加（如资料弹窗内再打开日历），全部关闭后才恢复页面滚动。
 // 模块级计数用 globalThis 保存，避免 HMR / 多 bundle 场景下丢失。
@@ -32,7 +33,10 @@ export default function Modal({
   closeClassName = "donate-close",
   cardStyle,
   closeable = true,
-  lockScroll = false,
+  lockScroll = true,
+  labelledBy,
+  describedBy,
+  initialFocusRef,
 }: {
   open: boolean;
   onClose: () => void;
@@ -44,10 +48,23 @@ export default function Modal({
   cardStyle?: React.CSSProperties;
   closeable?: boolean;
   lockScroll?: boolean;
+  /** 对话框标题元素 id（aria-labelledby） */
+  labelledBy?: string;
+  /** 对话框描述元素 id（aria-describedby） */
+  describedBy?: string;
+  /** 打开时初始聚焦元素（缺省聚焦容器内首个可聚焦元素） */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   // onClose 常为内联函数：用 ref 保持最新，避免 effect 重跑导致弹窗栈顺序变化
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  // 焦点陷阱：必须在 `if (!open) return null` 之前无条件调用；
+  // ESC 仍由下方弹窗栈统一处理（只有栈顶关闭），此处不传 onEscape。
+  useFocusTrap(open, cardRef, { initialFocusRef });
 
   useEffect(() => {
     if (!open) return;
@@ -72,9 +89,18 @@ export default function Modal({
   return (
     <div className={className} style={{ display: "flex" }}>
       <div className={overlayClassName} onClick={onClose}></div>
-      <div className={cardClassName} style={cardStyle} role="dialog" aria-modal="true">
+      <div
+        ref={cardRef}
+        className={cardClassName}
+        style={cardStyle}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        tabIndex={-1}
+      >
         {closeable && (
-          <button className={closeClassName} onClick={onClose} aria-label="关闭">
+          <button className={closeClassName} onClick={onClose} aria-label="关闭" type="button">
             &times;
           </button>
         )}

@@ -121,3 +121,28 @@
     }
 }
 
+
+/* ===== 无障碍修复（Batch 1）===== */
+/* base.css 的 * 全局文字色会覆盖页脚继承色，页脚内文本统一用浅色 */
+#footer p,
+#footer span,
+#footer a,
+#footer i,
+#footer .footer-title,
+#footer .footer-desc,
+#footer .footer-disclaimer {
+    color: var(--color-text-light);
+}
+
+/* 页脚浅色文字在日间主题对比度余量很小，去掉会降低对比度的透明度 */
+#footer .footer-desc,
+#footer .footer-disclaimer,
+#footer a,
+#footer .footer-links i {
+    opacity: 1;
+}
+
+/* 页脚深色底上的键盘焦点环：用页脚浅色文字色，保证可见 */
+#footer :focus-visible {
+    outline-color: var(--color-text-light);
+}

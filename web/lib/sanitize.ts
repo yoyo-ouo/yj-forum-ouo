@@ -41,6 +41,10 @@ function ensureHook() {
   if (hookAdded) return;
   if (typeof DOMPurify.sanitize !== "function") return; // Node/SSR 下不可用
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+    // 图片没有 alt 时补空 alt（仅属性字符串，不涉及 HTML 拼接，无 XSS 面）
+    if (node.tagName === "IMG" && !node.hasAttribute("alt")) {
+      node.setAttribute("alt", "");
+    }
     if (node.tagName === "A") {
       const href = node.getAttribute("href") || "";
       if (href.toLowerCase().startsWith("javascript:")) return;

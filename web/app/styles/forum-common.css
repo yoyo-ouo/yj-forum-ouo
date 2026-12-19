@@ -95,3 +95,48 @@
     align-items: center;
 }
 
+/* 列表加载失败（ListState.ListError）：与空态同列居中，含重试按钮 */
+.forum-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 36px 16px;
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+}
+
+.forum-error-text {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.5;
+}
+
+.forum-error-text i {
+    color: var(--color-text-tertiary);
+}
+
+.forum-error-retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 26px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 20px;
+    background: var(--color-bg-card);
+    color: var(--color-text-secondary);
+    font-size: 13.5px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.forum-error-retry:hover {
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
+    background: var(--color-bg-item-hover);
+}
+

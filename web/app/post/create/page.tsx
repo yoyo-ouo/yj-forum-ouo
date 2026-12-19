@@ -180,8 +180,8 @@ function DraftLoader({ id, guildSlug }: { id: string; guildSlug: string }) {
             <div style={{ width: 60 }}></div>
           </div>
           <div className="post-create-form post-draft-error-card">
-            <i className="fa fa-exclamation-circle"></i>
-            <p>{error}</p>
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+            <p role="alert">{error}</p>
             <p className="post-draft-error-hint">草稿只能由作者本人读取，它可能已在其他设备被删除。</p>
             <div className="form-actions">
               <Link className="btn-submit" href="/post/create">
@@ -227,41 +227,41 @@ function DraftStatus({
   if (state === "saving") {
     return (
       <span className="post-draft-status is-saving">
-        <i className="fa fa-spinner fa-spin"></i> 正在保存草稿…
+        <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 正在保存草稿…
       </span>
     );
   }
   if (state === "dirty") {
     return (
       <span className="post-draft-status is-dirty">
-        <i className="fa fa-pencil"></i> 有新的更改，3 秒后自动保存…
+        <i className="fa fa-pencil" aria-hidden="true"></i> 有新的更改，3 秒后自动保存…
       </span>
     );
   }
   if (state === "saved") {
     return (
       <span className="post-draft-status is-saved">
-        <i className="fa fa-check"></i> 已自动保存{savedAt ? ` · ${fmtClock(savedAt)}` : ""}
+        <i className="fa fa-check" aria-hidden="true"></i> 已自动保存{savedAt ? ` · ${fmtClock(savedAt)}` : ""}
       </span>
     );
   }
   if (state === "error") {
     return (
       <button type="button" className="post-draft-status is-error" onClick={onRetry}>
-        <i className="fa fa-exclamation-circle"></i> {error || "自动保存失败"}，点此重试
+        <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {error || "自动保存失败"}，点此重试
       </button>
     );
   }
   if (savedAt) {
     return (
       <span className="post-draft-status is-saved">
-        <i className="fa fa-check"></i> 草稿已保存 · {fmtClock(savedAt)}
+        <i className="fa fa-check" aria-hidden="true"></i> 草稿已保存 · {fmtClock(savedAt)}
       </span>
     );
   }
   return (
     <span className="post-draft-status is-idle">
-      <i className="fa fa-cloud"></i> 编辑内容会自动保存为草稿，发布后才对外可见
+      <i className="fa fa-cloud" aria-hidden="true"></i> 编辑内容会自动保存为草稿，发布后才对外可见
     </span>
   );
 }
@@ -566,7 +566,7 @@ function PostCreateEditor({
           {/* 草稿状态条：让「自动保存」始终可见、可重试 */}
           <div className="post-draft-bar">
             <span className={`post-draft-chip ${editingDraft ? "is-draft" : ""}`}>
-              <i className="fa fa-file-text-o"></i> {editingDraft ? "草稿" : "自动保存"}
+              <i className="fa fa-file-text-o" aria-hidden="true"></i> {editingDraft ? "草稿" : "自动保存"}
             </span>
             <div className="post-draft-status-wrap" role="status" aria-live="polite">
               <DraftStatus
@@ -580,9 +580,10 @@ function PostCreateEditor({
               <button
                 type="button"
                 className={`post-draft-discard ${confirmDiscard ? "is-confirming" : ""}`}
+                aria-live="polite"
                 onClick={discardDraft}
               >
-                <i className={`fa ${confirmDiscard ? "fa-exclamation-triangle" : "fa-trash-o"}`}></i>
+                <i className={`fa ${confirmDiscard ? "fa-exclamation-triangle" : "fa-trash-o"}`} aria-hidden="true"></i>
                 {confirmDiscard ? "确定放弃？" : "放弃草稿"}
               </button>
             )}
@@ -590,21 +591,25 @@ function PostCreateEditor({
 
           {/* 发布到 */}
           <div className="form-group">
-            <label className="form-label">发布到</label>
-            <div className="post-target-segmented">
+            <span className="form-label" id="post-target-label">发布到</span>
+            <div className="post-target-segmented" role="group" aria-labelledby="post-target-label">
               <button
+                type="button"
                 className={`post-target-btn ${target === "public" ? "active" : ""}`}
+                aria-pressed={target === "public"}
                 style={target === "public" ? { background: "var(--color-primary)" } : undefined}
                 onClick={() => {
                   setTarget("public");
                   autosave.markDirty();
                 }}
               >
-                <i className="fa fa-globe"></i> 公共空间
+                <i className="fa fa-globe" aria-hidden="true"></i> 公共空间
               </button>
               {guild && (
                 <button
+                  type="button"
                   className={`post-target-btn ${target === "guild" ? "active" : ""}`}
+                  aria-pressed={target === "guild"}
                   style={
                     target === "guild"
                       ? ({ background: theme, borderColor: theme, "--guild-btn-fg": themeFg } as React.CSSProperties)
@@ -615,23 +620,23 @@ function PostCreateEditor({
                     autosave.markDirty();
                   }}
                 >
-                  <i className="fa fa-home"></i> 我的会馆（{guild.name}）
+                  <i className="fa fa-home" aria-hidden="true"></i> 我的会馆（{guild.name}）
                 </button>
               )}
             </div>
             {target === "guild" && guild && (
               <p className="post-target-hint theme-ink" style={inkStyle}>
-                <i className="fa fa-info-circle"></i> 帖子将发布到会馆「{guild.name}」，所有访客可见
+                <i className="fa fa-info-circle" aria-hidden="true"></i> 帖子将发布到会馆「{guild.name}」，所有访客可见
               </p>
             )}
             {guildFallback && (
               <p className="post-target-hint post-target-hint-warn">
-                <i className="fa fa-info-circle"></i> 草稿原先的会馆已不可用，将发布到公共空间
+                <i className="fa fa-info-circle" aria-hidden="true"></i> 草稿原先的会馆已不可用，将发布到公共空间
               </p>
             )}
             {membershipError && (
               <p className="post-target-hint post-target-hint-warn">
-                <i className="fa fa-exclamation-circle"></i> 会馆信息加载失败，当前按公共空间发布；请刷新页面重试
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 会馆信息加载失败，当前按公共空间发布；请刷新页面重试
               </p>
             )}
           </div>
@@ -639,15 +644,22 @@ function PostCreateEditor({
           {/* 分类（会馆无自定义分类时隐藏） */}
           {chips.length > 0 && (
             <div className="form-group">
-              <label className="form-label">帖子分类</label>
-              <div className="form-category-select" id="form-category-select">
+              <span className="form-label" id="post-category-label">帖子分类</span>
+              <div
+                className="form-category-select"
+                id="form-category-select"
+                role="group"
+                aria-labelledby="post-category-label"
+              >
                 {chips.map((key) => {
                   const label = target === "guild" ? key : POST_CATEGORIES.find((c) => c.key === key)?.label || key;
                   const active = category === key;
                   return (
                     <button
+                      type="button"
                       key={key}
                       className={`category-chip ${active ? "active" : ""}`}
+                      aria-pressed={active}
                       data-value={key}
                       style={active && target === "guild" ? { background: theme, color: themeFg } : undefined}
                       onClick={() => {
@@ -665,13 +677,14 @@ function PostCreateEditor({
           )}
 
           <div className="form-group">
-            <label className="form-label">帖子标题</label>
+            <label className="form-label" htmlFor="post-title-input">帖子标题</label>
             <input
               type="text"
               className="form-input"
               id="post-title-input"
               placeholder="请输入标题..."
               maxLength={100}
+              aria-required="true"
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -681,7 +694,7 @@ function PostCreateEditor({
           </div>
 
           <div className="form-group">
-            <label className="form-label">帖子内容</label>
+            <span className="form-label" id="post-content-label">帖子内容</span>
             <RichTextEditor
               value={content}
               onChange={(html) => {
@@ -689,6 +702,8 @@ function PostCreateEditor({
                 autosave.markDirty();
               }}
               placeholder="在此输入正文…"
+              ariaLabel="帖子内容"
+              ariaRequired
             />
           </div>
 
@@ -696,7 +711,7 @@ function PostCreateEditor({
           <div className="form-group">
             <label className="post-schedule-toggle">
               <input type="checkbox" checked={scheduled} onChange={(e) => toggleScheduled(e.target.checked)} />
-              <i className="fa fa-clock-o"></i> 定时发布
+              <i className="fa fa-clock-o" aria-hidden="true"></i> 定时发布
             </label>
             {scheduled && publishBounds && (
               <>
@@ -711,41 +726,49 @@ function PostCreateEditor({
                   }}
                 />
                 <p className="post-schedule-hint">
-                  <i className="fa fa-info-circle"></i> 到点后自动发布：最早为当前时间 5 分钟后，最晚 1 年内；未到时间前仅自己可见。
+                  <i className="fa fa-info-circle" aria-hidden="true"></i> 到点后自动发布：最早为当前时间 5 分钟后，最晚 1 年内；未到时间前仅自己可见。
                 </p>
                 {scheduleAdjusted && (
                   <p className="post-schedule-hint post-schedule-hint-warn">
-                    <i className="fa fa-exclamation-circle"></i> 草稿里暂存的定时时间已过（或超出范围），已调整为可选范围，请确认。
+                    <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 草稿里暂存的定时时间已过（或超出范围），已调整为可选范围，请确认。
                   </p>
                 )}
               </>
             )}
           </div>
 
-          {err && <p style={{ color: "#ef4444", margin: "12px 0 0" }}>{err}</p>}
+          {err && <p className="post-create-error" role="alert">{err}</p>}
 
           <div className="form-actions">
-            <button className="btn-cancel" disabled={discarding} onClick={cancel}>取消</button>
+            <button type="button" className="btn-cancel" disabled={discarding} onClick={cancel}>取消</button>
             <button
+              type="button"
               className="btn-submit"
               id="post-submit-btn"
               disabled={busy || discarding}
+              aria-busy={busy}
               onClick={submit}
               style={target === "guild" ? { background: theme, color: themeFg } : undefined}
             >
-              <i className="fa fa-paper-plane"></i> {busy ? "发布中..." : scheduled ? "定时发布" : "发布"}
+              <i className="fa fa-paper-plane" aria-hidden="true"></i> {busy ? "发布中..." : scheduled ? "定时发布" : "发布"}
             </button>
           </div>
 
           {/* 发帖须知（默认收起） */}
           <div className={`post-compliance-collapse ${noticeOpen ? "open" : ""}`} style={noticeOpen ? { background: themeTint(theme, "14") } : undefined}>
-            <button type="button" className="post-compliance-toggle" onClick={() => setNoticeOpen(!noticeOpen)} aria-expanded={noticeOpen}>
-              <i className="fa fa-shield"></i>
+            <button
+              type="button"
+              className="post-compliance-toggle"
+              onClick={() => setNoticeOpen(!noticeOpen)}
+              aria-expanded={noticeOpen}
+              aria-controls="post-compliance-list"
+            >
+              <i className="fa fa-shield" aria-hidden="true"></i>
               <span>发帖须知</span>
-              <i className={`fa ${noticeOpen ? "fa-chevron-up" : "fa-chevron-down"} post-compliance-arrow`}></i>
+              <i className={`fa ${noticeOpen ? "fa-chevron-up" : "fa-chevron-down"} post-compliance-arrow`} aria-hidden="true"></i>
             </button>
             {noticeOpen && (
-              <ul className="post-compliance-list">
+              <ul className="post-compliance-list" id="post-compliance-list">
                 {COMPLIANCE.map((li, i) => (
                   <li key={i}>{li}</li>
                 ))}

@@ -34,7 +34,7 @@
 }
 
 .guild-card-meta-link:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 列表卡成员数：span 模拟链接（外层是整卡 Link） */
@@ -52,7 +52,7 @@
 }
 
 .guild-list-meta-link:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 馆长称号（小号，跟在馆长名旁；颜色由 .theme-ink 提供，夜间自动提亮） */
@@ -81,7 +81,7 @@
 
 .guild-members-title i {
     margin-right: 4px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 馆长特写卡（居中，整卡跳转个人主页） */
@@ -361,7 +361,7 @@
 .guild-leader-quote {
     margin: 0;
     padding: 10px 14px;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     border-radius: 0 10px 10px 0;
     background: var(--color-bg-item);
     font-size: 13px;
@@ -419,7 +419,7 @@
 }
 
 .guild-leader-content a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: underline;
 }
 

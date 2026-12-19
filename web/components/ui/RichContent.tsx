@@ -76,6 +76,10 @@ export default function RichContent({ content, className = "" }: { content?: str
   useIsoLayoutEffect(() => {
     const root = ref.current;
     if (!root) return;
+    // 用户内容里没写 alt 的图片补空 alt：读屏跳过纯装饰图，不读路径/文件名
+    root.querySelectorAll("img:not([alt])").forEach((node) => {
+      node.setAttribute("alt", "");
+    });
     root.querySelectorAll("img[width]").forEach((node) => {
       const raw = (node.getAttribute("width") ?? "").trim();
       // 百分比宽（width="50%"）：响应式，跟随容器；净化器禁用 style，故运行时落内联样式

@@ -14,15 +14,15 @@ export default function PrivacyPage() {
     <>
       <div className="privacy-page">
         <div className="privacy-header">
-          <h2><i className="fa fa-shield"></i> 隐私政策</h2>
+          <h1><i className="fa fa-shield" aria-hidden="true"></i> 隐私政策</h1>
           <p className="privacy-intro">
             妖精论坛非常重视您的隐私。本政策用简洁易懂的方式说明：我们会收集哪些信息、如何使用与保护它们，以及您拥有哪些权利，希望能帮您快速了解。
           </p>
-          <span className="privacy-updated"><i className="fa fa-clock-o"></i> 最后更新：2026年11月7日</span>
+          <span className="privacy-updated"><i className="fa fa-clock-o" aria-hidden="true"></i> 最后更新：2026年11月7日</span>
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-database"></i></span>我们收集的信息</h3>
+          <h3><span className="section-icon"><i className="fa fa-database" aria-hidden="true"></i></span>我们收集的信息</h3>
           <p>为了提供和维护服务，我们会收集以下信息：</p>
           <ul className="privacy-list">
             <li><b>账号资料</b>：用户名、邮箱、头像、性别、生日、个性签名等；密码会经过加密存储，我们无法看到您的原始密码；</li>
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-cogs"></i></span>信息的使用</h3>
+          <h3><span className="section-icon"><i className="fa fa-cogs" aria-hidden="true"></i></span>信息的使用</h3>
           <p>我们收集的信息仅用于以下目的：</p>
           <ul className="privacy-list">
             <li>提供核心功能（登录、发帖、评论、收藏、关注、会馆、签到、消息中心、世界频道等）；</li>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-lock"></i></span>信息的存储与保护</h3>
+          <h3><span className="section-icon"><i className="fa fa-lock" aria-hidden="true"></i></span>信息的存储与保护</h3>
           <ul className="privacy-list">
             <li>全站通过 HTTPS 加密传输；</li>
             <li>密码使用 bcrypt 哈希存储，我们不会以任何形式保存明文密码；</li>
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-comments"></i></span>消息中心与世界频道</h3>
+          <h3><span className="section-icon"><i className="fa fa-comments" aria-hidden="true"></i></span>消息中心与世界频道</h3>
           <ul className="privacy-list">
             <li><b>消息中心</b>：汇总「赞」「评论」「系统」「管理团队」四类消息并显示未读数量，消息内容仅您本人可见；</li>
             <li><b>谁赞了我</b>：当其他用户赞了您的帖子或评论时，会记录点赞用户与对应内容，并在消息中心展示；</li>
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-id-card-o"></i></span>设定记录</h3>
+          <h3><span className="section-icon"><i className="fa fa-id-card-o" aria-hidden="true"></i></span>设定记录</h3>
           <p>「设定记录」是您为原创角色建立的档案。建立一张设定卡时，您会填写角色的名字、别称、称号、年龄、体态、性别、物种、身份与所属会馆，再从御灵、生灵、锁御、造物、心灵、空间六大系中选定能力，写下描述与语录。</p>
           <p>这些文字以结构化字段保存；角色描述另存一份富文本，其中的分段、链接与插图一并保留；头像与最多三张配图会上传至对象存储，数据库中只记下它们的地址与归属，不保存文件本身。</p>
           <p>设定卡一经公开，便属于公开信息。点下「完成并公开」，这张卡会挂上您的个人主页，卡上的内容——名字、别称、称号、描述、配图、语录、会馆归属——在站内公开展示，未登录的游客同样看得到，页面也可能被转发到站外；草稿则留在服务端，只有您自己能读到，不会出现在公开列表或他人的页面上，直到您决定让它见人。</p>
@@ -84,7 +84,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-share-alt"></i></span>设定卡的互动与传播</h3>
+          <h3><span className="section-icon"><i className="fa fa-share-alt" aria-hidden="true"></i></span>设定卡的互动与传播</h3>
           <p>其他用户可以为您的设定卡点赞（自己的角色除外）。每一次点赞都会记下点赞的人与被赞的那张卡，并在作者的消息中心生成一条站内通知，通知里显示对方的用户名；规则与帖子、评论的点赞相同，没有额外的收集。</p>
           <p>语录是否参与站点的「彩蛋」展示，由您自己决定。只有已公开、经您勾选参与、且未被下架的语录，才会进入彩蛋的抽取范围；没有开启的语录，一直留在设定卡里。开关随时可以关掉，关掉之后不再参与，页面上已经出现的内容会随着缓存与页面更新逐步撤下。</p>
           <p>设定卡还能被其他用户在帖子、评论与文章里引用。引用会把角色名、称号、头像与能力标签带进别人的页面，那些页面可能被更多人造访，也可能流传到站外；引用的文字由引用者撰写，您无法直接改动或抹去，但可以请对方修改，或通过反馈中心请站务处理。引用不改变内容的归属，也不构成您对他人的授权。</p>
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-shield"></i></span>人机验证（ALTCHA）</h3>
+          <h3><span className="section-icon"><i className="fa fa-shield" aria-hidden="true"></i></span>人机验证（ALTCHA）</h3>
           <ul className="privacy-list">
             <li>登录、注册、找回密码等操作会进行 ALTCHA 人机验证；验证在您的浏览器本地完成工作量证明计算，计算结果仅用于本次请求的校验；</li>
             <li>人机验证不会采集指纹、面容等生物特征，也不会读取设备唯一标识；</li>
@@ -101,7 +101,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-coffee"></i></span>Cookie 与本地存储</h3>
+          <h3><span className="section-icon"><i className="fa fa-coffee" aria-hidden="true"></i></span>Cookie 与本地存储</h3>
           <ul className="privacy-list">
             <li><b>登录会话</b>：名为 forum_session 的 Cookie 用于保持您的登录状态，有效期为 14 天；</li>
             <li><b>账号标识</b>：名为 user_id 的 Cookie（有效期 14 天，非 HttpOnly）用于在页面上识别当前登录账号；</li>
@@ -113,7 +113,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-exchange"></i></span>第三方服务</h3>
+          <h3><span className="section-icon"><i className="fa fa-exchange" aria-hidden="true"></i></span>第三方服务</h3>
           <ul className="privacy-list">
             <li><b>邮件服务商</b>：用于发送注册验证码、密码重置、邮箱换绑、登录提醒等通知邮件；</li>
             <li><b>对象存储</b>：您上传的图片、附件等媒体资源保存在对象存储服务中，并通过 HTTPS 访问；</li>
@@ -122,7 +122,7 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-user-circle"></i></span>您的权利</h3>
+          <h3><span className="section-icon"><i className="fa fa-user-circle" aria-hidden="true"></i></span>您的权利</h3>
           <ul className="privacy-list">
             <li><b>访问与更正</b>：您可以在个人中心查看并修改自己的资料；</li>
             <li><b>删除内容</b>：您可以删除自己发布的帖子、评论等内容；</li>
@@ -131,26 +131,26 @@ export default function PrivacyPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-child"></i></span>未成年人保护</h3>
+          <h3><span className="section-icon"><i className="fa fa-child" aria-hidden="true"></i></span>未成年人保护</h3>
           <p>若您未满 14 周岁，建议在监护人的指导下使用本站；填写个人信息前，请先征得监护人同意。</p>
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-refresh"></i></span>政策的更新</h3>
+          <h3><span className="section-icon"><i className="fa fa-refresh" aria-hidden="true"></i></span>政策的更新</h3>
           <p>我们会持续完善本政策，并在页面顶部标注最近更新日期。如有重大变更，会通过站内公示等方式告知您；更新后继续使用本站，即视为接受更新后的政策。</p>
         </div>
 
         <div className="privacy-section privacy-contact">
-          <h3><span className="section-icon"><i className="fa fa-envelope"></i></span>联系我们</h3>
+          <h3><span className="section-icon"><i className="fa fa-envelope" aria-hidden="true"></i></span>联系我们</h3>
           <p>如对本隐私政策有任何疑问、建议或投诉，欢迎通过以下方式联系我们：</p>
           <div className="privacy-contact-actions">
-            <a className="privacy-contact-btn" href="mailto:3890320020@qq.com"><i className="fa fa-envelope-o"></i> 3890320020@qq.com</a>
-            <a className="privacy-contact-btn" href="https://github.com/crazying-dev" target="_blank" rel="noopener"><i className="fa fa-github"></i> GitHub: crazying-dev</a>
+            <a className="privacy-contact-btn" href="mailto:3890320020@qq.com"><i className="fa fa-envelope-o" aria-hidden="true"></i> 3890320020@qq.com</a>
+            <a className="privacy-contact-btn" href="https://github.com/crazying-dev" target="_blank" rel="noopener"><i className="fa fa-github" aria-hidden="true"></i> GitHub: crazying-dev</a>
           </div>
         </div>
 
         <div className="privacy-footer">
-          <p><i className="fa fa-info-circle"></i> 感谢您对妖精论坛的信任。我们会妥善保管您的每一份数据，也会持续把隐私保护做得更好。</p>
+          <p><i className="fa fa-info-circle" aria-hidden="true"></i> 感谢您对妖精论坛的信任。我们会妥善保管您的每一份数据，也会持续把隐私保护做得更好。</p>
           <p>使用本站前，也请阅读并遵守<Link className="privacy-footer-link" href="/terms">《服务条款》</Link>。</p>
         </div>
       </div>

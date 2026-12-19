@@ -39,22 +39,26 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
   const [onboardDismissed, setOnboardDismissed] = useState(false);
   const [loadError, setLoadError] = useState("");
 
-  const load = useCallback(async () => {
-    try {
-      const r = await characterApi.byUser(userId);
-      setSheets(r.items || []);
-      setPromptSeen(r.prompt_seen ?? true);
-      setLoadError("");
-    } catch (e) {
-      setSheets([]);
-      setLoadError(e instanceof ApiException ? e.message : "设定加载失败");
-    }
-  }, [userId]);
-
   useEffect(() => {
     if (hidden) return;
-    void load();
-  }, [load, revision, hidden]);
+    let alive = true;
+    characterApi
+      .byUser(userId)
+      .then((r) => {
+        if (!alive) return;
+        setSheets(r.items || []);
+        setPromptSeen(r.prompt_seen ?? true);
+        setLoadError("");
+      })
+      .catch((e) => {
+        if (!alive) return;
+        setSheets([]);
+        setLoadError(e instanceof ApiException ? e.message : "设定加载失败");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId, revision, hidden]);
 
   const published = useMemo(() => (sheets || []).filter((s) => s.status === 1), [sheets]);
 
@@ -153,9 +157,9 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
       </div>
 
       {loadError ? (
-        <p className="cs-section-hint is-error">{loadError}</p>
+        <p className="cs-section-hint is-error" role="alert">{loadError}</p>
       ) : sheets === null ? (
-        <p className="cs-section-hint">设定加载中…</p>
+        <p className="cs-section-hint" role="status">设定加载中…</p>
       ) : sheets.length === 0 ? (
         <div className="cs-section-empty">
           <p>还没有设定记录。写下第一个角色的名字，他就在这里有了落脚的地方。</p>
@@ -180,21 +184,23 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
             creating={creating}
           />
           {active ? (
-            <CharacterSheetCard
-              sheet={active}
-              expanded={isMobile && expanded}
-              onToggleExpand={handleToggleExpand}
-              onLike={active.mine ? undefined : handleLike}
-              onEdit={isSelf ? () => openEditor(active.id) : undefined}
-            />
-          ) : null}
-          {isSelf && active?.status !== 1 ? (
-            <p className="cs-section-hint">
-              草稿只有你自己能看到；点「完成并公开」后才会出现在主页上。
-            </p>
-          ) : null}
-          {!isMobile && active?.status === 1 ? (
-            <p className="cs-section-hint cs-section-hint-desktop">点「显示更多」会用悬浮窗展示完整设定，可拖拽、可调整大小。</p>
+            <div id="cs-tabpanel" role="tabpanel" aria-labelledby={`cs-tab-${active.id}`}>
+              <CharacterSheetCard
+                sheet={active}
+                expanded={isMobile && expanded}
+                onToggleExpand={handleToggleExpand}
+                onLike={active.mine ? undefined : handleLike}
+                onEdit={isSelf ? () => openEditor(active.id) : undefined}
+              />
+              {isSelf && active.status !== 1 ? (
+                <p className="cs-section-hint">
+                  草稿只有你自己能看到；点「完成并公开」后才会出现在主页上。
+                </p>
+              ) : null}
+              {!isMobile && active.status === 1 ? (
+                <p className="cs-section-hint cs-section-hint-desktop">点「显示更多」会用悬浮窗展示完整设定，可拖拽、可调整大小。</p>
+              ) : null}
+            </div>
           ) : null}
         </>
       )}

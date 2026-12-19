@@ -55,8 +55,8 @@ function EmbedNodeView({ node, selected, deleteNode, editor, getPos }: NodeViewP
         <QuoteCard spec={spec} data={data} interactive={false} />
       )}
       {selected && (
-        <button type="button" className="embed-node-remove" title="删除引用" onClick={() => deleteNode()}>
-          <i className="fa fa-trash-o"></i>
+        <button type="button" className="embed-node-remove" title="删除引用" aria-label="删除引用" onClick={() => deleteNode()}>
+          <i className="fa fa-trash-o" aria-hidden="true"></i>
         </button>
       )}
     </NodeViewWrapper>

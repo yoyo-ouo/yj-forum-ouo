@@ -192,7 +192,7 @@ export default function MessageCenter() {
             <p className="msg-sidebar-sub">赞、评论与官方消息</p>
           </div>
           <MessageTypeList active={activeType} unread={summary} onSelect={selectType} />
-          <div className={`msg-conn ${streamStatus}`} title={connectionLabel(streamStatus)}>
+          <div className={`msg-conn ${streamStatus}`} title={connectionLabel(streamStatus)} role="status" aria-live="polite">
             <span className="msg-conn-dot" aria-hidden="true"></span>
             {connectionLabel(streamStatus)}
           </div>

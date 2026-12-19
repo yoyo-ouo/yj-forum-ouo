@@ -8,24 +8,27 @@ import { feedbackApi, FeedbackDetail, FeedbackListItem, FeedbackLog, FeedbackSta
 import { formatTime, timeAgo } from "@/lib/constants";
 
 // 反馈状态：0 未处理 / 1 处理中 / 2 已处理 / 3 关闭（颜色与后端四态一一对应）
-const STATUS_META: Record<number, { label: string; color: string }> = {
-  0: { label: "未处理", color: "#e6803d" },
-  1: { label: "处理中", color: "#3b82f6" },
-  2: { label: "已处理", color: "#22a06b" },
-  3: { label: "关闭", color: "#8a97a3" },
+// 具体色值按日/夜间主题在 feedback.css 的 --fb-status-* 中定义（浅底文字对比度 ≥ 4.5:1）
+const STATUS_META: Record<number, { label: string; color: string; bg: string }> = {
+  0: { label: "未处理", color: "var(--fb-status-0)", bg: "var(--fb-status-0-bg)" },
+  1: { label: "处理中", color: "var(--fb-status-1)", bg: "var(--fb-status-1-bg)" },
+  2: { label: "已处理", color: "var(--fb-status-2)", bg: "var(--fb-status-2-bg)" },
+  3: { label: "关闭", color: "var(--fb-status-3)", bg: "var(--fb-status-3-bg)" },
 };
+
+const UNKNOWN_STATUS = { label: "未知", color: "var(--fb-status-3)", bg: "var(--fb-status-3-bg)" };
 
 const PAGE_SIZE = 12;
 
 function statusMeta(status: number) {
-  return STATUS_META[status] || { label: "未知", color: "#8a97a3" };
+  return STATUS_META[status] || UNKNOWN_STATUS;
 }
 
-/** 状态 pill：浅底深字（十六进制 + 透明度后缀） */
+/** 状态 pill：浅底深字（底色/文字色按主题取自 CSS 变量） */
 function StatusPill({ status }: { status: number }) {
   const meta = statusMeta(status);
   return (
-    <span className="feedback-status-pill" style={{ background: `${meta.color}1f`, color: meta.color }}>
+    <span className="feedback-status-pill" style={{ background: meta.bg, color: meta.color }}>
       {meta.label}
     </span>
   );
@@ -40,18 +43,26 @@ export default function FeedbackPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<FeedbackDetail | null>(null);
   const [logs, setLogs] = useState<FeedbackLog[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState(false);
   // 请求序号：筛选切换 / 详情切换时丢弃过期响应
   const listSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
+  // 当前详情 id：详情加载失败后用于重试
+  const detailIdRef = useRef<number | null>(null);
 
   const loadList = useCallback(async (status: number | null, page: number, append: boolean) => {
     const seq = ++listSeqRef.current;
-    if (append) setLoadingMore(true);
-    else setLoading(true);
+    if (append) {
+      setLoadingMore(true);
+    } else {
+      setLoading(true);
+      setError(false);
+    }
     try {
       const r = await feedbackApi.list(status, page, PAGE_SIZE);
       if (seq !== listSeqRef.current) return;
@@ -59,12 +70,15 @@ export default function FeedbackPage() {
       setItems((prev) => (append ? [...prev, ...list] : list));
       setTotal(r.data.total || 0);
       setHasMore(!!r.data.has_more);
+      setError(false);
     } catch {
       if (seq !== listSeqRef.current) return;
       if (!append) {
+        // 首屏/切换筛选失败：错误态 + 重试，而不是伪装成空列表
         setItems([]);
         setTotal(0);
         setHasMore(false);
+        setError(true);
       }
     } finally {
       if (seq === listSeqRef.current) {
@@ -73,6 +87,11 @@ export default function FeedbackPage() {
       }
     }
   }, []);
+
+  // 列表加载失败后重试（回到第一页）
+  const retryList = () => {
+    void loadList(statusFilter, 1, false);
+  };
 
   useEffect(() => {
     // 延后一个 tick 发起请求，避免在 effect 内同步触发加载态更新
@@ -102,9 +121,11 @@ export default function FeedbackPage() {
 
   const openDetail = async (id: number) => {
     const seq = ++detailSeqRef.current;
+    detailIdRef.current = id;
     setDetailOpen(true);
     setDetail(null);
     setLogs([]);
+    setDetailError(false);
     setDetailLoading(true);
     try {
       const r = await feedbackApi.detail(id);
@@ -114,9 +135,15 @@ export default function FeedbackPage() {
     } catch {
       if (seq !== detailSeqRef.current) return;
       setDetail(null);
+      setDetailError(true);
     } finally {
       if (seq === detailSeqRef.current) setDetailLoading(false);
     }
+  };
+
+  // 详情加载失败后重试
+  const retryDetail = () => {
+    if (detailIdRef.current != null) void openDetail(detailIdRef.current);
   };
 
   const loadMore = () => {
@@ -138,12 +165,13 @@ export default function FeedbackPage() {
       {/* 统计区：分隔标题 + 四态大数字（可点击筛选） */}
       <div className="feedback-stats-section">
         <div className="feedback-stats-title">反馈处理情况</div>
-        <div className="feedback-stats">
+        <div className="feedback-stats" role="group" aria-label="按处理状态筛选">
           {([0, 1, 2, 3] as const).map((s) => (
             <button
               key={s}
               type="button"
               className={`feedback-stat ${statusFilter === s ? "active" : ""}`}
+              aria-pressed={statusFilter === s}
               onClick={() => setStatusFilter(statusFilter === s ? null : s)}
             >
               <span className="feedback-stat-num">{countOf(s)}</span>
@@ -155,12 +183,13 @@ export default function FeedbackPage() {
 
       {/* 状态筛选 chips + 提交反馈入口（同一行，滚动吸顶） */}
       <div className="feedback-toolbar">
-        <div className="feedback-chips">
+        <div className="feedback-chips" role="group" aria-label="状态筛选">
           {chips.map((c) => (
             <button
               key={c.key === null ? "all" : c.key}
               type="button"
               className={`feedback-chip ${statusFilter === c.key ? "active" : ""}`}
+              aria-pressed={statusFilter === c.key}
               onClick={() => setStatusFilter(c.key)}
             >
               {c.label} <span className="feedback-chip-count">{c.count}</span>
@@ -168,12 +197,21 @@ export default function FeedbackPage() {
           ))}
         </div>
         <Link className="forum-create-btn" href="/feedback/submit">
-          <i className="fa fa-bug"></i> 提交反馈
+          <i className="fa fa-bug" aria-hidden="true"></i> 提交反馈
         </Link>
       </div>
 
       {loading ? (
         <ListLoading />
+      ) : error ? (
+        <div className="feedback-state feedback-error" role="alert">
+          <p className="feedback-state-text">
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 加载失败，请重试
+          </p>
+          <button type="button" className="feedback-retry-btn" onClick={retryList}>
+            重试
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <ListEmpty text="暂无反馈" />
       ) : (
@@ -195,14 +233,45 @@ export default function FeedbackPage() {
       {hasMore && !loading && <LoadMoreButton loading={loadingMore} onClick={loadMore} id="feedback-load-more" />}
 
       {/* 详情弹窗 */}
-      <Modal open={detailOpen} onClose={() => setDetailOpen(false)} cardStyle={{ maxWidth: 560 }}>
+      <Modal
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        cardStyle={{ maxWidth: 560 }}
+        labelledBy="feedback-detail-title"
+      >
         {detailLoading ? (
-          <ListLoading />
+          <>
+            <h3 id="feedback-detail-title" className="sr-only">
+              反馈详情
+            </h3>
+            <ListLoading />
+          </>
+        ) : detailError ? (
+          <>
+            <h3 id="feedback-detail-title" className="sr-only">
+              反馈详情
+            </h3>
+            <div className="feedback-state feedback-error" role="alert">
+              <p className="feedback-state-text">
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 反馈详情加载失败，请重试
+              </p>
+              <button type="button" className="feedback-retry-btn" onClick={retryDetail}>
+                重试
+              </button>
+            </div>
+          </>
         ) : !detail ? (
-          <ListEmpty text="反馈不存在" />
+          <>
+            <h3 id="feedback-detail-title" className="sr-only">
+              反馈详情
+            </h3>
+            <ListEmpty text="反馈不存在" />
+          </>
         ) : (
           <div className="feedback-detail">
-            <h3 className="feedback-detail-title">{detail.title}</h3>
+            <h3 className="feedback-detail-title" id="feedback-detail-title">
+              {detail.title}
+            </h3>
             <div className="feedback-detail-meta">
               <StatusPill status={detail.status} />
               <span className="feedback-detail-time">{formatTime(detail.created_at)}</span>
@@ -218,7 +287,7 @@ export default function FeedbackPage() {
             <div className="feedback-timeline">
               {/* 首节点：提交反馈（未处理） */}
               <div className="feedback-timeline-item">
-                <span className="feedback-timeline-dot" style={{ background: STATUS_META[0].color }}></span>
+                <span className="feedback-timeline-dot" aria-hidden="true" style={{ background: STATUS_META[0].color }}></span>
                 <div className="feedback-timeline-content">
                   <div className="feedback-timeline-head">
                     <span className="feedback-timeline-status">提交反馈</span>
@@ -231,7 +300,7 @@ export default function FeedbackPage() {
                 const meta = statusMeta(log.to_status);
                 return (
                   <div className="feedback-timeline-item" key={`${log.to_status}-${idx}`}>
-                    <span className="feedback-timeline-dot" style={{ background: meta.color }}></span>
+                    <span className="feedback-timeline-dot" aria-hidden="true" style={{ background: meta.color }}></span>
                     <div className="feedback-timeline-content">
                       <div className="feedback-timeline-head">
                         <span className="feedback-timeline-status" style={{ color: meta.color }}>{meta.label}</span>

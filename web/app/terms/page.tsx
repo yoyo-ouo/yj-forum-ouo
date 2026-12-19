@@ -13,15 +13,15 @@ export default function TermsPage() {
     <>
       <div className="privacy-page">
         <div className="privacy-header">
-          <h2><i className="fa fa-file-text-o"></i> 服务条款</h2>
+          <h1><i className="fa fa-file-text-o" aria-hidden="true"></i> 服务条款</h1>
           <p className="privacy-intro">
             欢迎来到妖精论坛。在注册、登录或使用本站服务前，请仔细阅读本条款；一旦使用本站，即表示您已理解并同意以下约定。
           </p>
-          <span className="privacy-updated"><i className="fa fa-clock-o"></i> 最后更新：2026年11月7日</span>
+          <span className="privacy-updated"><i className="fa fa-clock-o" aria-hidden="true"></i> 最后更新：2026年11月7日</span>
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-info-circle"></i></span>服务说明</h3>
+          <h3><span className="section-icon"><i className="fa fa-info-circle" aria-hidden="true"></i></span>服务说明</h3>
           <p>妖精论坛是《罗小黑战记》的非官方同人社区，由爱好者自发搭建与维护，与寒木春华动画工作室无任何关联，也未获得官方授权。</p>
           <ul className="privacy-list">
             <li>本站仅供学习、交流与非商业用途，不提供付费服务，也不以盈利为目的；</li>
@@ -31,7 +31,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-user-circle"></i></span>账号与安全</h3>
+          <h3><span className="section-icon"><i className="fa fa-user-circle" aria-hidden="true"></i></span>账号与安全</h3>
           <ul className="privacy-list">
             <li>注册需使用有效邮箱并通过验证码验证；请妥善保管账号与密码，<b>不得将账号出借、共享或转让给他人</b>；</li>
             <li>登录状态通过 Cookie 保持，有效期最长 14 天；在公共设备上使用后请及时退出登录；</li>
@@ -41,7 +41,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-pencil-square-o"></i></span>用户内容与授权</h3>
+          <h3><span className="section-icon"><i className="fa fa-pencil-square-o" aria-hidden="true"></i></span>用户内容与授权</h3>
           <ul className="privacy-list">
             <li>您对发布在本站的帖子、评论、文章、图片等内容保留著作权；</li>
             <li>为了展示、存储与分发站内内容，您授予本站一项非独占、免费、仅限本站服务范围内使用的许可（包括必要的缓存、缩略图与镜像分发）；</li>
@@ -51,7 +51,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-id-card-o"></i></span>设定记录</h3>
+          <h3><span className="section-icon"><i className="fa fa-id-card-o" aria-hidden="true"></i></span>设定记录</h3>
           <p>设定记录中的一切内容——角色、能力、描述与语录——由您自行创作并提交，属于用户生成内容（UGC）。著作权仍归您所有；为了让这张卡能被看见，您授予本站一项非独占、免费、限于站内服务范围的许可，涵盖设定页的呈现、会馆名册里的那一行、引用卡片上的摘录，以及为适配屏幕所做的裁剪与压缩。</p>
           <p>每一个字都由您负责。设定卡一旦公开，任何访问者都能读到，请确认写下的内容合法、得当，不损害他人的权益；因内容引起的纠纷，由发布者自己承担。</p>
           <p>不要冒用他人的作品。搬用别人笔下的角色、设定、立绘或文字，须先取得原作者同意并注明出处；也不要借设定卡冒充现实里的某个人，无论是姓名、肖像、经历，还是足以让人认错的描述。</p>
@@ -60,14 +60,14 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-home"></i></span>设定、会馆与引用</h3>
+          <h3><span className="section-icon"><i className="fa fa-home" aria-hidden="true"></i></span>设定、会馆与引用</h3>
           <p>角色可以归属于某一个会馆。绑定之后，这个角色会以「设定角色」的身份出现在该会馆的成员列表里，也计入会馆的人数统计；它与账号入馆是两件事——入馆的是人，挂上名册的是角色。</p>
           <p>引用会把设定卡带出它原来待着的地方。别人在帖子、评论或文章里引用您的角色，角色名、称号与头像便可能出现在您从未到过的页面，被更多双眼睛看见，也可能被转到站外。设定卡既已公开，他人引用时无需再向您逐一请示；引用的文字由引用者负责，引用本身不改变角色与设定的归属，也不等于您许可对方另作他用。</p>
           <p>若不认同某处引用的措辞，可以请引用者修改，或通过反馈中心请站务介入；涉及侵权或违规的引用，我们会在核实后处理。</p>
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-ban"></i></span>社区规范</h3>
+          <h3><span className="section-icon"><i className="fa fa-ban" aria-hidden="true"></i></span>社区规范</h3>
           <p>为维护良好的交流氛围，使用本站时不得：</p>
           <ul className="privacy-list">
             <li>发布违法违规、暴力、色情、赌博、诈骗或宣扬仇恨的内容；</li>
@@ -81,7 +81,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-home"></i></span>会馆规则</h3>
+          <h3><span className="section-icon"><i className="fa fa-home" aria-hidden="true"></i></span>会馆规则</h3>
           <ul className="privacy-list">
             <li>会馆由用户申请创建并管理，须遵守本站社区规范；</li>
             <li>入馆申请由会馆管理员审核，审批结果会通过站内通知告知；</li>
@@ -91,7 +91,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-copyright"></i></span>知识产权</h3>
+          <h3><span className="section-icon"><i className="fa fa-copyright" aria-hidden="true"></i></span>知识产权</h3>
           <ul className="privacy-list">
             <li>本站站点代码与站务原创内容基于 <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a> 许可发布，版权归开发者所有；</li>
             <li>站内用户创作内容的权利归各自作者所有，转载或使用前请取得作者授权并注明出处；</li>
@@ -101,7 +101,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-exclamation-triangle"></i></span>免责声明</h3>
+          <h3><span className="section-icon"><i className="fa fa-exclamation-triangle" aria-hidden="true"></i></span>免责声明</h3>
           <ul className="privacy-list">
             <li>本站按「现状」提供服务，不对可用性、连续性或内容准确性作出保证；</li>
             <li>用户发布的内容仅代表其个人观点，不代表本站立场；</li>
@@ -111,7 +111,7 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-refresh"></i></span>服务的变更与终止</h3>
+          <h3><span className="section-icon"><i className="fa fa-refresh" aria-hidden="true"></i></span>服务的变更与终止</h3>
           <ul className="privacy-list">
             <li>我们可能根据运营需要调整功能、规则或本条款，并通过站内公告等方式告知；</li>
             <li>若您违反本条款或社区规范，我们有权限制或终止您使用本站的权利；</li>
@@ -121,21 +121,21 @@ export default function TermsPage() {
         </div>
 
         <div className="privacy-section">
-          <h3><span className="section-icon"><i className="fa fa-child"></i></span>未成年人</h3>
+          <h3><span className="section-icon"><i className="fa fa-child" aria-hidden="true"></i></span>未成年人</h3>
           <p>若您未满 14 周岁，请在监护人指导下阅读并同意本条款后使用本站；监护人应指导未成年人合理使用网络，避免泄露个人隐私。</p>
         </div>
 
         <div className="privacy-section privacy-contact">
-          <h3><span className="section-icon"><i className="fa fa-envelope"></i></span>联系方式</h3>
+          <h3><span className="section-icon"><i className="fa fa-envelope" aria-hidden="true"></i></span>联系方式</h3>
           <p>如对本条款有任何疑问、建议或投诉，欢迎通过以下方式联系我们：</p>
           <div className="privacy-contact-actions">
-            <a className="privacy-contact-btn" href="mailto:3890320020@qq.com"><i className="fa fa-envelope-o"></i> 3890320020@qq.com</a>
-            <Link className="privacy-contact-btn" href="/privacy"><i className="fa fa-shield"></i> 隐私政策</Link>
+            <a className="privacy-contact-btn" href="mailto:3890320020@qq.com"><i className="fa fa-envelope-o" aria-hidden="true"></i> 3890320020@qq.com</a>
+            <Link className="privacy-contact-btn" href="/privacy"><i className="fa fa-shield" aria-hidden="true"></i> 隐私政策</Link>
           </div>
         </div>
 
         <div className="privacy-footer">
-          <p><i className="fa fa-heart"></i> 感谢你与我们一起维护这个小小的同人社区。</p>
+          <p><i className="fa fa-heart" aria-hidden="true"></i> 感谢你与我们一起维护这个小小的同人社区。</p>
         </div>
       </div>
     </>

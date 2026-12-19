@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import PostCard from "@/components/PostCard";
-import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
 import { feedApi, guildApi, FeedItem, GuildCategory, GuildListItem } from "@/lib/api";
 import { POST_CATEGORIES } from "@/lib/constants";
 import { feedItemToPost } from "@/lib/feed";
@@ -28,8 +28,11 @@ export default function ForumPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
+  const [error, setError] = useState(false);
   const pageRef = useRef(1);
   const dropRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const s = new URLSearchParams(window.location.search).get("space");
@@ -58,10 +61,27 @@ export default function ForumPage() {
     return () => document.removeEventListener("click", onClick);
   }, []);
 
+  // 会馆下拉打开后把焦点移到第一个选项；Esc 关闭并把焦点还给开关按钮
+  useEffect(() => {
+    if (!dropOpen) return;
+    const menu = menuRef.current;
+    menu?.querySelector<HTMLButtonElement>("button")?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setDropOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dropOpen]);
+
   const load = useCallback(
     async (pageNo: number, append: boolean) => {
       // 请求代次：快速切换空间/会馆时丢弃过期响应
       const reqId = ++reqRef.current;
+      if (!append) setError(false);
       try {
         const r = await feedApi.list(space, space === "guild" ? guildId || 0 : 0, category, pageNo, 20);
         if (reqId !== reqRef.current) return;
@@ -69,7 +89,13 @@ export default function ForumPage() {
         setHasMore(!!r.has_more);
       } catch {
         if (reqId !== reqRef.current) return;
-        if (!append) setItems([]);
+        if (append) {
+          // 追加失败：保留已加载的条目，退回页码方便重试时不跳页
+          pageRef.current = Math.max(1, pageNo - 1);
+        } else {
+          setItems([]);
+          setError(true);
+        }
       } finally {
         if (reqId === reqRef.current) {
           setLoading(false);
@@ -94,6 +120,12 @@ export default function ForumPage() {
     load(pageRef.current, true);
   };
 
+  const retry = () => {
+    pageRef.current = 1;
+    setLoading(true);
+    load(1, false);
+  };
+
   const selectSpace = (s: Space) => {
     setSpace(s);
     setCategory("");
@@ -111,6 +143,7 @@ export default function ForumPage() {
     setSpace("guild");
     setCategory("");
     setDropOpen(false);
+    toggleRef.current?.focus();
     setLoading(true);
     window.history.replaceState(null, "", "/forum?space=guild");
     try {
@@ -136,40 +169,55 @@ export default function ForumPage() {
           <h1 className="forum-title">妖精论坛</h1>
           <p className="forum-subtitle">分享你的想法与故事</p>
           <Link href="/post/create" className="forum-create-btn">
-            <i className="fa fa-pencil"></i> 发布帖子
+            <i className="fa fa-pencil" aria-hidden="true"></i> 发布帖子
           </Link>
         </div>
 
         <div className="forum-filters">
           <div className="forum-filter-row">
             <span className="forum-filter-label">空间</span>
-            <button className={`forum-tab ${space === "all" ? "active" : ""}`} onClick={() => selectSpace("all")}>
+            <button
+              type="button"
+              className={`forum-tab ${space === "all" ? "active" : ""}`}
+              aria-pressed={space === "all"}
+              onClick={() => selectSpace("all")}
+            >
               全部
             </button>
-            <button className={`forum-tab ${space === "public" ? "active" : ""}`} onClick={() => selectSpace("public")}>
+            <button
+              type="button"
+              className={`forum-tab ${space === "public" ? "active" : ""}`}
+              aria-pressed={space === "public"}
+              onClick={() => selectSpace("public")}
+            >
               公共空间
             </button>
             <div className="forum-guild-select" ref={dropRef}>
               <button
+                type="button"
+                ref={toggleRef}
                 className={`forum-tab forum-guild-toggle ${space === "guild" ? "active" : ""}`}
                 onClick={() => setDropOpen((o) => !o)}
-                aria-haspopup="listbox"
                 aria-expanded={dropOpen}
+                aria-controls="forum-guild-menu"
+                aria-pressed={space === "guild"}
               >
-                <i className="fa fa-home"></i>
+                <i className="fa fa-home" aria-hidden="true"></i>
                 <span className="forum-guild-toggle-text">{space === "guild" && guildName ? guildName : "会馆"}</span>
-                <i className={`fa ${dropOpen ? "fa-caret-up" : "fa-caret-down"}`}></i>
+                <i className={`fa ${dropOpen ? "fa-caret-up" : "fa-caret-down"}`} aria-hidden="true"></i>
               </button>
               {dropOpen && (
-                <div className="forum-guild-dropdown" role="listbox">
+                <div className="forum-guild-dropdown" id="forum-guild-menu" role="group" aria-label="选择会馆" ref={menuRef}>
                   <div className="forum-guild-dropdown-title">选择会馆</div>
                   {guilds.length === 0 ? (
                     <div className="forum-guild-dropdown-empty">暂无会馆</div>
                   ) : (
                     guilds.map((g) => (
                       <button
+                        type="button"
                         key={g.id}
                         className={`forum-guild-option ${guildId === g.id ? "active" : ""}`}
+                        aria-pressed={guildId === g.id}
                         onClick={() => selectGuild(g)}
                       >
                         <span className="forum-guild-option-name">{g.name}</span>
@@ -188,9 +236,11 @@ export default function ForumPage() {
               <span className="forum-filter-label">分类</span>
               {chips.map((c) => (
                 <button
+                  type="button"
                   key={c.key}
                   className={`forum-tab ${category === c.key ? "active" : ""}`}
                   data-category={c.key}
+                  aria-pressed={category === c.key}
                   onClick={() => {
                     if (category !== c.key) setLoading(true);
                     setCategory(c.key);
@@ -203,9 +253,11 @@ export default function ForumPage() {
           )}
         </div>
 
-        <div className="forum-post-list" id="forum-post-list">
+        <div className="forum-post-list" id="forum-post-list" aria-busy={loading}>
           {loading ? (
             <ListLoading />
+          ) : error ? (
+            <ListError text="加载失败，请重试" onRetry={retry} />
           ) : items.length === 0 ? (
             <ListEmpty text="暂无内容" />
           ) : (

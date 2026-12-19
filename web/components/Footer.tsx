@@ -31,25 +31,26 @@ export default function Footer() {
       {qrOpen && <span className="qr-backdrop" aria-hidden="true" onClick={() => setQrOpen(false)} />}
       <div className="footer-container">
         <div className="footer-col footer-brand">
-          <h4 className="footer-title">
+          <div className="footer-title">
             <img src="/assets/img/favicon.png" alt="" className="footer-logo" />
             妖精论坛
-          </h4>
+          </div>
           <p className="footer-desc">罗小黑战记同人社区</p>
           <p className="footer-disclaimer">
-            <i className="fa fa-info-circle"></i> 本二创无官方授权，仅粉丝公益创作
+            <i className="fa fa-info-circle" aria-hidden="true"></i> 本二创无官方授权，仅粉丝公益创作
           </p>
-          <Link href="/privacy" id="FooterPrivacy"><i className="fa fa-shield"></i> 隐私政策</Link>
-          <Link href="/terms" id="FooterTerms"><i className="fa fa-file-text-o"></i> 服务条款</Link>
+          <Link href="/privacy" id="FooterPrivacy"><i className="fa fa-shield" aria-hidden="true"></i> 隐私政策</Link>
+          <Link href="/terms" id="FooterTerms"><i className="fa fa-file-text-o" aria-hidden="true"></i> 服务条款</Link>
         </div>
         <div className="footer-col">
-          <h4 className="footer-title"><i className="fa fa-weixin"></i> 公众号</h4>
+          <div className="footer-title"><i className="fa fa-weixin" aria-hidden="true"></i> 公众号</div>
           <span
             className={`qr-hover-wrap${qrOpen ? " open" : ""}`}
             ref={qrRef}
             role="button"
             tabIndex={0}
             aria-expanded={qrOpen}
+            aria-controls="footer-qr-img"
             onClick={() => setQrOpen((v) => !v)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -59,7 +60,7 @@ export default function Footer() {
             }}
           >
             <span id="Footer公众号">悬停扫码</span>
-            <img className="qr-img" src="/assets/img/OfficialAccount.jpg" alt="公众号二维码" />
+            <img className="qr-img" id="footer-qr-img" src="/assets/img/OfficialAccount.jpg" alt="公众号二维码" />
           </span>
         </div>
       </div>

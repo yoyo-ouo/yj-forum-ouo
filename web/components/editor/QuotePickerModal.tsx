@@ -172,17 +172,17 @@ export default function QuotePickerModal({
         <p className="quote-picker-item-title">{p.title}</p>
         <p className="quote-picker-item-meta">
           <span>
-            <i className="fa fa-user-o"></i> {p.user_name}
+            <i className="fa fa-user-o" aria-hidden="true"></i> {p.user_name}
           </span>
           <span>
-            <i className="fa fa-tag"></i> {categoryLabel(p.category)}
+            <i className="fa fa-tag" aria-hidden="true"></i> {categoryLabel(p.category)}
           </span>
           <span>
-            <i className="fa fa-clock-o"></i> {timeAgo(p.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(p.created_at)}
           </span>
         </p>
       </div>
-      <button className="quote-picker-insert" onClick={() => onPick("post", p.id)}>
+      <button className="quote-picker-insert" onClick={() => onPick("post", p.id)} type="button">
         插入
       </button>
     </div>
@@ -196,29 +196,33 @@ export default function QuotePickerModal({
       overlayClassName="follow-list-overlay"
       cardClassName="follow-list-container quote-picker-container"
       closeable={false}
+      labelledBy="quote-picker-title"
     >
       <div className="follow-list-header">
-        <h3>插入引用</h3>
-        <button className="follow-list-close" onClick={onClose} aria-label="关闭">
+        <h3 id="quote-picker-title">插入引用</h3>
+        <button className="follow-list-close" onClick={onClose} aria-label="关闭" type="button">
           &times;
         </button>
       </div>
-      <div className="follow-list-tabs">
+      <div className="follow-list-tabs" role="group" aria-label="引用类型">
         {TABS.map((t) => (
           <button
             key={t.key}
             className={`follow-tab ${tab === t.key ? "active" : ""}`}
+            aria-pressed={tab === t.key}
             onClick={() => setTab(t.key)}
+            type="button"
           >
             引用{t.label}
           </button>
         ))}
       </div>
       <div className="quote-picker-search">
-        <i className="fa fa-search"></i>
+        <i className="fa fa-search" aria-hidden="true"></i>
         <input
           className="quote-picker-input"
           type="text"
+          aria-label="搜索引用内容"
           value={keyword}
           autoComplete="off"
           autoCorrect="off"
@@ -236,7 +240,7 @@ export default function QuotePickerModal({
       </div>
       <div className="follow-list-content">
         {busy ? (
-          <p className="loading-text" style={{ textAlign: "center" }}>
+          <p className="loading-text" style={{ textAlign: "center" }} role="status">
             搜索中...
           </p>
         ) : hasDefaults && defaults ? (
@@ -271,7 +275,7 @@ export default function QuotePickerModal({
                     </div>
                     <p className="follow-user-intro">{u.intro || "这个人很懒，什么都没留下～"}</p>
                   </div>
-                  <button className="quote-picker-insert" onClick={() => onPick("user", u.id)}>
+                  <button className="quote-picker-insert" onClick={() => onPick("user", u.id)} type="button">
                     插入
                   </button>
                 </div>
@@ -285,15 +289,15 @@ export default function QuotePickerModal({
                     <p className="quote-picker-item-meta">
                       {a.guild_name && (
                         <span>
-                          <i className="fa fa-home"></i> {a.guild_name}
+                          <i className="fa fa-home" aria-hidden="true"></i> {a.guild_name}
                         </span>
                       )}
                       <span>
-                        <i className="fa fa-clock-o"></i> {timeAgo(a.created_at)}
+                        <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(a.created_at)}
                       </span>
                     </p>
                   </div>
-                  <button className="quote-picker-insert" onClick={() => onPick("article", a.id)}>
+                  <button className="quote-picker-insert" onClick={() => onPick("article", a.id)} type="button">
                     插入
                   </button>
                 </div>
@@ -323,14 +327,14 @@ export default function QuotePickerModal({
                           "这个角色还没有写简介～"}
                       </p>
                     </div>
-                    <button className="quote-picker-insert" onClick={() => onPick("character", c.id)}>
+                    <button className="quote-picker-insert" onClick={() => onPick("character", c.id)} type="button">
                       插入
                     </button>
                   </div>
                 );
               })}
             {hasMore && (
-              <button className="quote-picker-more" disabled={loadingMore} onClick={loadMore}>
+              <button className="quote-picker-more" disabled={loadingMore} aria-busy={loadingMore} onClick={loadMore} type="button">
                 {loadingMore ? "加载中..." : "加载更多"}
               </button>
             )}

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { useEffect, useRef, useState } from "react";
 import PostCard from "@/components/PostCard";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { ListLoading, ListEmpty, LoadMoreButton } from "@/components/ui/ListState";
+import { ListLoading, ListEmpty, ListError, LoadMoreButton } from "@/components/ui/ListState";
 import { guildApi, miscApi, ArticleSearchItem, Post, UserBrief } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
 import SearchSuggestPanel from "@/components/search/SearchSuggestPanel";
@@ -32,6 +32,9 @@ function SearchInner() {
   const [searching, setSearching] = useState(false);
   const [articlesLoading, setArticlesLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  // 帖子/用户搜索拉取失败（不能当作「未找到」），文章搜索单独一个错误态
+  const [error, setError] = useState(false);
+  const [articlesError, setArticlesError] = useState(false);
   // 「both」搜索最近一次成功的页码（帖子/用户共用）；文章请求序号（丢弃迟到响应）
   const searchPageRef = useRef(1);
   const artSeqRef = useRef(0);
@@ -39,6 +42,7 @@ function SearchInner() {
   const doSearch = async (k: string, page = 1, append = false) => {
     setSearching(true);
     setSearched(true);
+    if (!append) setError(false);
     try {
       const r = await miscApi.search(k, "both", page, 20);
       if (append) {
@@ -48,11 +52,18 @@ function SearchInner() {
         setPosts(r.posts || []);
         setUsers(r.users || []);
       }
+      setError(false);
       setPostsMore(!!r.posts_has_more);
       setUsersMore(!!r.users_has_more);
       searchPageRef.current = page;
     } catch {
-      if (!append) { setPosts([]); setUsers([]); }
+      if (!append) {
+        setPosts([]);
+        setUsers([]);
+        setPostsMore(false);
+        setUsersMore(false);
+        setError(true);
+      }
     } finally {
       setSearching(false);
     }
@@ -64,16 +75,19 @@ function SearchInner() {
     if (k.length < 2) return;
     const seq = ++artSeqRef.current;
     setArticlesLoading(true);
+    if (!append) setArticlesError(false);
     try {
       const r = await guildApi.searchArticles(k, page, 20);
       if (seq !== artSeqRef.current) return;
       const list = r.articles || [];
+      setArticlesError(false);
       setArticles((prev) => (append ? [...prev, ...list] : list));
       setArticlesMore(!!r.has_more);
     } catch {
       if (seq === artSeqRef.current && !append) {
         setArticles([]);
         setArticlesMore(false);
+        setArticlesError(true);
       }
     } finally {
       if (seq === artSeqRef.current) {
@@ -85,17 +99,20 @@ function SearchInner() {
 
   useEffect(() => {
     const k = params.get("k");
-    if (k) {
+    if (!k) return;
+    artSeqRef.current++; // 作废在途文章请求，防止旧词响应写回
+    // 延后一个 tick 执行，避免在 effect 内同步 setState 触发级联渲染
+    const t = window.setTimeout(() => {
       setKw(k);
       doSearch(k, 1, false);
       // 关键词变化：文章结果失效，切到文章 Tab /「全部」时再按需加载
       setArticles([]);
       setArticlesMore(false);
+      setArticlesError(false);
       setArticleKw("");
-      artSeqRef.current++; // 作废在途文章请求，防止旧词响应写回
       searchPageRef.current = 1;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [params]);
 
   // 文章 Tab /「全部」模式：首次进入（或关键词变化后进入）时惰性加载（延后一个 tick，避免在 effect 内同步触发加载态）
@@ -179,11 +196,12 @@ function SearchInner() {
             spellCheck={false}
             enterKeyHint="search"
             value={kw}
+            aria-label="搜索帖子、用户、文章"
             onChange={(e) => setKw(e.target.value)}
             onFocus={() => setSearchOpen(true)}
           />
           <button type="button" id="search-page-btn" className="search-page-btn" aria-label="搜索" onClick={submit}>
-            <i className="fa fa-search"></i>
+            <i className="fa fa-search" aria-hidden="true"></i>
           </button>
           <SearchSuggestPanel
             open={searchOpen}
@@ -200,19 +218,25 @@ function SearchInner() {
       {searched && (
         <div id="search-page-results">
           <div className="forum-header" style={{ paddingTop: 0 }}>
-            <p className="forum-subtitle" id="search-subtitle">{searching ? "正在搜索..." : `「${kw}」的搜索结果`}</p>
+            <p className="forum-subtitle" id="search-subtitle" role="status">
+              {searching ? "正在搜索..." : `「${kw}」的搜索结果`}
+            </p>
           </div>
 
           <div className="search-tabs" id="search-tabs">
-            <button className={`search-tab ${tab === "all" ? "active" : ""}`} data-tab="all" onClick={() => setTab("all")}>全部</button>
-            <button className={`search-tab ${tab === "posts" ? "active" : ""}`} data-tab="posts" onClick={() => setTab("posts")}>帖子</button>
-            <button className={`search-tab ${tab === "users" ? "active" : ""}`} data-tab="users" onClick={() => setTab("users")}>用户</button>
-            <button className={`search-tab ${tab === "articles" ? "active" : ""}`} data-tab="articles" onClick={() => setTab("articles")}>文章</button>
+            <button type="button" className={`search-tab ${tab === "all" ? "active" : ""}`} data-tab="all" aria-pressed={tab === "all"} onClick={() => setTab("all")}>全部</button>
+            <button type="button" className={`search-tab ${tab === "posts" ? "active" : ""}`} data-tab="posts" aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>帖子</button>
+            <button type="button" className={`search-tab ${tab === "users" ? "active" : ""}`} data-tab="users" aria-pressed={tab === "users"} onClick={() => setTab("users")}>用户</button>
+            <button type="button" className={`search-tab ${tab === "articles" ? "active" : ""}`} data-tab="articles" aria-pressed={tab === "articles"} onClick={() => setTab("articles")}>文章</button>
           </div>
+
+          {error && tab !== "articles" && (
+            <ListError text="搜索失败，请重试" onRetry={() => doSearch(urlKw, 1, false)} />
+          )}
 
           {tab === "all" && <h2 className="search-section-title">帖子</h2>}
           <div className="forum-post-list" id="search-post-list" style={{ display: tab === "posts" || tab === "all" ? "flex" : "none" }}>
-            {searching && posts.length === 0 ? (
+            {error ? null : searching && posts.length === 0 ? (
               <ListLoading />
             ) : posts.length === 0 ? (
               <ListEmpty text="未找到相关帖子" />
@@ -223,7 +247,7 @@ function SearchInner() {
 
           {tab === "all" && <h2 className="search-section-title">用户</h2>}
           <div className="forum-user-list" id="search-user-list" style={{ display: tab === "users" || tab === "all" ? "block" : "none" }}>
-            {searching && users.length === 0 ? (
+            {error ? null : searching && users.length === 0 ? (
               <ListLoading />
             ) : users.length === 0 ? (
               <ListEmpty text="未找到相关用户" />
@@ -252,6 +276,8 @@ function SearchInner() {
           <div className="search-article-list" id="search-article-list" style={{ display: tab === "articles" || tab === "all" ? "flex" : "none" }}>
             {urlKw.length < 2 ? (
               <ListEmpty text="文章搜索请至少输入 2 个字符" />
+            ) : articlesError ? (
+              <ListError text="文章搜索失败，请重试" onRetry={() => searchArticles(urlKw, 1, false)} />
             ) : articlesLoading || articleKw !== urlKw ? (
               <ListLoading />
             ) : articles.length === 0 ? (
@@ -259,12 +285,12 @@ function SearchInner() {
             ) : (
               articles.map((a) => (
                 <Link className="search-article-item" href={`/article/${encodeURIComponent(a.id)}`} key={a.id}>
-                  <div className="search-article-icon"><i className="fa fa-book"></i></div>
+                  <div className="search-article-icon"><i className="fa fa-book" aria-hidden="true"></i></div>
                   <div className="search-article-info">
                     <div className="search-article-title" title={a.title || "无标题"}>{a.title || "无标题"}</div>
                     <div className="search-article-meta">
                       {a.guild_name && (
-                        <span className="search-article-guild" title={a.guild_name}><i className="fa fa-home"></i> {a.guild_name}</span>
+                        <span className="search-article-guild" title={a.guild_name}><i className="fa fa-home" aria-hidden="true"></i> {a.guild_name}</span>
                       )}
                       {a.created_at && <span className="search-article-time">{timeAgo(a.created_at)}</span>}
                     </div>

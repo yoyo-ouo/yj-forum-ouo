@@ -34,7 +34,7 @@
     z-index: 2;
 }
 
-#header h1 {
+#header .header-brand-name {
     font-size: 28px;
     font-weight: 400;
     color: var(--color-text-secondary);
@@ -43,7 +43,7 @@
 }
 
 /* 品牌角标：ov2 上标小字（弱化色、随各断点字号等比缩放） */
-#header h1 .header-brand-badge {
+#header .header-brand-name .header-brand-badge {
     /* 移动端最小 9px，避免 16px 字号下缩到不可读 */
     font-size: max(0.45em, 9px);
     font-weight: 400;
@@ -92,7 +92,8 @@
 
 #header #search:focus-within {
     border-color: var(--color-border-focus);
-    box-shadow: 0 4px 20px var(--color-shadow-search-focus);
+    /* 输入框自身 outline 被重置，由搜索框容器提供品牌色焦点环 */
+    box-shadow: 0 4px 20px var(--color-shadow-search-focus), 0 0 0 2px var(--color-border-focus);
     background: var(--color-bg-search-focus);
 }
 
@@ -103,6 +104,9 @@
 }
 
 #header #search_input {
+    /* 桌面端 sr-only label 不再包裹输入框，输入框直接作为 flex 子项占满剩余宽度 */
+    flex: 1;
+    min-width: 0;
     width: 100%;
     background: transparent;
     border: none;
@@ -146,6 +150,12 @@
     position: relative;
     /* 压在绝对居中的搜索层之上，保证按钮可点不被遮挡 */
     z-index: 2;
+}
+
+/* 桌面主导航：<nav aria-label="主导航"> 包裹导航 ul（移动端由 header-responsive.css 隐藏） */
+#header .header-nav {
+    display: flex;
+    align-items: center;
 }
 
 #header .header-right ul {
@@ -209,7 +219,8 @@
     height: 16px;
     padding: 0 4px;
     border-radius: 8px;
-    background: #ef4444;
+    /* 白字徽标：#DC2626 与白字对比度 ≈ 4.8:1（原 #ef4444 ≈ 3.8:1） */
+    background: #DC2626;
     color: #fff;
     font-size: 10px;
     font-weight: 500;
@@ -235,7 +246,7 @@
 }
 
 #header #UserInfo:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 #header .user-avatar {
@@ -326,6 +337,13 @@
     background: var(--color-bg-item-hover);
 }
 
+/* 用户菜单项由 <li onClick> 改为 <button role="menuitem">：补齐按钮特有布局属性（外观与旧版一致） */
+#header button.setting-dropdown-item {
+    width: 100%;
+    text-align: left;
+    line-height: inherit;
+}
+
 #header .setting-dropdown-item > i.fa {
     width: 20px;
     text-align: center;
@@ -363,7 +381,11 @@
 }
 
 #logoutBtn {
-    color: #ef4444;
+    color: #B91C1C;
+}
+
+.night-mode #logoutBtn {
+    color: #FCA5A5;
 }
 
 #logoutBtn:hover {
@@ -383,7 +405,7 @@
         max-width: 100%;
         padding: 5px 14px;
     }
-    #header h1 {
+    #header .header-brand-name {
         font-size: 22px;
         letter-spacing: 2px;
     }
@@ -429,7 +451,7 @@
 }
 
 .console-title i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     margin-right: 8px;
 }
 
@@ -474,7 +496,7 @@
 
 .console-tile i {
     font-size: 24px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 消息中心未读徽标（控制台格子右上角） */
@@ -486,7 +508,8 @@
     height: 18px;
     padding: 0 5px;
     border-radius: 9px;
-    background: #ef4444;
+    /* 白字徽标：#DC2626 与白字对比度 ≈ 4.8:1（原 #ef4444 ≈ 3.8:1） */
+    background: #DC2626;
     color: #fff;
     font-size: 11px;
     font-weight: 500;
@@ -524,7 +547,7 @@
 }
 
 .console-theme-head i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .console-theme-pills {
@@ -549,11 +572,11 @@
 
 .console-pill:hover {
     border-color: var(--color-border-focus);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .console-pill.active {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-primary);
     color: #fff;
 }

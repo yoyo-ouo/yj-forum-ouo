@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { formatTime } from "@/lib/constants";
 import type { GuildJoinRequestInfo } from "@/lib/api";
 import Modal from "./Modal";
@@ -29,6 +30,7 @@ export default function GuildJoinRequestModal({
   onCancel?: () => void;
   onReapply?: () => void;
 }) {
+  const titleId = useId();
   if (!request) return null;
   const meta = STATUS_META[request.status] || { label: "处理中", className: "is-pending" };
   const isPending = request.status === 0;
@@ -36,9 +38,9 @@ export default function GuildJoinRequestModal({
   const showApplyReason = !!request.reason && !(request.status === 2 && request.handled_note);
 
   return (
-    <Modal open={open} onClose={onClose} cardStyle={{ maxWidth: 420 }} lockScroll>
-      <h3 className="donate-title">
-        <i className="fa fa-hourglass-half"></i> 入馆申请进度
+    <Modal open={open} onClose={onClose} cardStyle={{ maxWidth: 420 }} lockScroll labelledBy={titleId}>
+      <h3 id={titleId} className="donate-title">
+        <i className="fa fa-hourglass-half" aria-hidden="true"></i> 入馆申请进度
       </h3>
       <div className={`guild-request-status ${meta.className}`}>
         <i className="fa fa-circle" aria-hidden="true"></i> {meta.label}
@@ -71,7 +73,7 @@ export default function GuildJoinRequestModal({
       )}
       {isPending && (
         <p className="guild-request-hint">
-          <i className="fa fa-info-circle"></i> 审批结果会通过消息中心通知你，可以随时回来查看进度。
+          <i className="fa fa-info-circle" aria-hidden="true"></i> 审批结果会通过消息中心通知你，可以随时回来查看进度。
         </p>
       )}
       <div className="report-actions">

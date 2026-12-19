@@ -30,7 +30,7 @@
 }
 
 .download-heading i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .download-subtitle {
@@ -105,13 +105,13 @@
 }
 
 .download-tab:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 
 .download-tab.active {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-primary);
     color: #fff;
     box-shadow: 0 4px 12px var(--color-shadow-primary);
@@ -163,7 +163,7 @@
     align-items: flex-start;
     gap: 10px;
     min-height: 180px;
-    border-color: color-mix(in srgb, var(--color-primary) 26%, transparent);
+    border-color: color-mix(in srgb, var(--color-primary-border) 26%, transparent);
     background: linear-gradient(
         180deg,
         color-mix(in srgb, var(--color-primary) 7%, var(--color-bg-card)),
@@ -173,7 +173,7 @@
 
 .download-rebuilding-icon {
     font-size: 26px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .download-rebuilding-title {
@@ -223,7 +223,7 @@
 
 .download-version {
     margin: 0 0 8px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 32px;
     font-weight: 700;
     line-height: 1.2;
@@ -252,7 +252,12 @@
 
 .download-badge-beta {
     background: rgba(245, 158, 11, 0.15);
-    color: #b9770e;
+    /* 日间深琥珀：#92400E 在 15% 琥珀浅底上对比度 ≈ 6.3，夜间用 #FBBF24 ≈ 6.7 */
+    color: #92400E;
+}
+
+.night-mode .download-badge-beta {
+    color: #FBBF24;
 }
 
 .download-badge-platform {
@@ -262,7 +267,11 @@
 
 .download-badge-warn {
     background: rgba(231, 76, 60, 0.12);
-    color: #e74c3c;
+    color: #B91C1C;
+}
+
+.night-mode .download-badge-warn {
+    color: #FCA5A5;
 }
 
 .download-badge-small {
@@ -359,8 +368,8 @@
 }
 
 .download-copy-btn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 /* ---- 更新说明 ---- */
@@ -454,7 +463,7 @@
 
 .download-btn-primary {
     background: var(--color-primary);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     color: #fff;
 }
 
@@ -471,8 +480,8 @@
 }
 
 .download-btn-outline:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 
@@ -484,7 +493,7 @@
 
 .download-btn-soft:hover {
     background: var(--color-bg-icon-hover);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* ---- 公共镜像菜单（details 下拉） ---- */
@@ -504,8 +513,8 @@
 }
 
 .download-mirror-menu[open] > summary {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 
@@ -536,7 +545,7 @@
 
 .download-mirror-pop a:hover {
     background: var(--color-bg-item-hover);
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .download-mirror-menu-inline .download-mirror-pop {
@@ -561,8 +570,12 @@
     align-items: center;
     gap: 8px;
     margin: 0 0 8px;
-    color: #e74c3c;
+    color: #B91C1C;
     font-size: 18px;
+}
+
+.night-mode .download-error-title {
+    color: #FCA5A5;
 }
 
 .download-error-message,
@@ -603,7 +616,7 @@
 }
 
 .download-history-toggle:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-item-hover);
 }
 
@@ -616,7 +629,7 @@
 }
 
 .download-history-toggle-label > i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .download-history-hint {
@@ -637,10 +650,15 @@
     border: 1px solid rgba(245, 158, 11, 0.35);
     border-radius: 10px;
     background: rgba(245, 158, 11, 0.1);
-    color: #b9770e;
+    /* 日间深琥珀（10% 琥珀浅底 ≈ 6.5），夜间亮琥珀 ≈ 7.3 */
+    color: #92400E;
     font-size: 13px;
     line-height: 1.65;
     overflow-wrap: anywhere;
+}
+
+.night-mode .download-history-warning {
+    color: #FBBF24;
 }
 
 .download-history-status {
@@ -715,7 +733,7 @@
     padding: 0;
     border: none;
     background: none;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font: inherit;
     font-size: 13px;
     text-decoration: none;
@@ -732,7 +750,7 @@
 }
 
 .download-link-btn:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* ---- 分页 ---- */
@@ -761,8 +779,8 @@
 }
 
 .download-page-btn:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 

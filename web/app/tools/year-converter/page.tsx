@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import {
   convertYear,
   formatGregorianYear,
@@ -69,6 +69,11 @@ export default function YearConverterPage() {
   const [form, setForm] = useState<FormState>({ era: "after", year: "", month: "", day: "" });
   const [useYuanNian, setUseYuanNian] = useState(true);
   const [result, setResult] = useState<ConversionResult | null>(null);
+  // 页签按钮引用：供方向键切换后移动焦点
+  const tabRefs = useRef<Record<Direction, HTMLButtonElement | null>>({
+    "infinite-to-gregorian": null,
+    "gregorian-to-infinite": null,
+  });
 
   useEffect(() => {
     // 时钟属于外部系统：挂载后一个 tick 再读，避免 SSR/客户端首帧时区差异与同步 setState
@@ -84,6 +89,25 @@ export default function YearConverterPage() {
     setDirection(next);
     setForm({ era: next === "infinite-to-gregorian" ? "after" : "ce", year: "", month: "", day: "" });
     setResult(null);
+  };
+
+  // 页签键盘导航：左右方向键循环、Home/End 跳首尾，并同步切换方向
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const keys = Object.keys(DIRECTION_META) as Direction[];
+    const current = keys.indexOf(direction);
+    const nextIndex =
+      e.key === "ArrowLeft"
+        ? (current - 1 + keys.length) % keys.length
+        : e.key === "ArrowRight"
+          ? (current + 1) % keys.length
+          : e.key === "Home"
+            ? 0
+            : keys.length - 1;
+    const next = keys[nextIndex];
+    switchDirection(next);
+    tabRefs.current[next]?.focus();
   };
 
   const update = (patch: Partial<FormState>) => setForm((prev) => ({ ...prev, ...patch }));
@@ -124,13 +148,19 @@ export default function YearConverterPage() {
         )}
       </header>
 
-      <div className="yc-direction" role="tablist" aria-label="换算方向">
+      <div className="yc-direction" role="tablist" aria-label="换算方向" onKeyDown={onTabKeyDown}>
         {(Object.keys(DIRECTION_META) as Direction[]).map((key) => (
           <button
             key={key}
+            ref={(el) => {
+              tabRefs.current[key] = el;
+            }}
             type="button"
             role="tab"
+            id={`yc-tab-${key}`}
             aria-selected={direction === key}
+            aria-controls="yc-convert-panel"
+            tabIndex={direction === key ? 0 : -1}
             className={`yc-direction-btn${direction === key ? " active" : ""}`}
             onClick={() => switchDirection(key)}
           >
@@ -140,7 +170,7 @@ export default function YearConverterPage() {
         ))}
       </div>
 
-      <section className="yc-card" aria-labelledby="yc-convert-title">
+      <section className="yc-card" id="yc-convert-panel" role="tabpanel" aria-labelledby={`yc-tab-${direction}`}>
         <h2 className="yc-card-title" id="yc-convert-title">
           <i className="fa fa-exchange" aria-hidden="true"></i> {meta.label}
         </h2>

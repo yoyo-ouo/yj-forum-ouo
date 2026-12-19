@@ -105,7 +105,7 @@ export default function UserProfileModal({
       toast("保存成功", "success");
       onSaved();
       onClose();
-    } catch (e: any) {
+    } catch (e) {
       toast(e instanceof ApiException ? e.message : "保存失败", "error");
       setSaving(false);
     }
@@ -124,7 +124,7 @@ export default function UserProfileModal({
       const r = await userApi.uploadAvatar(f);
       setAvatar(r.avatar);
       toast("头像已上传，点击保存后生效", "success");
-    } catch (err: any) {
+    } catch (err) {
       toast(err instanceof ApiException ? err.message : "上传失败", "error");
     } finally {
       setUploading(false);
@@ -133,14 +133,21 @@ export default function UserProfileModal({
 
   return (
     <>
-      <Modal open onClose={onClose} cardStyle={{ maxWidth: 440 }} closeable={mode !== "detail"} lockScroll>
+      <Modal
+        open
+        onClose={onClose}
+        cardStyle={{ maxWidth: 440 }}
+        closeable={mode !== "detail"}
+        lockScroll
+        labelledBy={mode === "detail" ? "profile-detail-title" : "profile-edit-title"}
+      >
       {mode === "detail" ? (
         <>
-          <h3 className="donate-title profile-modal-title">
-            <span><i className="fa fa-id-card-o"></i> 个人详情</span>
+          <h3 id="profile-detail-title" className="donate-title profile-modal-title">
+            <span><i className="fa fa-id-card-o" aria-hidden="true"></i> 个人详情</span>
             {isSelf && (
               <button type="button" className="profile-detail-edit-btn" onClick={() => setMode("edit")}>
-                <i className="fa fa-pencil"></i> 编辑
+                <i className="fa fa-pencil" aria-hidden="true"></i> 编辑
               </button>
             )}
           </h3>
@@ -154,11 +161,11 @@ export default function UserProfileModal({
         </>
       ) : (
         <>
-          <h3 className="donate-title"><i className="fa fa-pencil"></i> 编辑信息</h3>
+          <h3 id="profile-edit-title" className="donate-title"><i className="fa fa-pencil" aria-hidden="true"></i> 编辑信息</h3>
           <div className="profile-modal-body">
             <div className="profile-edit-form">
               <div className="profile-edit-group">
-                <label>头像</label>
+                <label htmlFor="profile-avatar-url">头像</label>
                 <div className="profile-avatar-edit">
                   <div className="profile-avatar-preview">
                     <UserAvatar
@@ -169,85 +176,107 @@ export default function UserProfileModal({
                     />
                   </div>
                   <div className="profile-avatar-fields">
-                    <input className="profile-edit-input" value={avatar} onChange={(e) => setAvatar(e.target.value)} placeholder="输入头像图片URL" />
+                    <input id="profile-avatar-url" className="profile-edit-input" value={avatar} onChange={(e) => setAvatar(e.target.value)} placeholder="输入头像图片URL" />
                     <div className="profile-avatar-switch-row">
                       <button
                         type="button"
                         className="profile-avatar-switch-btn"
+                        aria-expanded={avatarTab === "upload"}
+                        aria-controls={avatarTab === "upload" ? "profile-avatar-upload-area" : undefined}
                         onClick={() => setAvatarTab(avatarTab === "upload" ? "url" : "upload")}
                       >
-                        <i className={`fa ${avatarTab === "upload" ? "fa-link" : "fa-upload"}`}></i>
+                        <i className={`fa ${avatarTab === "upload" ? "fa-link" : "fa-upload"}`} aria-hidden="true"></i>
                         {avatarTab === "upload" ? "使用URL" : "上传本地图片"}
                       </button>
                     </div>
                   </div>
                 </div>
                 {avatarTab === "upload" && (
-                  <div className="profile-avatar-upload-area" onClick={() => fileRef.current?.click()}>
+                  <button
+                    type="button"
+                    id="profile-avatar-upload-area"
+                    className="profile-avatar-upload-area"
+                    disabled={uploading}
+                    aria-busy={uploading || undefined}
+                    onClick={() => fileRef.current?.click()}
+                  >
                     {uploading ? (
                       <>
-                        <i className="fa fa-spinner fa-spin"></i>
+                        <i className="fa fa-spinner fa-spin" aria-hidden="true"></i>
                         <span>上传中...</span>
                         <span className="profile-avatar-upload-hint">正在压缩为 400x400</span>
                       </>
                     ) : (
                       <>
-                        <i className="fa fa-cloud-upload"></i>
+                        <i className="fa fa-cloud-upload" aria-hidden="true"></i>
                         <span>点击选择图片</span>
                         <span className="profile-avatar-upload-hint">支持 JPG/PNG/WebP，将压缩为400x400</span>
                       </>
                     )}
-                  </div>
+                  </button>
                 )}
-                <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onUpload} />
+                <input ref={fileRef} type="file" accept="image/*" aria-label="选择头像文件" style={{ display: "none" }} onChange={onUpload} />
               </div>
               <div className="profile-edit-group">
-                <label>用户名</label>
-                <input className="profile-edit-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="2-20个字符" />
+                <label htmlFor="profile-name">用户名</label>
+                <input id="profile-name" className="profile-edit-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder="2-20个字符" />
               </div>
               <div className="profile-edit-group">
-                <label>简介</label>
-                <textarea className="profile-edit-input profile-edit-textarea" value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} placeholder="这个人很懒，什么都没留下~" maxLength={200} />
+                <label htmlFor="profile-intro">简介</label>
+                <textarea id="profile-intro" className="profile-edit-input profile-edit-textarea" value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} placeholder="这个人很懒，什么都没留下~" maxLength={200} />
               </div>
               <div className="profile-edit-group">
-                <label>地区</label>
+                <label htmlFor="profile-region">地区</label>
                 <input
+                  id="profile-region"
                   className="profile-edit-input"
                   value={region}
                   onChange={(e) => setRegion(e.target.value)}
                   maxLength={50}
                   placeholder="例如：龙游、兰溪"
+                  aria-describedby="profile-region-hint"
                 />
-                <div className="profile-edit-hint">常驻地区（公开）：现实城市或作品地名均可，50 字以内，可留空</div>
+                <div className="profile-edit-hint" id="profile-region-hint">常驻地区（公开）：现实城市或作品地名均可，50 字以内，可留空</div>
               </div>
-              <div className="profile-edit-group">
-                <label>性别</label>
+              <div className="profile-edit-group" role="group" aria-labelledby="profile-gender-label">
+                <label id="profile-gender-label">性别</label>
                 <div className="profile-gender-options">
-                  <button type="button" className={`profile-gender-opt ${gender === 1 ? "active" : ""}`} onClick={() => setGender(1)}><i className="fa fa-mars"></i> 男</button>
-                  <button type="button" className={`profile-gender-opt ${gender === 2 ? "active" : ""}`} onClick={() => setGender(2)}><i className="fa fa-venus"></i> 女</button>
-                  <button type="button" className={`profile-gender-opt ${gender !== 1 && gender !== 2 ? "active" : ""}`} onClick={() => setGender(0)}><i className="fa fa-user"></i> 保密</button>
+                  <button type="button" className={`profile-gender-opt ${gender === 1 ? "active" : ""}`} aria-pressed={gender === 1} onClick={() => setGender(1)}><i className="fa fa-mars" aria-hidden="true"></i> 男</button>
+                  <button type="button" className={`profile-gender-opt ${gender === 2 ? "active" : ""}`} aria-pressed={gender === 2} onClick={() => setGender(2)}><i className="fa fa-venus" aria-hidden="true"></i> 女</button>
+                  <button type="button" className={`profile-gender-opt ${gender !== 1 && gender !== 2 ? "active" : ""}`} aria-pressed={gender !== 1 && gender !== 2} onClick={() => setGender(0)}><i className="fa fa-user" aria-hidden="true"></i> 保密</button>
                 </div>
               </div>
-              <div className="profile-edit-group">
-                <label>出生日期</label>
+              <div className="profile-edit-group" role="group" aria-labelledby="profile-birthday-label">
+                <label id="profile-birthday-label" htmlFor="profile-birth-year">出生日期</label>
                 <div className="profile-birthday-row">
                   <div className="profile-birthday-picker">
-                    <button type="button" className="bp-arrow" onClick={() => stepYear(-1)} title="上一年"><i className="fa fa-chevron-left"></i></button>
-                    <input className="bp-year" value={birthday.y} placeholder="1996" maxLength={4} onChange={(e) => setBirthday((b) => ({ ...b, y: e.target.value.replace(/\D/g, "") }))} />
-                    <button type="button" className="bp-arrow" onClick={() => stepYear(1)} title="下一年"><i className="fa fa-chevron-right"></i></button>
-                    <span className="bp-sep">-</span>
-                    <input className="bp-month" value={birthday.m} placeholder="01" maxLength={2} onChange={(e) => setBirthday((b) => ({ ...b, m: e.target.value.replace(/\D/g, "") }))} />
-                    <span className="bp-sep">-</span>
-                    <input className="bp-day" value={birthday.d} placeholder="01" maxLength={2} onChange={(e) => setBirthday((b) => ({ ...b, d: e.target.value.replace(/\D/g, "") }))} />
+                    <button type="button" className="bp-arrow" onClick={() => stepYear(-1)} title="上一年" aria-label="上一年"><i className="fa fa-chevron-left" aria-hidden="true"></i></button>
+                    <input id="profile-birth-year" className="bp-year" value={birthday.y} placeholder="1996" maxLength={4} inputMode="numeric" onChange={(e) => setBirthday((b) => ({ ...b, y: e.target.value.replace(/\D/g, "") }))} />
+                    <button type="button" className="bp-arrow" onClick={() => stepYear(1)} title="下一年" aria-label="下一年"><i className="fa fa-chevron-right" aria-hidden="true"></i></button>
+                    <span className="bp-sep" aria-hidden="true">-</span>
+                    <label htmlFor="profile-birth-month" className="sr-only">出生月份</label>
+                    <input id="profile-birth-month" className="bp-month" value={birthday.m} placeholder="01" maxLength={2} inputMode="numeric" onChange={(e) => setBirthday((b) => ({ ...b, m: e.target.value.replace(/\D/g, "") }))} />
+                    <span className="bp-sep" aria-hidden="true">-</span>
+                    <label htmlFor="profile-birth-day" className="sr-only">出生日</label>
+                    <input id="profile-birth-day" className="bp-day" value={birthday.d} placeholder="01" maxLength={2} inputMode="numeric" onChange={(e) => setBirthday((b) => ({ ...b, d: e.target.value.replace(/\D/g, "") }))} />
                   </div>
-                  <button type="button" className="profile-cal-btn" onClick={toggleCalendar} title="打开日历选择">
-                    <i className="fa fa-calendar"></i>
+                  <button
+                    type="button"
+                    className="profile-cal-btn"
+                    onClick={toggleCalendar}
+                    title="打开日历选择"
+                    aria-label="打开日历选择出生日期"
+                    aria-expanded={showCalendar}
+                    aria-controls={showCalendar ? "profile-birthday-calendar" : undefined}
+                    aria-haspopup="dialog"
+                  >
+                    <i className="fa fa-calendar" aria-hidden="true"></i>
                   </button>
                 </div>
               </div>
               <div className="profile-edit-actions">
                 <button type="button" className="profile-action-btn profile-action-cancel" onClick={() => setMode("detail")}>取消</button>
-                <button type="button" className="profile-action-btn profile-action-save" disabled={saving} onClick={doSave}>
+                <button type="button" className="profile-action-btn profile-action-save" disabled={saving} aria-busy={saving || undefined} onClick={doSave}>
                   {saving ? "保存中..." : "保存"}
                 </button>
               </div>
@@ -257,13 +286,19 @@ export default function UserProfileModal({
       )}
       </Modal>
       {showCalendar && (
-        <Modal open onClose={() => setShowCalendar(false)} cardStyle={{ maxWidth: 320 }} lockScroll>
-          <div className="profile-cal-title"><i className="fa fa-calendar"></i> 选择日期</div>
-          <div className="profile-calendar">
+        <Modal
+          open
+          onClose={() => setShowCalendar(false)}
+          cardStyle={{ maxWidth: 320 }}
+          lockScroll
+          labelledBy="profile-calendar-title"
+        >
+          <div className="profile-cal-title" id="profile-calendar-title"><i className="fa fa-calendar" aria-hidden="true"></i> 选择日期</div>
+          <div className="profile-calendar" id="profile-birthday-calendar">
             <div className="profile-calendar-head">
-              <button type="button" className="profile-cal-nav" onClick={() => stepCalMonth(-1)}><i className="fa fa-chevron-left"></i></button>
+              <button type="button" className="profile-cal-nav" onClick={() => stepCalMonth(-1)} aria-label="上个月"><i className="fa fa-chevron-left" aria-hidden="true"></i></button>
               <span className="profile-cal-month-title">{calView.y}年{calView.m}月</span>
-              <button type="button" className="profile-cal-nav" onClick={() => stepCalMonth(1)}><i className="fa fa-chevron-right"></i></button>
+              <button type="button" className="profile-cal-nav" onClick={() => stepCalMonth(1)} aria-label="下个月"><i className="fa fa-chevron-right" aria-hidden="true"></i></button>
             </div>
             <div className="profile-cal-grid">
               {["日", "一", "二", "三", "四", "五", "六"].map((w) => (
@@ -281,6 +316,9 @@ export default function UserProfileModal({
                       type="button"
                       key={d}
                       className={`profile-cal-day${selected ? " selected" : ""}`}
+                      aria-label={`${calView.y}年${calView.m}月${d}日`}
+                      aria-pressed={selected}
+                      aria-current={selected ? "date" : undefined}
                       onClick={() => {
                         setBirthday({ y: String(calView.y), m: String(calView.m).padStart(2, "0"), d: String(d).padStart(2, "0") });
                         setShowCalendar(false);

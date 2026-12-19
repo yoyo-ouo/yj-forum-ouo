@@ -87,9 +87,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <CharacterSheetProvider>
                 {/* 国庆主题客户端校正（无渲染输出） */}
                 <FestivalThemeSync />
+                {/* 跳到主要内容（键盘聚焦时显示，样式见 ui-fixes.css） */}
+                <a href="#main-content" className="skip-link">跳到主要内容</a>
                 {/* 全局导航栏：跨页面保持挂载，避免导航时品牌图等重载 */}
                 <Header />
-                <main className="app-main">{children}</main>
+                <main className="app-main" id="main-content" tabIndex={-1}>{children}</main>
                 <Footer />
               </CharacterSheetProvider>
             </CenterCardProvider>

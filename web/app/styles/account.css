@@ -9,7 +9,7 @@
     text-align: center;
 }
 
-.reset-status h2 {
+.reset-status h1 {
     margin: 0 0 10px;
     font-size: 20px;
     font-weight: 700;
@@ -19,11 +19,15 @@
 .reset-icon {
     margin-bottom: 14px;
     font-size: 46px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .reset-icon.invalid {
-    color: #e74c3c;
+    color: #B91C1C;
+}
+
+.night-mode .reset-icon.invalid {
+    color: #FCA5A5;
 }
 
 .reset-desc {
@@ -80,8 +84,12 @@
     border: 1px solid rgba(231, 76, 60, 0.35);
     border-radius: 10px;
     background: rgba(231, 76, 60, 0.1);
-    color: #e74c3c;
+    color: #B91C1C;
     font-size: 14px;
+}
+
+.night-mode .account-warn-bar {
+    color: #FCA5A5;
 }
 
 .account-mode-list {
@@ -103,12 +111,12 @@
 }
 
 .account-mode-card:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     transform: translateY(-1px);
 }
 
 .account-mode-card.selected {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-item-hover);
     box-shadow: 0 4px 14px var(--color-shadow-card);
 }
@@ -135,7 +143,7 @@
 }
 
 .account-mode-card.selected .account-mode-radio {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
 }
 
 .account-mode-card.selected .account-mode-radio::after {
@@ -166,7 +174,7 @@
 }
 
 .account-mode-notes li::marker {
-    color: #e74c3c;
+    color: #B91C1C;
 }
 
 .account-confirm-area {
@@ -206,9 +214,14 @@
 }
 
 .account-field input:focus {
-    outline: none;
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-secondary);
+}
+
+/* 输入框聚焦：保留全局 :focus-visible 焦点环 */
+.account-field input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .account-field input::placeholder {
@@ -217,8 +230,12 @@
 
 .account-field-hint {
     margin: -8px 0 12px;
-    color: #e74c3c;
+    color: #B91C1C;
     font-size: 12px;
+}
+
+.night-mode .account-field-hint {
+    color: #FCA5A5;
 }
 
 .account-btn-danger {
@@ -226,7 +243,7 @@
     padding: 0 22px;
     border: none;
     border-radius: 12px;
-    background: #e74c3c;
+    background: #B91C1C;
     color: #fff;
     font-size: 15px;
     font-weight: 600;
@@ -235,7 +252,7 @@
 }
 
 .account-btn-danger:hover:not(:disabled) {
-    background: #d62c1a;
+    background: #991B1B;
     box-shadow: 0 6px 18px rgba(231, 76, 60, 0.35);
 }
 
@@ -254,8 +271,20 @@
     align-items: center;
     gap: 8px;
     margin: 0 0 12px;
-    color: #e74c3c;
+    color: #B91C1C;
     font-size: 18px;
+}
+
+.night-mode .account-delete-confirm h3 {
+    color: #FCA5A5;
+}
+
+.account-delete-confirm h3.account-delete-success-title {
+    color: var(--color-text-primary);
+}
+
+.account-delete-confirm h3.account-delete-success-title i {
+    color: var(--color-accent-text);
 }
 
 .account-delete-confirm p {
@@ -271,7 +300,12 @@
 
 .account-delete-confirm-warn,
 .account-delete-confirm-error {
-    color: #e74c3c !important;
+    color: #B91C1C !important;
+}
+
+.night-mode .account-delete-confirm-warn,
+.night-mode .account-delete-confirm-error {
+    color: #FCA5A5 !important;
 }
 
 .account-delete-confirm-error {
@@ -333,17 +367,26 @@
 }
 
 .account-settings-btn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .account-settings-danger {
-    color: #e74c3c;
+    color: #B91C1C;
+}
+
+.night-mode .account-settings-danger {
+    color: #FCA5A5;
 }
 
 .account-settings-danger:hover {
-    border-color: #e74c3c;
-    color: #e74c3c;
+    border-color: #B91C1C;
+    color: #B91C1C;
+}
+
+.night-mode .account-settings-danger:hover {
+    border-color: #FCA5A5;
+    color: #FCA5A5;
 }
 
 .user-profile-deleted {
@@ -376,6 +419,13 @@
 
 .user-profile-deleted .user-profile-intro {
     margin: 0;
+}
+
+/* 邮箱验证页标题（legacy-inline.css 的 .verify-card h2 不覆盖 h1，此处补齐同款样式） */
+.verify-card h1 {
+    font-size: 24px;
+    margin: 0 0 8px 0;
+    color: var(--color-text-primary);
 }
 
 @media (max-width: 768px) {

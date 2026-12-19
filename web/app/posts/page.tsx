@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import PostCard from "@/components/PostCard";
-import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
 import { postApi, type Post } from "@/lib/api";
 import { usePagedList } from "@/lib/use-paged-list";
 
@@ -26,23 +26,18 @@ export default function AllPostsPage() {
         <h1 className="forum-title">全部帖子</h1>
         <p className="forum-subtitle">全站最新的帖子</p>
         <Link href="/post/create" className="forum-create-btn">
-          <i className="fa fa-pencil"></i> 发布帖子
+          <i className="fa fa-pencil" aria-hidden="true"></i> 发布帖子
         </Link>
       </div>
 
       <div className="forum-post-list">
         {list.loading ? (
           <ListLoading />
+        ) : list.failed && list.items.length === 0 ? (
+          <ListError text="加载失败，请重试" onRetry={list.retry} />
         ) : list.items.length === 0 ? (
           <div className="articles-empty">
-            <ListEmpty text={list.failed ? "加载失败，请稍后重试" : "暂无帖子"} />
-            {list.failed && (
-              <div className="forum-load-more">
-                <button type="button" onClick={list.retry}>
-                  重试
-                </button>
-              </div>
-            )}
+            <ListEmpty text="暂无帖子" />
           </div>
         ) : (
           list.items.map((p) => <PostCard key={p.id} post={p} showSpace />)

@@ -25,7 +25,7 @@
 }
 
 .post-target-btn.active {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-primary);
     color: #fff !important;
 }
@@ -86,7 +86,7 @@
 }
 
 .post-schedule-day.active {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-primary);
     color: #fff;
 }
@@ -120,7 +120,6 @@
     font-size: 14px;
     font-family: inherit;
     cursor: pointer;
-    outline: none;
     transition: all 0.2s ease;
 }
 
@@ -167,8 +166,8 @@
 }
 
 .post-schedule-more-btn.open {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 /* 日历浮层：按钮下方 absolute；层级高于页面内容、低于固定顶栏（100，见 header-nav） */
@@ -204,8 +203,8 @@
 }
 
 .post-schedule-cal-nav:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 .post-schedule-cal-title {
@@ -321,7 +320,7 @@
 }
 
 .post-compliance-toggle > i:first-child {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .post-compliance-arrow {

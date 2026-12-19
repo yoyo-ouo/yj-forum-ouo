@@ -271,9 +271,9 @@ const WorldMessageItem = memo(function WorldMessageItem({
 /** 加载骨架 */
 function WorldMessagesSkeleton() {
   return (
-    <div className="world-skeleton-list" aria-label="正在加载世界频道消息">
+    <div className="world-skeleton-list" role="status" aria-live="polite" aria-label="正在加载世界频道消息">
       {[0, 1, 2].map((i) => (
-        <div className="world-skeleton" key={i}>
+        <div className="world-skeleton" key={i} aria-hidden="true">
           <span className="world-skeleton-avatar"></span>
           <span className="world-skeleton-lines">
             <i></i>
@@ -322,6 +322,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const [size, setSize] = useState<WindowSize | null>(null);
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
+  /** aria-live 播报门控：首屏/加载更早的历史消息不播报，仅新增消息播报 */
+  const [liveAnnounce, setLiveAnnounce] = useState(false);
 
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -362,6 +364,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const historyPushedRef = useRef(false);
   /** 已定位过的 focusId：同一目标只滚动一次，避免新消息到达时把视口拉回 */
   const focusScrolledRef = useRef<number | null>(null);
+  /** 恢复 aria-live 播报的延时器 */
+  const liveAnnounceTimerRef = useRef<number | null>(null);
 
   const onCloseRef = useRef(onClose);
   const requestCloseRef = useRef<() => void>(() => {});
@@ -416,6 +420,24 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     setSize(next);
   }, []);
 
+  /** 静音消息日志播报（历史消息整段替换 / prepend 前调用） */
+  const muteLiveAnnounce = useCallback(() => {
+    if (liveAnnounceTimerRef.current !== null) {
+      window.clearTimeout(liveAnnounceTimerRef.current);
+      liveAnnounceTimerRef.current = null;
+    }
+    setLiveAnnounce(false);
+  }, []);
+
+  /** 渲染提交后再恢复播报，让后续新增消息正常被读屏播报 */
+  const resumeLiveAnnounce = useCallback(() => {
+    if (liveAnnounceTimerRef.current !== null) window.clearTimeout(liveAnnounceTimerRef.current);
+    liveAnnounceTimerRef.current = window.setTimeout(() => {
+      liveAnnounceTimerRef.current = null;
+      setLiveAnnounce(true);
+    }, 100);
+  }, []);
+
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
     const el = scrollRef.current;
     if (!el) return;
@@ -432,6 +454,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const applyInitialPage = useCallback(
     (response: WorldMessagesResponse) => {
       const ordered = [...response.items].sort(compareMessages);
+      // 首屏/重载是整段历史消息，不应触发读屏逐条播报
+      muteLiveAnnounce();
       messagesRef.current = ordered;
       setMessages(ordered);
       lastIdRef.current = ordered.length > 0 ? ordered[ordered.length - 1].id : 0;
@@ -440,8 +464,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       setPendingNew(0);
       nearBottomRef.current = true;
       requestAnimationFrame(() => scrollToBottom("auto"));
+      resumeLiveAnnounce();
     },
-    [scrollToBottom]
+    [scrollToBottom, muteLiveAnnounce, resumeLiveAnnounce]
   );
 
   /** 首屏 50 条（打开时/重试/续传缺口重载） */
@@ -476,6 +501,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     if (!oldest) return;
     loadingOlderRef.current = true;
     setLoadingOlder(true);
+    // prepend 历史消息前先静音，避免整段旧消息被读屏播报
+    muteLiveAnnounce();
     const el = scrollRef.current;
     const previousHeight = el?.scrollHeight ?? 0;
     const previousTop = el?.scrollTop ?? 0;
@@ -499,8 +526,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     } finally {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
+      resumeLiveAnnounce();
     }
-  }, [toast]);
+  }, [toast, muteLiveAnnounce, resumeLiveAnnounce]);
 
   /** 追加消息（按 id 去重 + 排序；贴底或显示新消息提示） */
   const appendIncoming = useCallback(
@@ -1045,6 +1073,10 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     () => () => {
       resizeCleanupRef.current?.();
       resizeCleanupRef.current = null;
+      if (liveAnnounceTimerRef.current !== null) {
+        window.clearTimeout(liveAnnounceTimerRef.current);
+        liveAnnounceTimerRef.current = null;
+      }
     },
     []
   );
@@ -1133,11 +1165,20 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
         </div>
 
         <div className="world-message-wrap">
-          <div className="world-messages" ref={scrollRef} onScroll={handleMessagesScroll} aria-live="polite">
+          <div
+            className="world-messages"
+            ref={scrollRef}
+            onScroll={handleMessagesScroll}
+            role="log"
+            aria-label="世界频道消息"
+            aria-live={liveAnnounce ? "polite" : "off"}
+            aria-relevant="additions"
+            aria-atomic="false"
+          >
             {loading && messages.length === 0 ? (
               <WorldMessagesSkeleton />
             ) : error && messages.length === 0 ? (
-              <div className="world-state world-state-error">
+              <div className="world-state world-state-error" role="alert">
                 <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
                 <span>{error}</span>
                 <button type="button" className="world-state-btn" onClick={() => void loadInitial()}>
@@ -1145,7 +1186,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
                 </button>
               </div>
             ) : messages.length === 0 ? (
-              <div className="world-state">
+              <div className="world-state" role="status">
                 <i className="fa fa-comments-o" aria-hidden="true"></i>
                 <span>世界频道还很安静，来说第一句话吧。</span>
               </div>
@@ -1156,6 +1197,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
                     type="button"
                     className="world-load-older"
                     disabled={loadingOlder}
+                    aria-busy={loadingOlder}
                     onClick={() => void loadOlder()}
                   >
                     {loadingOlder ? (
@@ -1191,7 +1233,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
         </div>
 
         {error && messages.length > 0 && (
-          <div className="world-error-inline">
+          <div className="world-error-inline" role="alert">
             <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
             <span>{error}</span>
             <button type="button" onClick={() => void loadInitial()}>

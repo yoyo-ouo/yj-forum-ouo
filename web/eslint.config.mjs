@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 第三方压缩资源（如 marked.min.js）不参与 lint
+    "public/**",
   ]),
 ]);
 

@@ -157,23 +157,23 @@ export function PostQuoteCard({
   return (
     <CardShell href={`/post/${encodeURIComponent(post.id)}`} className={cardClass("post", variant, size, align)} interactive={interactive}>
       <span className="quote-card-head">
-        <i className="fa fa-file-text-o"></i>
+        <i className="fa fa-file-text-o" aria-hidden="true"></i>
         <span className="quote-card-kind">帖子</span>
       </span>
       <span className="quote-card-title">{post.title || "无标题"}</span>
       <span className="quote-card-meta">
         <span className="quote-card-meta-item">
-          <i className="fa fa-user-o"></i> {post.user_name}
+          <i className="fa fa-user-o" aria-hidden="true"></i> {post.user_name}
         </span>
         <CategoryBadge category={post.category} className="quote-card-category" />
         {post.guild_name && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-home"></i> {post.guild_name}
+            <i className="fa fa-home" aria-hidden="true"></i> {post.guild_name}
           </span>
         )}
         {variant === "card" && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-clock-o"></i> {timeAgo(post.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(post.created_at)}
           </span>
         )}
       </span>
@@ -198,24 +198,24 @@ export function ArticleQuoteCard({
   return (
     <CardShell href={`/article/${encodeURIComponent(article.id)}`} className={cardClass("article", variant, size, align)} interactive={interactive}>
       <span className="quote-card-head">
-        <i className="fa fa-book"></i>
+        <i className="fa fa-book" aria-hidden="true"></i>
         <span className="quote-card-kind">文章</span>
       </span>
       <span className="quote-card-title">{article.title || "无标题"}</span>
       <span className="quote-card-meta">
         {article.author_name && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-pencil"></i> {article.author_name}
+            <i className="fa fa-pencil" aria-hidden="true"></i> {article.author_name}
           </span>
         )}
         {article.guild_name && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-home"></i> {article.guild_name}
+            <i className="fa fa-home" aria-hidden="true"></i> {article.guild_name}
           </span>
         )}
         {variant === "card" && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-clock-o"></i> {timeAgo(article.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(article.created_at)}
           </span>
         )}
       </span>
@@ -240,7 +240,7 @@ export function QuoteCardSkeleton({ variant = "card" }: { variant?: QuoteVariant
 export function QuoteCardMissing() {
   return (
     <div className="quote-card quote-card-missing">
-      <i className="fa fa-chain-broken"></i> 内容已删除或不可用
+      <i className="fa fa-chain-broken" aria-hidden="true"></i> 内容已删除或不可用
     </div>
   );
 }

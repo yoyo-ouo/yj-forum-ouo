@@ -21,7 +21,7 @@ export default function SpaceBadge({
     const c = themeColor(color);
     return (
       <span className={className} style={{ background: c, color: contrastText(c) }} title={`会馆：${name}`}>
-        <i className="fa fa-home"></i> {name}
+        <i className="fa fa-home" aria-hidden="true"></i> {name}
       </span>
     );
   }
@@ -31,7 +31,7 @@ export default function SpaceBadge({
       title="公共空间"
       style={{ background: PUBLIC_SPACE_BG, color: "#fff" }}
     >
-      <i className="fa fa-globe"></i> 公共空间
+      <i className="fa fa-globe" aria-hidden="true"></i> 公共空间
     </span>
   );
 }

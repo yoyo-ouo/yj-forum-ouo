@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useId, useRef } from "react";
 import Modal from "./Modal";
 
 /** 申请理由上限（与后端 rune 计数口径一致：按码点而非 UTF-16 code unit） */
@@ -38,11 +38,7 @@ export default function GuildJoinApplyModal({
   onClose: () => void;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  // 每次打开自动聚焦输入框（Modal 关闭时整棵子树卸载，autoFocus 也能生效，但显式聚焦更稳）
-  useEffect(() => {
-    if (open) textareaRef.current?.focus();
-  }, [open]);
+  const titleId = useId();
 
   const count = guildApplyReasonLength(reason);
   const nearLimit = count >= GUILD_APPLY_REASON_MAX - 50;
@@ -54,9 +50,17 @@ export default function GuildJoinApplyModal({
   };
 
   return (
-    <Modal open={open} onClose={close} cardStyle={{ maxWidth: 460 }} lockScroll closeable={!busy}>
-      <h3 className="donate-title">
-        <i className="fa fa-paper-plane"></i> 申请加入「{guildName}」
+    <Modal
+      open={open}
+      onClose={close}
+      cardStyle={{ maxWidth: 460 }}
+      lockScroll
+      closeable={!busy}
+      labelledBy={titleId}
+      initialFocusRef={textareaRef}
+    >
+      <h3 id={titleId} className="donate-title">
+        <i className="fa fa-paper-plane" aria-hidden="true"></i> 申请加入「{guildName}」
       </h3>
       <p className="guild-apply-note">理由会展示给馆长，建议简单说明你想加入的原因（可选）。</p>
       <p className="guild-apply-note">同一时间只能申请一个会馆，提交后需等待审核或撤回。</p>
@@ -86,7 +90,6 @@ export default function GuildJoinApplyModal({
         <span
           id="guild-apply-counter"
           className={`guild-apply-counter${nearLimit ? " is-warn" : ""}`}
-          aria-live="polite"
         >
           {count}/{GUILD_APPLY_REASON_MAX}
           {nearLimit ? " · 接近上限" : ""}

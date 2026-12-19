@@ -57,7 +57,7 @@ export default function AnnouncementBanner() {
     <div className="announcement-wrap">
       <aside className="announcement-banner" role="status" aria-live="polite">
         <span className="announcement-icon" aria-hidden="true">
-          <i className="fa fa-bullhorn"></i>
+          <i className="fa fa-bullhorn" aria-hidden="true"></i>
         </span>
         <p className="announcement-text">{announcement.text}</p>
         <button type="button" className="announcement-close" onClick={dismiss} aria-label="关闭公告" title="关闭公告">

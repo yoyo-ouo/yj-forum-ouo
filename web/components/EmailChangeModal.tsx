@@ -176,45 +176,59 @@ export default function EmailChangeModal({ onClose }: { onClose: () => void }) {
       overlayClassName="email-change-overlay"
       cardClassName="email-change-card"
       closeClassName="email-change-close"
+      labelledBy="email-change-title"
     >
-      <h3 className="email-change-title">更换邮箱</h3>
+      <h3 className="email-change-title" id="email-change-title">更换邮箱</h3>
 
       <div className="email-change-tabs">
         <button
           type="button"
           className={`email-change-tab ${tab === "old" ? "active" : ""}`}
+          aria-pressed={tab === "old"}
+          aria-controls={tab === "old" ? "email-change-panel-old" : undefined}
           onClick={() => switchTab("old")}
         >
-          <span className={`email-change-step ${oldDone ? "done" : ""}`}>
-            {oldDone ? <i className="fa fa-check"></i> : "1"}
+          <span className={`email-change-step ${oldDone ? "done" : ""}`} aria-hidden="true">
+            {oldDone ? <i className="fa fa-check" aria-hidden="true"></i> : "1"}
           </span>
           验证当前邮箱
+          {oldDone && <span className="sr-only">（已完成）</span>}
         </button>
         <button
           type="button"
           className={`email-change-tab ${tab === "new" ? "active" : ""} ${oldDone ? "" : "locked"}`}
           aria-disabled={!oldDone}
+          aria-pressed={tab === "new"}
+          aria-controls={tab === "new" ? "email-change-panel-new" : undefined}
           onClick={() => switchTab("new")}
         >
-          <span className="email-change-step">2</span>
+          <span className="email-change-step" aria-hidden="true">2</span>
           绑定新邮箱
         </button>
       </div>
 
+      {/* 当前步骤读屏播报（视觉隐藏） */}
+      <div className="sr-only" aria-live="polite">
+        {tab === "old" ? "步骤一：验证当前邮箱" : "步骤二：绑定新邮箱"}
+      </div>
+
       {tab === "old" && (
-        <div className="email-change-body">
+        <div className="email-change-body" id="email-change-panel-old">
           <p className="email-change-tip">
             当前邮箱：<strong>{maskEmail(currentEmail)}</strong>
           </p>
           <p className="email-change-desc">请向当前邮箱发送验证码，以确认你是账号本人。</p>
           <div className="auth-input-group auth-code-group">
-            <span className="auth-icon"><i className="fa fa-shield"></i></span>
+            <span className="auth-icon" aria-hidden="true"><i className="fa fa-shield" aria-hidden="true"></i></span>
+            <label htmlFor="email-change-old-code" className="sr-only">当前邮箱验证码</label>
             <input
+              id="email-change-old-code"
               type="text"
               placeholder="验证码（6位数字）"
               maxLength={6}
               inputMode="numeric"
               pattern="[0-9]*"
+              autoComplete="one-time-code"
               value={oldCode}
               onChange={(e) => setOldCode(e.target.value)}
             />
@@ -222,30 +236,35 @@ export default function EmailChangeModal({ onClose }: { onClose: () => void }) {
               {oldCountdown > 0 ? `${oldCountdown}s` : "发送验证码"}
             </button>
           </div>
-          <button type="button" className="auth-btn primary" disabled={busy} onClick={verifyOld}>
+          <button type="button" className="auth-btn primary" disabled={busy} aria-busy={busy} onClick={verifyOld}>
             {busy ? "验证中..." : "验证并进入下一步"}
           </button>
         </div>
       )}
 
       {tab === "new" && (
-        <div className="email-change-body">
+        <div className="email-change-body" id="email-change-panel-new">
           <p className="email-change-desc">请输入新的邮箱地址，并完成新邮箱验证码验证。</p>
           <AuthInput
             icon="envelope"
             type="email"
+            label="新邮箱"
+            autoComplete="email"
             placeholder="新邮箱"
             value={newEmail}
             onChange={setNewEmail}
           />
           <div className="auth-input-group auth-code-group">
-            <span className="auth-icon"><i className="fa fa-shield"></i></span>
+            <span className="auth-icon" aria-hidden="true"><i className="fa fa-shield" aria-hidden="true"></i></span>
+            <label htmlFor="email-change-new-code" className="sr-only">新邮箱验证码</label>
             <input
+              id="email-change-new-code"
               type="text"
               placeholder="验证码（6位数字）"
               maxLength={6}
               inputMode="numeric"
               pattern="[0-9]*"
+              autoComplete="one-time-code"
               value={newCode}
               onChange={(e) => setNewCode(e.target.value)}
             />
@@ -253,7 +272,7 @@ export default function EmailChangeModal({ onClose }: { onClose: () => void }) {
               {newCountdown > 0 ? `${newCountdown}s` : "发送验证码"}
             </button>
           </div>
-          <button type="button" className="auth-btn primary" disabled={busy} onClick={confirm}>
+          <button type="button" className="auth-btn primary" disabled={busy} aria-busy={busy} onClick={confirm}>
             {busy ? "绑定中..." : "完成换绑"}
           </button>
         </div>

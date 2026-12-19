@@ -1,7 +1,7 @@
 "use client";
 
 // 悬浮气泡提示（非原生 title）：hover/focus 显示，样式走 tokens（含夜间模式）
-import { useId, useState } from "react";
+import { cloneElement, isValidElement, useId, useState, type ReactNode } from "react";
 
 export default function HoverTip({
   text,
@@ -9,11 +9,20 @@ export default function HoverTip({
   className = "",
 }: {
   text: string;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
 }) {
   const [show, setShow] = useState(false);
   const id = useId();
+  // 子元素需为单个可识别元素：aria-describedby 要落到真正的触发元素（链接/按钮）上，
+  // 而非外层 wrapper（否则读屏聚焦触发元素时不会读提示）
+  const child = isValidElement<{ "aria-describedby"?: string }>(children) ? children : null;
+  const existingDescribedBy = child?.props["aria-describedby"];
+  const describedBy = show
+    ? existingDescribedBy
+      ? `${existingDescribedBy} ${id}`
+      : id
+    : existingDescribedBy;
   return (
     <span
       className={`hover-tip-wrap ${className}`}
@@ -21,9 +30,12 @@ export default function HoverTip({
       onMouseLeave={() => setShow(false)}
       onFocus={() => setShow(true)}
       onBlur={() => setShow(false)}
-      aria-describedby={show ? id : undefined}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setShow(false);
+      }}
+      aria-describedby={!child && show ? id : undefined}
     >
-      {children}
+      {child ? cloneElement(child, { "aria-describedby": describedBy }) : children}
       {show && (
         <span role="tooltip" id={id} className="hover-tip-bubble">
           {text}

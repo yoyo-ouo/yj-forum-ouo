@@ -19,6 +19,12 @@ const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
 const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
+/** YYYY-MM-DD → YYYY年M月D日（读屏用完整日期） */
+function fullDateLabel(ds: string): string {
+  const [y, m, d] = ds.split("-").map(Number);
+  return `${y}年${m}月${d}日`;
+}
+
 /**
  * 定时发布时间选择器（受控，值为本地 "YYYY-MM-DDTHH:mm"）：
  * 日期胶囊条（今天起 14 天）+ 时/分下拉 + 「更多日期」自研日历浮层；
@@ -43,11 +49,21 @@ export default function SchedulePicker({
     return { y, m };
   });
   const moreRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const calRef = useRef<HTMLDivElement>(null);
+  // 日期按钮索引（dateStr → button）：用于打开时定位焦点与方向键导航
+  const dayRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  // 跨月方向键导航：切换月份后待渲染完成再聚焦的目标日期
+  const pendingFocusRef = useRef<string | null>(null);
 
+  const todayStr = fmtDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
   const selectedDate = dateOf(value);
   // 当前值（空值时回退 min，再回退今天）的日期/时间，作为各控件变更的基准
-  const baseDate = selectedDate || dateOf(min) || fmtDate(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  const baseDate = selectedDate || dateOf(min) || todayStr;
   const baseTime = timeOf(value) || timeOf(min) || "00:00";
+  // 日历可选范围（空边界表示不限）
+  const minDate = dateOf(min);
+  const maxDate = dateOf(max);
   const hh = timeOf(value).slice(0, 2);
   const mm = timeOf(value).slice(3, 5);
 
@@ -73,14 +89,22 @@ export default function SchedulePicker({
     return opts.sort();
   }, [mm]);
 
-  // 点击外部 / ESC 关闭日历浮层
+  // 点击外部 / ESC 关闭日历浮层；ESC 关闭时把焦点还给触发按钮
   useEffect(() => {
     if (!calOpen) return;
     const onClick = (e: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setCalOpen(false);
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        pendingFocusRef.current = null;
+        setCalOpen(false);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setCalOpen(false);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        pendingFocusRef.current = null;
+        setCalOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);
@@ -90,19 +114,84 @@ export default function SchedulePicker({
     };
   }, [calOpen]);
 
+  // 打开日历浮层时焦点移入：优先当前选中日，其次今天，再退回本月首个可选日
+  useEffect(() => {
+    if (!calOpen) return;
+    const tryFocus = (ds: string) => {
+      const btn = dayRefs.current.get(ds);
+      if (btn && !btn.disabled) {
+        btn.focus();
+        return true;
+      }
+      return false;
+    };
+    if (tryFocus(selectedDate) || tryFocus(todayStr)) return;
+    const first = Array.from(dayRefs.current.values()).find((b) => !b.disabled);
+    if (first) first.focus();
+    else calRef.current?.focus();
+  }, [calOpen, selectedDate, todayStr]);
+
+  // 跨月切换后把焦点落到目标日期按钮上
+  useEffect(() => {
+    const ds = pendingFocusRef.current;
+    if (!ds) return;
+    const btn = dayRefs.current.get(ds);
+    if (btn && !btn.disabled) {
+      pendingFocusRef.current = null;
+      btn.focus();
+    }
+  }, [calView]);
+
   const emit = (dateStr: string, timeStr: string) => onChange(clampToBounds(`${dateStr}T${timeStr}`, min, max));
 
   const pickDay = (dateStr: string) => emit(dateStr, baseTime);
   const pickHour = (h: string) => emit(baseDate, `${h}:${mm || baseTime.slice(3)}`);
   const pickMinute = (m: string) => emit(baseDate, `${hh || baseTime.slice(0, 2)}:${m}`);
 
+  const closeCalendar = (restoreFocus = false) => {
+    pendingFocusRef.current = null;
+    setCalOpen(false);
+    if (restoreFocus) triggerRef.current?.focus();
+  };
+
   const toggleCalendar = () => {
     if (!calOpen) {
       const base = selectedDate || baseDate;
       const [y, m] = base.split("-").map(Number);
       setCalView({ y, m });
+    } else {
+      pendingFocusRef.current = null;
     }
     setCalOpen(!calOpen);
+  };
+
+  /** 某日期是否在可选范围内 */
+  const isSelectable = (ds: string) => !((!!minDate && ds < minDate) || (!!maxDate && ds > maxDate));
+
+  /** 聚焦某天：同月直接聚焦；跨月且可选时切换月份，渲染后再聚焦 */
+  const focusDay = (ds: string) => {
+    const btn = dayRefs.current.get(ds);
+    if (btn && !btn.disabled) {
+      btn.focus();
+      return;
+    }
+    if (!isSelectable(ds)) return;
+    const [y, m] = ds.split("-").map(Number);
+    pendingFocusRef.current = ds;
+    setCalView({ y, m });
+  };
+
+  /** 日历内方向键：左右 ±1 天、上下 ±7 天（跨月自动翻页并保持焦点） */
+  const onCalendarKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const delta =
+      e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" ? -7 : e.key === "ArrowDown" ? 7 : 0;
+    if (!delta) return;
+    const ds = (e.target as HTMLElement).dataset.date;
+    if (!ds) return;
+    e.preventDefault();
+    const [y, m, d] = ds.split("-").map(Number);
+    const next = new Date(y, m - 1, d + delta);
+    focusDay(fmtDate(next.getFullYear(), next.getMonth() + 1, next.getDate()));
   };
 
   const stepCalMonth = (delta: number) => {
@@ -122,24 +211,31 @@ export default function SchedulePicker({
   };
 
   // 日历网格：超出 [min, max] 的日期禁用
-  const minDate = dateOf(min);
-  const maxDate = dateOf(max);
   const firstWeekday = new Date(calView.y, calView.m - 1, 1).getDay();
   const daysInMonth = new Date(calView.y, calView.m, 0).getDate();
   const calCells: ReactNode[] = [];
   for (let i = 0; i < firstWeekday; i++) calCells.push(<span className="post-schedule-cal-empty" key={`e${i}`} />);
   for (let d = 1; d <= daysInMonth; d++) {
     const ds = fmtDate(calView.y, calView.m, d);
-    const disabled = (!!minDate && ds < minDate) || (!!maxDate && ds > maxDate);
+    const disabled = !isSelectable(ds);
+    const selected = ds === selectedDate;
     calCells.push(
       <button
         type="button"
         key={d}
-        className={`post-schedule-cal-day${ds === selectedDate ? " selected" : ""}`}
+        data-date={ds}
+        ref={(el) => {
+          if (el) dayRefs.current.set(ds, el);
+          else dayRefs.current.delete(ds);
+        }}
+        className={`post-schedule-cal-day${selected ? " selected" : ""}`}
         disabled={disabled}
+        aria-label={fullDateLabel(ds)}
+        aria-pressed={selected}
+        aria-current={selected ? "date" : undefined}
         onClick={() => {
           pickDay(ds);
-          setCalOpen(false);
+          closeCalendar(true);
         }}
       >
         {d}
@@ -156,6 +252,8 @@ export default function SchedulePicker({
             type="button"
             key={d.key}
             className={`post-schedule-day${d.selected ? " active" : ""}`}
+            aria-label={`${d.label} ${fullDateLabel(d.key)}`}
+            aria-pressed={d.selected}
             onClick={() => pickDay(d.key)}
           >
             <span className="post-schedule-day-label">{d.label}</span>
@@ -179,7 +277,7 @@ export default function SchedulePicker({
               </option>
             ))}
           </select>
-          <i className="fa fa-angle-down post-schedule-select-caret"></i>
+          <i className="fa fa-angle-down post-schedule-select-caret" aria-hidden="true"></i>
         </span>
         <span className="post-schedule-time-sep">:</span>
         <span className="post-schedule-select-wrap">
@@ -195,26 +293,42 @@ export default function SchedulePicker({
               </option>
             ))}
           </select>
-          <i className="fa fa-angle-down post-schedule-select-caret"></i>
+          <i className="fa fa-angle-down post-schedule-select-caret" aria-hidden="true"></i>
         </span>
       </div>
 
       {/* 更多日期：自研日历浮层 */}
       <div className="post-schedule-more" ref={moreRef}>
-        <button type="button" className={`post-schedule-more-btn${calOpen ? " open" : ""}`} aria-haspopup="dialog" aria-expanded={calOpen} onClick={toggleCalendar}>
-          <i className="fa fa-calendar"></i> {moreLabel}
+        <button
+          ref={triggerRef}
+          type="button"
+          className={`post-schedule-more-btn${calOpen ? " open" : ""}`}
+          aria-haspopup="dialog"
+          aria-expanded={calOpen}
+          aria-controls={calOpen ? "post-schedule-cal" : undefined}
+          onClick={toggleCalendar}
+        >
+          <i className="fa fa-calendar" aria-hidden="true"></i> {moreLabel}
         </button>
         {calOpen && (
-          <div className="post-schedule-cal">
+          <div
+            ref={calRef}
+            id="post-schedule-cal"
+            className="post-schedule-cal"
+            role="dialog"
+            aria-label="选择日期"
+            tabIndex={-1}
+            onKeyDown={onCalendarKeyDown}
+          >
             <div className="post-schedule-cal-head">
               <button type="button" className="post-schedule-cal-nav" onClick={() => stepCalMonth(-1)} aria-label="上个月">
-                <i className="fa fa-chevron-left"></i>
+                <i className="fa fa-chevron-left" aria-hidden="true"></i>
               </button>
               <span className="post-schedule-cal-title">
                 {calView.y}年{calView.m}月
               </span>
               <button type="button" className="post-schedule-cal-nav" onClick={() => stepCalMonth(1)} aria-label="下个月">
-                <i className="fa fa-chevron-right"></i>
+                <i className="fa fa-chevron-right" aria-hidden="true"></i>
               </button>
             </div>
             <div className="post-schedule-cal-grid">

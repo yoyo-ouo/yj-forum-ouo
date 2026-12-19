@@ -25,9 +25,15 @@
     font: inherit;
 }
 
+/* 页脚为深色底面：悬停红改用浅红（日间 #FEE2E2 ≈4.8:1，夜间 #FCA5A5 ≈5.2:1） */
 .footer-donate-btn:hover {
-    color: #e74c3c;
-    border-color: #e74c3c;
+    color: #FEE2E2;
+    border-color: #FEE2E2;
+}
+
+.night-mode .footer-donate-btn:hover {
+    color: #FCA5A5;
+    border-color: #FCA5A5;
 }
 
 .donate-modal {
@@ -99,7 +105,11 @@
 }
 
 .donate-title i {
-    color: #e74c3c;
+    color: #B91C1C;
+}
+
+.night-mode .donate-title i {
+    color: #FCA5A5;
 }
 
 .donate-subtitle {
@@ -158,8 +168,13 @@
     transition: all 0.3s ease;
 }
 .report-detail-input:focus {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-secondary);
+}
+/* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
+.report-detail-input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 .report-detail-input::placeholder {
     color: var(--color-text-tertiary);

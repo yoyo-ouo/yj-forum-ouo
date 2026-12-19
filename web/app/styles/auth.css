@@ -44,7 +44,7 @@
 }
 
 .auth-tab.active {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .auth-tab.active::after {
@@ -68,7 +68,7 @@
     margin-bottom: 30px;
 }
 
-.auth-header h2 {
+.auth-header h1 {
     margin: 0 0 8px 0;
     font-size: 24px;
     color: var(--color-text-primary);
@@ -110,9 +110,14 @@
 }
 
 .auth-input-group input:focus {
-    outline: none;
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-secondary);
+}
+
+/* 输入框聚焦：全局 :focus-visible 环（组件级 :focus 不再粗暴抹掉 outline） */
+.auth-input-group input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .auth-input-group input::placeholder {
@@ -141,8 +146,13 @@
 }
 
 .forgot-password {
-    color: var(--color-primary);
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--color-accent-text);
     text-decoration: none;
+    cursor: pointer;
     transition: opacity 0.2s;
 }
 
@@ -170,7 +180,7 @@
 }
 
 .auth-agree a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: none;
 }
 
@@ -193,7 +203,7 @@
 
 .auth-agree-title i {
     margin-right: 6px;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .auth-agree-text {
@@ -204,7 +214,7 @@
 }
 
 .auth-agree-text a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: none;
 }
 
@@ -261,11 +271,16 @@
 }
 
 .auth-error {
-    color: #e74c3c;
+    color: #B91C1C;
     font-size: 13px;
     margin-top: 12px;
     text-align: center;
     min-height: 18px;
+}
+
+/* 夜间主题深色卡片：#B91C1C 对比度不足，改用浅红保底 */
+.night-mode .auth-error {
+    color: #FCA5A5;
 }
 
 .auth-footer {
@@ -276,7 +291,7 @@
 }
 
 .auth-footer a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     text-decoration: none;
 }
 
@@ -294,7 +309,7 @@
         padding: 20px;
     }
 
-    .auth-header h2 {
+    .auth-header h1 {
         font-size: 20px;
     }
 

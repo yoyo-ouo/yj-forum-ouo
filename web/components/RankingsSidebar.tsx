@@ -19,7 +19,7 @@ function RankCard({
   return (
     <section className="rank-card">
       <div className="rank-card-head">
-        <i className={`fa ${icon}`}></i>
+        <i className={`fa ${icon}`} aria-hidden="true"></i>
         <span>{title}</span>
         {moreHref && (
           <Link className="rank-card-more" href={moreHref} aria-label={`查看更多${title}`}>
@@ -39,7 +39,36 @@ const num = (i: number) => (
 );
 
 /** 首页右侧榜单：帖子热榜 / 会馆榜 / 用户榜（总浏览量）/ 期刊榜（稿件数） */
-export default function RankingsSidebar({ data, loading }: { data: RankingsData | null; loading: boolean }) {
+export default function RankingsSidebar({
+  data,
+  loading,
+  error = false,
+  onRetry,
+}: {
+  data: RankingsData | null;
+  loading: boolean;
+  error?: boolean;
+  onRetry?: () => void;
+}) {
+  // 拉取失败：整块显示错误 + 重试，不再用「暂无数据」冒充空结果
+  if (error && !data) {
+    return (
+      <div className="rank-stack">
+        <div className="rank-error" role="alert">
+          <p className="rank-error-text">
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+            <span>加载失败</span>
+          </p>
+          {onRetry && (
+            <button type="button" className="rank-retry" onClick={onRetry}>
+              <i className="fa fa-refresh" aria-hidden="true"></i> 重试
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="rank-stack">
       <RankCard icon="fa-fire" title="帖子热榜" moreHref="/posts">

@@ -34,6 +34,12 @@
     border-color: var(--color-border-focus);
 }
 
+/* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
+.quote-picker-input:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
 /* 默认组标题（关注的人 / 我的收藏） */
 .quote-picker-group-title {
     padding: 10px 20px 4px;
@@ -125,8 +131,8 @@
 }
 
 .quote-picker-more:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
 }
 
 

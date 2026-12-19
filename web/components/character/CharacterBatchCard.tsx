@@ -17,7 +17,8 @@ export default function CharacterBatchCard({ item }: { item: CharacterBatchItem 
   return (
     <article className="cb-char">
       <header className="cb-char-head">
-        <span className="cb-char-id" aria-label={`角色标识符 ${item.identifier}`}>
+        <span className="cb-char-id">
+          <span className="sr-only">角色标识符：</span>
           {item.identifier}
         </span>
         <div className="cb-char-title">

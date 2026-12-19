@@ -79,7 +79,7 @@
 }
 
 .ie-title i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 16px;
 }
 
@@ -360,7 +360,7 @@
 .ie-tool:focus-visible,
 .ie-range:focus-visible,
 .ie-btn:focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
 

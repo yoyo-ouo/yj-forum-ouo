@@ -2,6 +2,7 @@
 
 // 注册引导：新用户注册后跳转个人中心时只弹一次（服务端 users.character_prompt_seen_at 控制）。
 
+import { useId } from "react";
 import Modal from "@/components/ui/Modal";
 
 export interface CharacterOnboardingModalProps {
@@ -12,6 +13,8 @@ export interface CharacterOnboardingModalProps {
 
 /** 设定引导弹窗。 */
 export default function CharacterOnboardingModal({ open, onClose, onCreate }: CharacterOnboardingModalProps) {
+  const titleId = useId();
+  const descId = useId();
   return (
     <Modal
       open={open}
@@ -21,12 +24,14 @@ export default function CharacterOnboardingModal({ open, onClose, onCreate }: Ch
       cardClassName="cs-onboard-card"
       closeClassName="cs-onboard-close"
       lockScroll
+      labelledBy={titleId}
+      describedBy={descId}
     >
       <div className="cs-onboard-icon" aria-hidden="true">
-        <i className="fa fa-id-card-o"></i>
+        <i className="fa fa-id-card-o" aria-hidden="true"></i>
       </div>
-      <h3 className="cs-onboard-title">给你的角色留一张设定卡</h3>
-      <p className="cs-onboard-text">
+      <h3 className="cs-onboard-title" id={titleId}>给你的角色留一张设定卡</h3>
+      <p className="cs-onboard-text" id={descId}>
         设定记录会把角色的名字、能力、体态、语录这些整理成一张卡，展示在你的个人主页上——别人可以点赞，
         也能在发帖、评论、文章里直接引用。
       </p>

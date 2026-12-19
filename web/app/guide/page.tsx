@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import RichContent from "@/components/ui/RichContent";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
 import { guideApi, GuideNodeDetail, GuideNodeItem } from "@/lib/api";
 import { formatTime } from "@/lib/constants";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 
 interface TreeNode {
   node: GuideNodeItem;
@@ -29,10 +30,12 @@ function buildTree(nodes: GuideNodeItem[]): TreeNode[] {
 export default function GuidePage() {
   const [nodes, setNodes] = useState<GuideNodeItem[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
+  const [treeError, setTreeError] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
   const [doc, setDoc] = useState<GuideNodeDetail | null>(null);
   const [docLoading, setDocLoading] = useState(false);
+  const [docError, setDocError] = useState(false);
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   // 移动端抽屉展开时锁定背景滚动
   useEffect(() => {
@@ -45,13 +48,41 @@ export default function GuidePage() {
   }, [mobileTreeOpen]);
   // 请求序号：快速切换文档时丢弃过期响应
   const docSeqRef = useRef(0);
+  // 目录请求序号：重试/卸载后丢弃过期响应
+  const treeSeqRef = useRef(0);
+  // 侧栏容器：移动端抽屉展开时启用焦点陷阱
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  // 目录开关按钮：抽屉关闭后焦点归还目标
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
+  // 抽屉是否处于打开态（同步记录，供关闭回调判断是否真的需要归还焦点；
+  // 初始默认选中文档也会调 openDoc，不能把焦点抢到关闭状的悬浮按钮上）
+  const mobileTreeOpenRef = useRef(false);
 
-  const openDoc = async (id: string) => {
+  // 统一的关闭入口（Esc / 遮罩点击 / 选中目录项）：关闭后把焦点还给目录开关按钮
+  const closeMobileTree = useCallback(() => {
+    const wasOpen = mobileTreeOpenRef.current;
+    mobileTreeOpenRef.current = false;
     setMobileTreeOpen(false);
-    if (activeId === id && doc && !docLoading) return;
+    if (!wasOpen) return;
+    // 等关闭态渲染完成（按钮从 display:none 恢复可见）后再聚焦
+    window.setTimeout(() => {
+      const btn = toggleRef.current;
+      if (btn && btn.getClientRects().length > 0) btn.focus();
+    }, 0);
+  }, []);
+
+  // 移动端抽屉：焦点陷阱 + Esc 关闭 + 关闭后焦点归还（桌面端 mobileTreeOpen 恒为 false）
+  useFocusTrap(mobileTreeOpen, sidebarRef, {
+    restoreFocus: true,
+    onEscape: closeMobileTree,
+  });
+
+  const openDoc = useCallback(async (id: string) => {
+    closeMobileTree();
     const seq = ++docSeqRef.current;
     setActiveId(id);
     setDocLoading(true);
+    setDocError(false);
     try {
       const r = await guideApi.getDoc(id);
       if (seq !== docSeqRef.current) return;
@@ -59,36 +90,45 @@ export default function GuidePage() {
     } catch {
       if (seq !== docSeqRef.current) return;
       setDoc(null);
+      setDocError(true);
     } finally {
       if (seq === docSeqRef.current) setDocLoading(false);
     }
-  };
+  }, [closeMobileTree]);
+
+  const loadTree = useCallback(async () => {
+    const seq = ++treeSeqRef.current;
+    setTreeLoading(true);
+    setTreeError(false);
+    try {
+      const r = await guideApi.getTree();
+      if (seq !== treeSeqRef.current) return;
+      const list = r.data.nodes || [];
+      setNodes(list);
+      // 默认展开全部目录，方便一眼看到层级
+      setExpanded(new Set(list.filter((n) => n.kind === "folder").map((n) => n.id)));
+      // 默认选中第一篇文档（无文档时展示空态）
+      const firstDoc = list.find((n) => n.kind === "doc");
+      if (firstDoc) void openDoc(firstDoc.id);
+    } catch {
+      if (seq !== treeSeqRef.current) return;
+      setNodes([]);
+      setTreeError(true);
+    } finally {
+      if (seq === treeSeqRef.current) setTreeLoading(false);
+    }
+  }, [openDoc]);
 
   useEffect(() => {
-    let alive = true;
-    guideApi
-      .getTree()
-      .then((r) => {
-        if (!alive) return;
-        const list = r.data.nodes || [];
-        setNodes(list);
-        // 默认展开全部目录，方便一眼看到层级
-        setExpanded(new Set(list.filter((n) => n.kind === "folder").map((n) => n.id)));
-        // 默认选中第一篇文档（无文档时展示空态）
-        const firstDoc = list.find((n) => n.kind === "doc");
-        if (firstDoc) openDoc(firstDoc.id);
-      })
-      .catch(() => {
-        if (alive) setNodes([]);
-      })
-      .finally(() => {
-        if (alive) setTreeLoading(false);
-      });
+    // 延后一个 tick 发起请求，避免在 effect 内同步触发加载态更新
+    const t = window.setTimeout(() => void loadTree(), 0);
     return () => {
-      alive = false;
+      window.clearTimeout(t);
+      // 卸载/重跑时丢弃在途响应
+      treeSeqRef.current += 1;
+      docSeqRef.current += 1;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadTree]);
 
   const toggleFolder = (id: string) => {
     setExpanded((prev) => {
@@ -114,8 +154,8 @@ export default function GuidePage() {
                 onClick={() => toggleFolder(t.node.id)}
                 aria-expanded={isOpen}
               >
-                <i className={`fa ${isOpen ? "fa-caret-down" : "fa-caret-right"} guide-tree-caret`}></i>
-                <i className="fa fa-folder-o guide-tree-icon"></i>
+                <i className={`fa ${isOpen ? "fa-caret-down" : "fa-caret-right"} guide-tree-caret`} aria-hidden="true"></i>
+                <i className="fa fa-folder-o guide-tree-icon" aria-hidden="true"></i>
                 <span className="guide-tree-text">{t.node.title}</span>
               </button>
             ) : (
@@ -123,9 +163,14 @@ export default function GuidePage() {
                 type="button"
                 className={`guide-tree-doc ${activeId === t.node.id ? "active" : ""}`}
                 style={{ paddingLeft: 10 + depth * 16 + 18 }}
-                onClick={() => openDoc(t.node.id)}
+                aria-current={activeId === t.node.id ? "true" : undefined}
+                onClick={() => {
+                  // 已是当前文档且已加载成功：不重复请求
+                  if (activeId === t.node.id && doc && !docLoading) return;
+                  void openDoc(t.node.id);
+                }}
               >
-                <i className="fa fa-file-text-o guide-tree-icon"></i>
+                <i className="fa fa-file-text-o guide-tree-icon" aria-hidden="true"></i>
                 <span className="guide-tree-text">{t.node.title}</span>
               </button>
             )}
@@ -144,29 +189,50 @@ export default function GuidePage() {
       </div>
 
       <div className="guide-layout">
-        {/* 窄屏：目录折叠开关（桌面隐藏） */}
-        {!mobileTreeOpen && (
-          <button
-            type="button"
-            className="guide-tree-toggle"
-            onClick={() => setMobileTreeOpen(true)}
-            aria-expanded={false}
-          >
-            <i className="fa fa-folder-o"></i>
-            展开目录
-          </button>
-        )}
+        {/* 窄屏：目录折叠开关（桌面隐藏；抽屉打开时隐藏按钮但保留 DOM 节点，便于关闭后归还焦点） */}
+        <button
+          ref={toggleRef}
+          type="button"
+          className={`guide-tree-toggle ${mobileTreeOpen ? "is-open" : ""}`}
+          onClick={() => {
+            mobileTreeOpenRef.current = true;
+            setMobileTreeOpen(true);
+          }}
+          aria-expanded={mobileTreeOpen}
+          aria-controls="guide-sidebar"
+        >
+          <i className="fa fa-folder-o" aria-hidden="true"></i>
+          展开目录
+        </button>
 
-        {/* 移动端右侧抽屉遮罩：点击关闭目录 */}
-        <div
+        {/* 移动端右侧抽屉遮罩：点击关闭目录（键盘用户可用 Esc / 选择文档关闭） */}
+        <button
+          type="button"
           className={`guide-drawer-overlay ${mobileTreeOpen ? "open" : ""}`}
-          onClick={() => setMobileTreeOpen(false)}
+          onClick={closeMobileTree}
+          tabIndex={-1}
           aria-hidden="true"
-        ></div>
+        ></button>
 
-        <aside className={`guide-sidebar ${mobileTreeOpen ? "open" : ""}`} aria-label="指南目录">
+        <aside
+          ref={sidebarRef}
+          id="guide-sidebar"
+          className={`guide-sidebar ${mobileTreeOpen ? "open" : ""}`}
+          aria-label="指南目录"
+          role={mobileTreeOpen ? "dialog" : undefined}
+          aria-modal={mobileTreeOpen ? "true" : undefined}
+        >
           {treeLoading ? (
             <ListLoading />
+          ) : treeError ? (
+            <div className="guide-error" role="alert">
+              <p className="guide-error-text">
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 指南目录加载失败，请重试
+              </p>
+              <button type="button" className="guide-retry-btn" onClick={() => void loadTree()}>
+                重试
+              </button>
+            </div>
           ) : nodes.length === 0 ? (
             <ListEmpty text="暂无指南内容" />
           ) : (
@@ -174,9 +240,18 @@ export default function GuidePage() {
           )}
         </aside>
 
-        <main className="guide-content">
+        <section className="guide-content" aria-label="指南正文">
           {docLoading ? (
             <ListLoading />
+          ) : docError ? (
+            <div className="guide-error" role="alert">
+              <p className="guide-error-text">
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 指南内容加载失败，请重试
+              </p>
+              <button type="button" className="guide-retry-btn" onClick={() => { if (activeId) void openDoc(activeId); }}>
+                重试
+              </button>
+            </div>
           ) : !doc ? (
             <ListEmpty text="请从左侧目录选择一篇指南" />
           ) : (
@@ -186,7 +261,7 @@ export default function GuidePage() {
               <RichContent content={doc.content} className="guide-doc-body" />
             </article>
           )}
-        </main>
+        </section>
       </div>
     </div>
   );

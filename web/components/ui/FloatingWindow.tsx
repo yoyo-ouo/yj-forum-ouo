@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import {
   DEFAULT_FLOATING_BOUNDS,
   MOBILE_MEDIA_QUERY,
@@ -343,6 +344,28 @@ const FloatingWindow = memo(function FloatingWindow({
       };
     }
   }, [open, isClient, isMobile, lockScroll]);
+
+  // 记录打开前的焦点元素：桌面/移动两种模式都在关闭时归还焦点
+  useEffect(() => {
+    if (!open || !isClient) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      if (opener && document.contains(opener) && typeof opener.focus === "function") {
+        try {
+          opener.focus({ preventScroll: true });
+        } catch {
+          opener.focus();
+        }
+      }
+    };
+  }, [open, isClient]);
+
+  // 移动端模态（有遮罩）圈定焦点；桌面非模态不 trap。
+  // 焦点归还在上面的 opener effect 统一处理（restoreFocus: false 避免重复）。
+  useFocusTrap(open && isClient && isMobile, dialogRef, {
+    initialFocusRef: closeButtonRef,
+    restoreFocus: false,
+  });
 
   useEffect(() => {
     if (!open || !isClient) return;

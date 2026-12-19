@@ -13,7 +13,7 @@ export default function ArticleCard({ item, showSpace = true }: { item: FeedItem
     <Link className="post-card article-card" href={`/article/${item.id}`}>
       <div className="post-card-left">
         <div className="post-card-avatar article-card-icon">
-          <i className="fa fa-book"></i>
+          <i className="fa fa-book" aria-hidden="true"></i>
         </div>
       </div>
       <div className="post-card-body">
@@ -32,14 +32,16 @@ export default function ArticleCard({ item, showSpace = true }: { item: FeedItem
         </p>
         <div className="post-card-footer">
           <span className="post-card-stats">
-            <i className="fa fa-eye"></i> {item.views || 0}
+            <i className="fa fa-eye" aria-hidden="true"></i>
+            <span className="sr-only">浏览</span> {item.views || 0}
           </span>
           <span className="post-card-stats article-card-author">
-            <i className="fa fa-pencil"></i> 执笔 {authorName}
+            <i className="fa fa-pencil" aria-hidden="true"></i> 执笔 {authorName}
           </span>
           {item.participants_count > 0 && (
             <span className="post-card-stats">
-              <i className="fa fa-users"></i> {item.participants_count}
+              <i className="fa fa-users" aria-hidden="true"></i>
+              <span className="sr-only">参与人数</span> {item.participants_count}
             </span>
           )}
         </div>

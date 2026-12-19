@@ -162,7 +162,7 @@
 }
 
 .comment-emoji-tab.active .comment-emoji-tab-label {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-emoji-item {
@@ -199,6 +199,34 @@
     font-size: 13px;
 }
 
+/* 评论加载失败：与“暂无评论”区分，提供重试 */
+.comment-error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 24px 0;
+    color: var(--color-text-tertiary);
+    font-size: 13px;
+    text-align: center;
+}
+
+.comment-retry-btn {
+    padding: 8px 20px;
+    border: none;
+    border-radius: 999px;
+    background: var(--color-bg-item-hover);
+    color: var(--color-accent-text);
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.comment-retry-btn:hover {
+    background: var(--color-bg-item);
+}
+
 /* 「加载更早的评论」：列表底部（时间最早的一端） */
 .comment-load-more {
     align-self: center;
@@ -214,7 +242,7 @@
 }
 
 .comment-load-more:hover:not(:disabled) {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-load-more:disabled {
@@ -373,11 +401,11 @@
 }
 
 .comment-like-btn.liked {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-like-btn.liked:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-reply-btn {
@@ -392,7 +420,7 @@
 }
 
 .comment-reply-btn:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-delete-btn {
@@ -407,7 +435,11 @@
 }
 
 .comment-delete-btn:hover {
-    color: #ef4444;
+    color: #B91C1C;
+}
+
+.night-mode .comment-delete-btn:hover {
+    color: #FCA5A5;
 }
 
 .comment-reply-indicator {
@@ -442,7 +474,7 @@
 }
 
 .comment-reply-to a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .comment-replies {
@@ -463,7 +495,7 @@
 .comment-replies-toggle {
     background: transparent;
     border: none;
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     cursor: pointer;
     font-size: 12px;
     padding: 4px 0;
@@ -543,8 +575,12 @@
 }
 
 .comment-editor-count .over {
-    color: #ef4444;
+    color: #B91C1C;
     font-weight: 600;
+}
+
+.night-mode .comment-editor-count .over {
+    color: #FCA5A5;
 }
 
 .comment-editor-content {
@@ -572,6 +608,13 @@
     word-break: break-word;
 }
 
+/* 正文编辑区去掉了原生轮廓（由外层 .comment-editor-content:focus-within 变色提示），
+   键盘聚焦时补显式品牌色焦点环 */
+.comment-editor-body:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: -2px;
+}
+
 .comment-editor-body p {
     margin: 0 0 6px;
 }
@@ -586,7 +629,7 @@
 }
 
 .comment-editor-body a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     word-break: break-all;
 }
 
@@ -623,5 +666,21 @@
 .comment-editor-hint {
     font-size: 11px;
     color: var(--color-text-tertiary);
+}
+
+/* 键盘焦点环：评论相关按钮统一使用品牌色焦点圈（全局 :focus-visible 会被部分元素样式覆盖时兜底） */
+.comment-like-btn:focus-visible,
+.comment-reply-btn:focus-visible,
+.comment-delete-btn:focus-visible,
+.comment-replies-toggle:focus-visible,
+.comment-load-more:focus-visible,
+.comment-retry-btn:focus-visible,
+.comment-reply-indicator button:focus-visible,
+.comment-send-btn:focus-visible,
+.comment-editor-toolbar .editor-tool:focus-visible,
+.comment-emoji-tab:focus-visible,
+.comment-emoji-item:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 

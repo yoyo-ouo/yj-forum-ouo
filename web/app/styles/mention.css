@@ -45,6 +45,13 @@
   background: var(--color-bg-item-hover);
 }
 
+/* 键盘焦点：品牌色焦点环，弹层内用内嵌偏移避免被 overflow 裁切 */
+.mention-item:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: -2px;
+  background: var(--color-bg-item-hover);
+}
+
 .mention-item img {
   width: 24px;
   height: 24px;
@@ -92,6 +99,17 @@
 .world-message-text a[data-mention]:hover,
 .msg-chat-text a[data-mention]:hover {
   background: rgba(106, 140, 137, 0.22);
+}
+
+/* 提及链接的键盘焦点：在 5 个正文容器内均可见 */
+.rich-content a[data-mention]:focus-visible,
+.comment-text a[data-mention]:focus-visible,
+.comment-editor-body a[data-mention]:focus-visible,
+.world-message-text a[data-mention]:focus-visible,
+.msg-chat-text a[data-mention]:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .comment-editor-hint {

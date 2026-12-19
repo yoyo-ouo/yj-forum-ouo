@@ -18,8 +18,10 @@
     width: 100%;
 }
 
-.verify-card.success .verify-icon { color: #10b981; }
-.verify-card.failed .verify-icon { color: #ef4444; }
+.verify-card.success .verify-icon { color: #047857; }
+.verify-card.failed .verify-icon { color: #B91C1C; }
+.night-mode .verify-card.success .verify-icon { color: #6EE7B7; }
+.night-mode .verify-card.failed .verify-icon { color: #FCA5A5; }
 
 .verify-icon {
     font-size: 64px;
@@ -73,13 +75,15 @@
     width: 100%;
 }
 
+/* 警告图标：日间 #B45309（白底 ≈5.0:1，原 #f0ad4e ≈2.0:1）；夜间 #F5C26B（深色底 ≈9:1） */
 .goto-icon {
     font-size: 56px;
-    color: #f0ad4e;
+    color: #B45309;
     margin-bottom: 16px;
 }
+.night-mode .goto-icon { color: #F5C26B; }
 
-.goto-card h2 {
+.goto-card h1 {
     font-size: 22px;
     margin: 0 0 8px 0;
     color: var(--color-text-primary);
@@ -231,7 +235,7 @@
     transition: color 0.2s ease;
     font: inherit;
 }
-.follow-tab.active { color: var(--color-primary); }
+.follow-tab.active { color: var(--color-accent-text); }
 .follow-tab.active::after {
     content: '';
     position: absolute;
@@ -389,13 +393,18 @@
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: #10b981;
+    color: #047857;
     font-weight: 500;
     margin-left: 8px;
 }
+.night-mode .email-verified-badge {
+    color: #6EE7B7;
+}
 .email-verified-badge i { font-size: 14px; }
-.email-verify-btn { color: #3b82f6; }
-.email-verify-btn:hover { color: #2563eb; }
+/* 日间 #1D4ED8（白底 ≈6.7:1，原 #3b82f6 ≈3.7:1）；夜间卡片改用浅蓝 #8FB8FF（深色底 ≈7.4:1） */
+.email-verify-btn { color: #1D4ED8; }
+.email-verify-btn:hover { color: #1E40AF; }
+.night-mode .email-verify-btn { color: #8FB8FF; }
 
 /* live2d 动作卡片选中态（移植版增强，不改动 legacy 基础样式） */
 .live2d-action-card.active {
@@ -403,7 +412,7 @@
     outline-offset: 2px;
 }
 .live2d-action-card.active .live2d-action-name {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-weight: 600;
 }
 

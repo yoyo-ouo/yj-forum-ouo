@@ -90,7 +90,7 @@
 }
 
 .guild-intro-meta-item > i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     font-size: 16px;
 }
 
@@ -179,14 +179,14 @@
 }
 
 .guild-intro-content a {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
     word-break: break-all;
 }
 
 .guild-intro-content blockquote {
     margin: 8px 0;
     padding: 8px 14px;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--color-primary-border);
     border-radius: 0 10px 10px 0;
     background: var(--color-bg-item);
     color: var(--color-text-secondary);

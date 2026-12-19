@@ -20,13 +20,13 @@ export function WorldChannelLauncher({ onOpen, className = "", badge = 0 }: Worl
       className={`world-channel-launcher${className ? ` ${className}` : ""}`}
       onClick={onOpen}
       aria-haspopup="dialog"
-      aria-label="打开世界频道"
+      aria-label={badge > 0 ? `打开世界频道（${badge} 条未读）` : "打开世界频道"}
       title="打开世界频道"
     >
       <i className="fa fa-globe" aria-hidden="true"></i>
       <span className="world-channel-launcher-text">世界频道</span>
       {badge > 0 && (
-        <span className="world-channel-launcher-badge" aria-label={`${badge} 条未读`}>
+        <span className="world-channel-launcher-badge" aria-hidden="true">
           {badge > 99 ? "99+" : badge}
         </span>
       )}

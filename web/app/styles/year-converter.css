@@ -22,7 +22,7 @@
 }
 
 .yc-heading i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .yc-subtitle {
@@ -52,7 +52,7 @@
 }
 
 .yc-today > i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .yc-today-sep {
@@ -89,7 +89,7 @@
 }
 
 .yc-card-title i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .yc-card-desc {
@@ -148,8 +148,15 @@
 .yc-field input:focus,
 .yc-field select:focus {
     outline: none;
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     background: var(--color-bg-secondary);
+}
+
+/* 键盘焦点补上一圈全局口径的焦点环（:focus 的 outline:none 不得吞掉键盘可达性） */
+.yc-field input:focus-visible,
+.yc-field select:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .yc-field input::placeholder {
@@ -214,19 +221,33 @@
 .yc-result-success {
     border-color: rgba(34, 160, 107, 0.35);
     background: rgba(34, 160, 107, 0.1);
-    color: #1d7a52;
+    /* 日间深绿：10% 绿浅底上 ≈ 4.9，夜间亮绿 ≈ 8.4 */
+    color: #047857;
+}
+
+.night-mode .yc-result-success {
+    color: #6EE7B7;
 }
 
 .yc-result-warning {
     border-color: rgba(245, 158, 11, 0.4);
     background: rgba(245, 158, 11, 0.12);
-    color: #b9770e;
+    /* 日间深琥珀：12% 琥珀浅底上 ≈ 6.5（原 #b9770e 仅 ≈ 3.3），夜间亮琥珀 ≈ 7.0 */
+    color: #92400E;
+}
+
+.night-mode .yc-result-warning {
+    color: #FBBF24;
 }
 
 .yc-result-error {
     border-color: rgba(231, 76, 60, 0.35);
     background: rgba(231, 76, 60, 0.1);
-    color: #e74c3c;
+    color: #B91C1C;
+}
+
+.night-mode .yc-result-error {
+    color: #FCA5A5;
 }
 
 .yc-formula {
@@ -258,7 +279,7 @@
 }
 
 .yc-rules-title i {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .yc-rules-list {
@@ -275,7 +296,7 @@
 }
 
 .yc-rules-list li::marker {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 统一入口：方向切换 */
@@ -302,14 +323,14 @@
 }
 
 .yc-direction-btn:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 
 .yc-direction-btn.active {
     background: var(--color-primary);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     color: #fff;
 }
 

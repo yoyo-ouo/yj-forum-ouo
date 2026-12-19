@@ -26,7 +26,7 @@
 }
 
 .comment-post-link:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 个人中心评论卡片整体可点击（div/链接两种形态通用） */
@@ -37,15 +37,16 @@
 
 .comment-item-clickable {
     cursor: pointer;
-    outline: none;
 }
 
 .comment-item-clickable:focus-visible {
     border-color: var(--color-border-focus);
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .user-comments-list .comment-item:hover .comment-post-link {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 /* 锚点跳转目标评论高亮（背景高亮，自动淡出） */
@@ -101,8 +102,8 @@
 
 .user-likes-more button:hover:not(:disabled),
 .user-likes-retry:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
+    border-color: var(--color-primary-border);
+    color: var(--color-accent-text);
     background: var(--color-bg-item-hover);
 }
 

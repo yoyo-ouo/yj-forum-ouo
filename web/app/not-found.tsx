@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="guild-empty" style={{ minHeight: "50vh", paddingTop: 100 }}>
-      <i className="fa fa-compass"></i>
-      <p className="guild-empty-title">页面不存在</p>
+      <i className="fa fa-compass" aria-hidden="true"></i>
+      <h1 className="guild-empty-title">页面不存在</h1>
       <p className="guild-empty-desc">你访问的页面可能已被删除，或链接有误。</p>
       <Link className="guild-empty-link" href="/">
-        返回首页 <i className="fa fa-arrow-right"></i>
+        返回首页 <i className="fa fa-arrow-right" aria-hidden="true"></i>
       </Link>
     </div>
   );

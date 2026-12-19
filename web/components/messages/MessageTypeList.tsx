@@ -44,9 +44,12 @@ export default function MessageTypeList({
             <i className={`fa ${meta.icon} msg-type-icon`} aria-hidden="true"></i>
             <span className="msg-type-label">{meta.label}</span>
             {count > 0 && (
-              <span className="msg-type-badge" aria-label={`${count} 条未读`}>
-                {badgeText(count)}
-              </span>
+              <>
+                <span className="msg-type-badge" aria-hidden="true">
+                  {badgeText(count)}
+                </span>
+                <span className="sr-only">，{count} 条未读</span>
+              </>
             )}
           </button>
         );

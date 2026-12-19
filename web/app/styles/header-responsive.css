@@ -73,6 +73,10 @@
     #header .header-right ul {
         display: none;
     }
+    /* 桌面主导航容器同步隐藏，避免隐藏 ul 后仍占位 */
+    #header .header-nav {
+        display: none;
+    }
     /* 左侧滑出抽屉 */
     .header-mobile-menu {
         display: flex;
@@ -195,7 +199,8 @@
         height: 18px;
         padding: 0 5px;
         border-radius: 9px;
-        background: #ef4444;
+        /* 白字徽标：#DC2626 与白字对比度 ≈ 4.8:1（原 #ef4444 ≈ 3.8:1） */
+        background: #DC2626;
         color: #fff;
         font-size: 11px;
         font-weight: 500;
@@ -272,6 +277,11 @@
         font-size: 15px;
         color: var(--color-text-primary);
         padding: 7px 0;
+    }
+    /* 输入框 outline 被重置，由搜索框容器提供品牌色焦点环 */
+    .search-layer-bar:focus-within {
+        border-color: var(--color-border-focus);
+        box-shadow: 0 0 0 2px var(--color-border-focus);
     }
     .search-layer-input::placeholder {
         color: var(--color-text-tertiary);
@@ -361,7 +371,7 @@
     .night-mode #header #search_Button_ICON {
         filter: brightness(0) invert(1);
     }
-    #header h1 {
+    #header .header-brand-name {
         font-size: 18px;
         letter-spacing: 1px;
     }
@@ -392,7 +402,7 @@
         height: 60px;
         padding: 0 10px;
     }
-    #header h1 {
+    #header .header-brand-name {
         font-size: 16px;
         letter-spacing: 1px;
     }

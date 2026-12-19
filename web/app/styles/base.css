@@ -68,3 +68,45 @@ html,body{
 
 
 
+
+/* ===== 无障碍基础工具（Batch 1）===== */
+/* 视觉隐藏但对读屏可见 */
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+/* 主内容跳转目标：仅供程序化/跳转聚焦，不显示焦点环 */
+#main-content:focus {
+    outline: none;
+}
+
+/* 全局键盘焦点环：伪类特异性高于 elements.css 的元素选择器 outline:0 */
+:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* 全局减弱动效：遵循系统 prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

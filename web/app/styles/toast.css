@@ -30,7 +30,6 @@
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    cursor: pointer;
     user-select: none;
     animation: toastIn 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     transition: opacity 0.25s ease, transform 0.25s ease;
@@ -42,15 +41,51 @@
 }
 
 .toast-pill span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    word-break: break-word;
+    text-align: left;
 }
 
-.toast-success { background: rgba(16, 185, 129, 0.95); }
-.toast-error   { background: rgba(239, 68, 68, 0.95); }
-.toast-warning { background: rgba(245, 158, 11, 0.95); }
-.toast-info    { background: rgba(106, 140, 137, 0.95); }
+/* 关闭按钮：可聚焦、点击区约 24px */
+.toast-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    margin-left: 4px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.toast-close:hover,
+.toast-close:focus-visible {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+/* 深色底上的焦点环用白色，保证可见（不用品牌色） */
+.toast-close:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* 白字对比度均 ≥5:1 */
+.toast-success { background: #047857; }
+.toast-error   { background: #B91C1C; }
+.toast-warning { background: #B45309; }
+.toast-info    { background: #3F6663; }
 
 .toast-leaving {
     opacity: 0;

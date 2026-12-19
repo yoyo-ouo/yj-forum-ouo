@@ -14,6 +14,8 @@ export default function GuildIntroPage() {
   const { slug } = useParams<{ slug: string }>();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效
   const [data, setData] = useState<{ slug: string; page: GuildIntroPageData | null; failed: boolean } | null>(null);
+  // 失败后的重试计数（变化时重新拉取）
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -28,30 +30,61 @@ export default function GuildIntroPage() {
     return () => {
       alive = false;
     };
-  }, [slug]);
+  }, [slug, retryKey]);
 
   const page = data && data.slug === slug ? data.page : null;
   const failed = !!(data && data.slug === slug && data.failed);
 
-  // 加载中（含切换会馆时旧数据失效）
+  // 加载中（含切换会馆时旧数据失效）；GlobalLoading 自带 role="status"
   if (!data || data.slug !== slug) {
     return (
       <div className="guild-page guild-intro-page">
+        <h1 className="sr-only">会馆介绍</h1>
         <GlobalLoading />
       </div>
     );
   }
 
-  // 会馆不存在或请求失败 → 空态 + 返回会馆页
+  // 请求失败 → 错误态 + 重试（role="alert"）
+  if (failed) {
+    return (
+      <div className="guild-page guild-intro-page">
+        <h1 className="sr-only">会馆介绍</h1>
+        <div className="guild-empty guild-error" role="alert">
+          <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
+          <p className="guild-empty-title">加载失败，请重试</p>
+          <p className="guild-empty-desc">会馆介绍暂时无法加载</p>
+          <div className="guild-error-actions">
+            <button
+              type="button"
+              className="guild-retry-btn"
+              onClick={() => {
+                setData(null);
+                setRetryKey((k) => k + 1);
+              }}
+            >
+              重试
+            </button>
+            <Link className="guild-empty-link" href={`/huiguan/${encodeURIComponent(slug)}`}>
+              返回会馆 <i className="fa fa-arrow-right" aria-hidden="true"></i>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 会馆不存在 → 空态 + 返回会馆页
   if (!page) {
     return (
       <div className="guild-page guild-intro-page">
+        <h1 className="sr-only">会馆介绍</h1>
         <div className="guild-empty">
-          <i className="fa fa-home"></i>
+          <i className="fa fa-home" aria-hidden="true"></i>
           <p className="guild-empty-title">会馆不存在</p>
-          <p className="guild-empty-desc">{failed ? "会馆介绍暂时无法加载" : "这个会馆不存在或已被解散"}</p>
+          <p className="guild-empty-desc">这个会馆不存在或已被解散</p>
           <Link className="guild-empty-link" href={`/huiguan/${encodeURIComponent(slug)}`}>
-            返回会馆 <i className="fa fa-arrow-right"></i>
+            返回会馆 <i className="fa fa-arrow-right" aria-hidden="true"></i>
           </Link>
         </div>
       </div>
@@ -95,10 +128,10 @@ export default function GuildIntroPage() {
         <div className="guild-hero-shade"></div>
         <div className="guild-intro-hero-body">
           <p className="guild-intro-hero-guild">
-            <i className="fa fa-home"></i> 会馆介绍
+            <i className="fa fa-home" aria-hidden="true"></i> 会馆介绍
           </p>
           <span className="guild-intro-badge" style={{ background: hasCover ? "rgba(255, 255, 255, 0.18)" : "var(--guild-fg-soft)" }}>
-            <i className="fa fa-building-o"></i>
+            <i className="fa fa-building-o" aria-hidden="true"></i>
           </span>
           <h1 className="guild-intro-hero-name">{g.name}</h1>
           <p className="guild-intro-hero-intro">{g.intro || "这个会馆还没有简介～"}</p>
@@ -108,19 +141,19 @@ export default function GuildIntroPage() {
       {/* 信息卡：成立时间 / 成员数 / 分类数 */}
       <div className="guild-intro-meta-card">
         <div className="guild-intro-meta-item">
-          <i className="fa fa-clock-o"></i>
+          <i className="fa fa-clock-o" aria-hidden="true"></i>
           <span className="guild-intro-meta-label">成立时间</span>
           <span className="guild-intro-meta-value">{g.created_at ? formatUserTime(g.created_at) : "—"}</span>
         </div>
         <Link className="guild-intro-meta-item guild-intro-meta-link" href={`/huiguan/${encodeURIComponent(g.slug)}/members`}>
-          <i className="fa fa-users"></i>
+          <i className="fa fa-users" aria-hidden="true"></i>
           <span className="guild-intro-meta-label">成员</span>
           <span className="guild-intro-meta-value">
-            {g.member_count} 人 <i className="fa fa-arrow-right"></i>
+            {g.member_count} 人 <i className="fa fa-arrow-right" aria-hidden="true"></i>
           </span>
         </Link>
         <div className="guild-intro-meta-item">
-          <i className="fa fa-tags"></i>
+          <i className="fa fa-tags" aria-hidden="true"></i>
           <span className="guild-intro-meta-label">分类</span>
           <span className="guild-intro-meta-value">{g.category_count} 个</span>
         </div>
@@ -129,7 +162,7 @@ export default function GuildIntroPage() {
       {/* 正文（管理端编辑的 HTML） */}
       <section className="guild-intro-panel">
         <h2 className="guild-intro-panel-title theme-ink" style={inkStyle}>
-          <i className="fa fa-star"></i> 会馆介绍
+          <i className="fa fa-star" aria-hidden="true"></i> 会馆介绍
         </h2>
         {page.content ? (
           <RichContent content={page.content} className="guild-intro-content" />
@@ -144,7 +177,7 @@ export default function GuildIntroPage() {
           href={`/huiguan/${encodeURIComponent(g.slug)}`}
           style={{ background: theme, color: contrastText(theme) }}
         >
-          <i className="fa fa-arrow-left"></i> 返回会馆
+          <i className="fa fa-arrow-left" aria-hidden="true"></i> 返回会馆
         </Link>
       </div>
     </div>

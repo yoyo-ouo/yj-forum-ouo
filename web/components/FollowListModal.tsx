@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import type { UserBrief } from "@/lib/api";
-import { LoadMoreButton } from "./ui/ListState";
 import Modal from "./ui/Modal";
 import { UserAvatar } from "./ui/UserAvatar";
 
@@ -17,10 +16,13 @@ export default function FollowListModal({
   isSelf,
   showMutualTab,
   hasMore,
+  loading = false,
   loadingMore,
+  error = "",
   onClose,
   onTabChange,
   onLoadMore,
+  onRetry,
   onToggleFollow,
 }: {
   activeTab: FollowTab;
@@ -29,10 +31,16 @@ export default function FollowListModal({
   isSelf: boolean;
   showMutualTab: boolean;
   hasMore: boolean;
+  /** 首屏/切换 Tab 加载中 */
+  loading?: boolean;
   loadingMore: boolean;
+  /** 首屏/切换 Tab 加载失败文案 */
+  error?: string;
   onClose: () => void;
   onTabChange: (tab: FollowTab) => void;
   onLoadMore: () => void;
+  /** 错误态重试 */
+  onRetry?: () => void;
   onToggleFollow: (user: UserBrief) => Promise<void>;
 }) {
   const title = activeTab === "following" ? "关注列表" : activeTab === "followers" ? "粉丝列表" : "共同关注";
@@ -59,21 +67,33 @@ export default function FollowListModal({
       overlayClassName="follow-list-overlay"
       cardClassName="follow-list-container"
       closeable={false}
+      labelledBy="follow-list-title"
     >
       <div className="follow-list-header">
         <h3 id="follow-list-title">{title}</h3>
-        <button className="follow-list-close" onClick={onClose}>&times;</button>
+        <button type="button" className="follow-list-close" onClick={onClose} aria-label="关闭">&times;</button>
       </div>
-      <div className="follow-list-tabs">
-        <button className={`follow-tab ${activeTab === "following" ? "active" : ""}`} data-type="following" onClick={() => onTabChange("following")}>关注</button>
-        <button className={`follow-tab ${activeTab === "followers" ? "active" : ""}`} data-type="followers" onClick={() => onTabChange("followers")}>粉丝</button>
+      <div className="follow-list-tabs" role="group" aria-label="关注列表分类">
+        <button type="button" className={`follow-tab ${activeTab === "following" ? "active" : ""}`} data-type="following" aria-pressed={activeTab === "following"} onClick={() => onTabChange("following")}>关注</button>
+        <button type="button" className={`follow-tab ${activeTab === "followers" ? "active" : ""}`} data-type="followers" aria-pressed={activeTab === "followers"} onClick={() => onTabChange("followers")}>粉丝</button>
         {showMutualTab && (
-          <button className={`follow-tab ${activeTab === "mutual" ? "active" : ""}`} data-type="mutual" onClick={() => onTabChange("mutual")}>共同关注</button>
+          <button type="button" className={`follow-tab ${activeTab === "mutual" ? "active" : ""}`} data-type="mutual" aria-pressed={activeTab === "mutual"} onClick={() => onTabChange("mutual")}>共同关注</button>
         )}
       </div>
       <div id="follow-list-content" className="follow-list-content">
-        {users.length === 0 ? (
-          <p className="loading-text" style={{ textAlign: "center" }}>{emptyText}</p>
+        {loading ? (
+          <p className="loading-text" role="status" style={{ textAlign: "center" }}>加载中...</p>
+        ) : error ? (
+          <p className="loading-text" role="alert" style={{ textAlign: "center" }}>
+            {error}{" "}
+            {onRetry && (
+              <button type="button" className="user-likes-retry" onClick={onRetry}>
+                重试
+              </button>
+            )}
+          </p>
+        ) : users.length === 0 ? (
+          <p className="loading-text" role="status" style={{ textAlign: "center" }}>{emptyText}</p>
         ) : (
           users.map((u) => {
             const isItemSelf = currentUserId === u.id;
@@ -92,7 +112,10 @@ export default function FollowListModal({
                 </div>
                 {!isItemSelf && !u.is_self && (
                   <button
+                    type="button"
                     className={`follow-btn ${u.is_following ? "followed" : ""}`}
+                    aria-pressed={u.is_following}
+                    aria-label={`${u.is_following ? "已关注" : "关注"} ${u.name}`}
                     onClick={() => toggle(u)}
                   >
                     {u.is_following ? "已关注" : "关注"}
@@ -102,7 +125,18 @@ export default function FollowListModal({
             );
           })
         )}
-        {hasMore && <LoadMoreButton loading={loadingMore} onClick={onLoadMore} className="follow-list-more" />}
+        {hasMore && !loading && !error && (
+          <div className="follow-list-more">
+            <button
+              type="button"
+              disabled={loadingMore}
+              aria-busy={loadingMore || undefined}
+              onClick={onLoadMore}
+            >
+              {loadingMore ? "加载中..." : "加载更多"}
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

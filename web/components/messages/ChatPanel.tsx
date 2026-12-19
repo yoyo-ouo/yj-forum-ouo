@@ -29,14 +29,19 @@ function hasRichContent(html: string): boolean {
 
 function ChatSkeleton() {
   return (
-    <div className="msg-chat-skeleton" aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
-        <div className={`msg-chat-skel-row ${i % 2 === 0 ? "them" : "me"}`} key={i}>
-          <span className="msg-skeleton-avatar"></span>
-          <span className="msg-chat-skel-bubble"></span>
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="msg-chat-skeleton" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div className={`msg-chat-skel-row ${i % 2 === 0 ? "them" : "me"}`} key={i}>
+            <span className="msg-skeleton-avatar"></span>
+            <span className="msg-chat-skel-bubble"></span>
+          </div>
+        ))}
+      </div>
+      <span className="sr-only" role="status" aria-live="polite">
+        正在加载会话…
+      </span>
+    </>
   );
 }
 
@@ -276,16 +281,16 @@ export default function ChatPanel({
       {loading ? (
         <ChatSkeleton />
       ) : error ? (
-        <div className="msg-state">
+        <div className="msg-state" role="alert">
           <i className="fa fa-exclamation-circle msg-state-icon" aria-hidden="true"></i>
           <div className="msg-state-text">会话加载失败</div>
           <div className="msg-state-hint">{error}</div>
           <button type="button" className="msg-retry-btn" onClick={retry}>
-            <i className="fa fa-refresh"></i> 重试
+            <i className="fa fa-refresh" aria-hidden="true"></i> 重试
           </button>
         </div>
       ) : items.length === 0 ? (
-        <div className="msg-state">
+        <div className="msg-state" role="status">
           <i className="fa fa-comments-o msg-state-icon" aria-hidden="true"></i>
           <div className="msg-state-text">还没有消息</div>
           <div className="msg-state-hint">给管理团队留言，我们会尽快回复</div>
@@ -301,7 +306,7 @@ export default function ChatPanel({
         >
           {hasMore && (
             <div className="msg-chat-more">
-              <button type="button" onClick={loadMore} disabled={loadingMore}>
+              <button type="button" onClick={loadMore} disabled={loadingMore} aria-busy={loadingMore}>
                 {loadingMore ? "加载中..." : "加载更早消息"}
               </button>
             </div>

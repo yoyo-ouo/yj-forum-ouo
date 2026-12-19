@@ -305,13 +305,12 @@ export default function DownloadPage() {
         </div>
       </header>
 
-      <div className="download-platform-tabs" role="tablist" aria-label="选择平台">
+      <div className="download-platform-tabs" role="group" aria-label="选择平台">
         {PLATFORMS.map((p) => (
           <button
             key={p.key}
             type="button"
-            role="tab"
-            aria-selected={platform === p.key}
+            aria-pressed={platform === p.key}
             className={`download-tab${platform === p.key ? " active" : ""}`}
             onClick={() => selectPlatform(p.key)}
           >
@@ -459,6 +458,7 @@ export default function DownloadPage() {
           type="button"
           className="download-history-toggle"
           aria-expanded={historyOpen}
+          aria-controls={historyOpen ? "download-history-body" : undefined}
           onClick={() => setHistoryOpen((open) => !open)}
         >
           <span className="download-history-toggle-label">
@@ -469,7 +469,7 @@ export default function DownloadPage() {
         </button>
 
         {historyOpen && (
-          <div className="download-history-body">
+          <div className="download-history-body" id="download-history-body">
             <div className="download-history-warning">
               <i className="fa fa-exclamation-triangle" aria-hidden="true"></i>
               历史版本可能存在已知问题或安全风险，请优先下载最新版。

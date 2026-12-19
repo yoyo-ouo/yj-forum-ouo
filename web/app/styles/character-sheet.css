@@ -114,7 +114,7 @@
 }
 
 .cs-section-hint.is-error {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cs-section-empty {
@@ -148,6 +148,13 @@
     display: none;
     width: 0;
     height: 0;
+}
+
+/* tablist 容器：「新建角色」按钮在它外侧，与 tabs 同属外层 .cs-switcher 横滚行 */
+.cs-switcher-tabs {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
 }
 
 .cs-chip {
@@ -211,7 +218,7 @@
     padding: 0 5px;
     border-radius: 4px;
     background: rgba(185, 138, 47, 0.16);
-    color: #b98a2f;
+    color: #8A5A0B;
 }
 
 .cs-chip-add .cs-chip-avatar {
@@ -303,7 +310,7 @@
 }
 
 .cs-more-btn:hover {
-    color: var(--color-primary);
+    color: var(--color-accent-text);
 }
 
 .cs-more-btn i {
@@ -358,7 +365,7 @@
     padding: 1px 6px;
     border-radius: 4px;
     background: rgba(185, 138, 47, 0.16);
-    color: #b98a2f;
+    color: #8A5A0B;
 }
 
 .cs-badge-hidden {
@@ -366,7 +373,7 @@
     padding: 1px 6px;
     border-radius: 4px;
     background: rgba(192, 68, 60, 0.14);
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cs-card.is-hidden {
@@ -375,7 +382,7 @@
 
 .cs-chip-hidden {
     background: rgba(192, 68, 60, 0.14);
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cs-sub {
@@ -565,7 +572,7 @@
 }
 
 .cs-like.active {
-    color: #c0443c;
+    color: #B91C1C;
     border-color: rgba(192, 68, 60, 0.35);
     background: rgba(192, 68, 60, 0.08);
 }
@@ -834,7 +841,7 @@
 .cs-btn-danger {
     background: transparent;
     border-color: rgba(192, 68, 60, 0.4);
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cs-btn-danger:hover:not(:disabled) {
@@ -1099,7 +1106,7 @@
 }
 
 .cs-status-2 {
-    color: #c0443c;
+    color: #B91C1C;
     background: rgba(192, 68, 60, 0.1);
     border-color: rgba(192, 68, 60, 0.25);
 }
@@ -1258,7 +1265,7 @@
 
 .cs-field > span em {
     font-style: normal;
-    color: #c0443c;
+    color: #B91C1C;
     margin-left: 2px;
 }
 
@@ -1281,6 +1288,13 @@
 .cs-select:focus {
     border-color: var(--color-border-focus);
     box-shadow: 0 0 0 3px rgba(106, 140, 137, 0.14);
+}
+
+/* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
+.cs-input:focus-visible,
+.cs-select:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
 }
 
 .cs-select {
@@ -1327,7 +1341,7 @@
 
 .cs-seg button.on {
     background: var(--color-bg-item-active);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     color: var(--color-text-primary);
     font-weight: 500;
 }
@@ -1358,7 +1372,7 @@
 
 .cs-chips button.on {
     background: var(--color-bg-item-active);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-border);
     color: var(--color-text-primary);
 }
 
@@ -1401,7 +1415,7 @@
 
 .cs-icon-btn:hover {
     background: var(--color-bg-icon-hover);
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 .cs-add-row {
@@ -1625,8 +1639,8 @@
 .cs-save-label.is-saved i { background: #6e9a5f; }
 .cs-save-label.is-saving i { background: #b98a2f; }
 .cs-save-label.is-dirty i { background: #b98a2f; }
-.cs-save-label.is-error { color: #c0443c; }
-.cs-save-label.is-error i { background: #c0443c; }
+.cs-save-label.is-error { color: #B91C1C; }
+.cs-save-label.is-error i { background: #B91C1C; }
 
 .cs-editor-state {
     padding: 40px 20px;
@@ -1636,7 +1650,7 @@
 }
 
 .cs-editor-state.is-error {
-    color: #c0443c;
+    color: #B91C1C;
 }
 
 /* ---------- 引导弹窗 ---------- */
@@ -1912,6 +1926,14 @@
     font-size: 13px;
 }
 
+.cs-page-empty-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 @media (max-width: 700px) {
     .cs-page {
         padding: 16px 14px 48px;
@@ -1943,4 +1965,28 @@
     object-fit: cover;
     border-radius: inherit;
     display: block;
+}
+
+/* ---------- 夜间：错误 / 草稿提示文字改用浅色（深色卡片上 ≥ 4.5:1） ---------- */
+/* 草稿金色在前、错误/下架浅红在后：同一元素同时带 .cs-chip-draft.cs-chip-hidden 时为下架色 */
+.night-mode .cs-chip-draft,
+.night-mode .cs-badge-draft {
+    color: #E8C468;
+}
+
+.night-mode .cs-section-hint.is-error,
+.night-mode .cs-badge-hidden,
+.night-mode .cs-chip-hidden,
+.night-mode .cs-like.active,
+.night-mode .cs-btn-danger,
+.night-mode .cs-status-2,
+.night-mode .cs-field > span em,
+.night-mode .cs-icon-btn:hover,
+.night-mode .cs-save-label.is-error,
+.night-mode .cs-editor-state.is-error {
+    color: #FCA5A5;
+}
+
+.night-mode .cs-save-label.is-error i {
+    background: #FCA5A5;
 }
