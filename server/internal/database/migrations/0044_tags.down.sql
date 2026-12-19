@@ -1,0 +1,6 @@
+ALTER TABLE post_drafts DROP COLUMN IF EXISTS tags;
+
+DROP TABLE IF EXISTS world_message_tags;
+DROP TABLE IF EXISTS comment_tags;
+DROP TABLE IF EXISTS post_tags;
+DROP TABLE IF EXISTS tags;

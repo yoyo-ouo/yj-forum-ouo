@@ -56,8 +56,10 @@ type WorldMessage struct {
 	IsAdmin       bool   `json:"is_admin"`
 	AdminID       string `json:"admin_id,omitempty"`
 	// Parent 被引用消息的摘要；无引用或父消息已删除时为 null。
-	Parent    *models.WorldMessageParent `json:"parent"`
-	CreatedAt time.Time                  `json:"created_at"`
+	Parent *models.WorldMessageParent `json:"parent"`
+	// Tags 消息标签（无标签时为 [] 而非 null）。
+	Tags      []models.Tag `json:"tags"`
+	CreatedAt time.Time    `json:"created_at"`
 }
 
 // WorldUserSnapshot 发言时的用户资料快照（会馆 ID 使用对外稳定 UUID）。
@@ -141,6 +143,9 @@ func (d *DB) ListWorldMessages(ctx context.Context, beforeID, afterID int64, lim
 	if err := d.attachWorldParents(ctx, items); err != nil {
 		return nil, false, err
 	}
+	if err := d.attachWorldTags(ctx, items); err != nil {
+		return nil, false, err
+	}
 	return items, hasMore, nil
 }
 
@@ -163,6 +168,9 @@ func (d *DB) ListWorldMessagesAround(ctx context.Context, aroundID int64, limit 
 	if err := d.attachWorldParents(ctx, items); err != nil {
 		return nil, false, err
 	}
+	if err := d.attachWorldTags(ctx, items); err != nil {
+		return nil, false, err
+	}
 	return items, hasMore, nil
 }
 
@@ -182,6 +190,9 @@ func (d *DB) ListWorldAfterID(ctx context.Context, id int64, limit int) ([]World
 		return nil, err
 	}
 	if err := d.attachWorldParents(ctx, items); err != nil {
+		return nil, err
+	}
+	if err := d.attachWorldTags(ctx, items); err != nil {
 		return nil, err
 	}
 	return items, nil
@@ -249,6 +260,63 @@ func (d *DB) attachWorldParents(ctx context.Context, items []WorldMessage) error
 	return nil
 }
 
+// attachWorldTags 为一批消息批量补全标签（一次 ANY($1) 查询，不逐条查）；
+// 无标签的消息填充非 nil 的空切片，保证 JSON 为 [] 而非 null。
+func (d *DB) attachWorldTags(ctx context.Context, items []WorldMessage) error {
+	ids := make([]int64, 0, len(items))
+	for i := range items {
+		ids = append(ids, items[i].ID)
+	}
+	tagsByID, err := FetchWorldMessageTags(ctx, d.Pool, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if tags, ok := tagsByID[items[i].ID]; ok && tags != nil {
+			items[i].Tags = tags
+		} else {
+			items[i].Tags = []models.Tag{}
+		}
+	}
+	return nil
+}
+
+// GetWorldMessageTags 读取单条世界频道消息的标签（无标签时返回非 nil 空切片）。
+func (d *DB) GetWorldMessageTags(ctx context.Context, messageID int64) ([]models.Tag, error) {
+	tagsByID, err := FetchWorldMessageTags(ctx, d.Pool, []int64{messageID})
+	if err != nil {
+		return nil, err
+	}
+	if tags := tagsByID[messageID]; tags != nil {
+		return tags, nil
+	}
+	return []models.Tag{}, nil
+}
+
+// WorldMessageReplyTarget 父消息的回复通知目标信息（仅 status=1 的消息可被回复）。
+// IsAdmin 为 true 表示管理团队消息，不向管理员发送论坛站内回复通知。
+type WorldMessageReplyTarget struct {
+	MessageID int64
+	SenderID  string
+	IsAdmin   bool
+}
+
+// GetWorldMessageReplyTarget 读取被回复消息（status=1）的发送者与管理员标记；
+// 消息不存在或已删除时返回 (nil, nil)。
+func (d *DB) GetWorldMessageReplyTarget(ctx context.Context, messageID int64) (*WorldMessageReplyTarget, error) {
+	var t WorldMessageReplyTarget
+	err := d.QueryRow(ctx, `SELECT id, COALESCE(sender_id, ''), is_admin
+		FROM world_messages WHERE id = $1 AND status = 1`, messageID).
+		Scan(&t.MessageID, &t.SenderID, &t.IsAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
 func scanWorldMessages(rows pgx.Rows, limit int) ([]WorldMessage, bool, error) {
 	defer rows.Close()
 	items := []WorldMessage{}
@@ -292,12 +360,21 @@ func (d *DB) GetWorldUserSnapshot(ctx context.Context, userID string) (*WorldUse
 	return &s, nil
 }
 
-// CreateWorldMessage 写入一条世界频道消息：
-//   - 2 秒/用户限流（advisory lock 串行化同用户并发发送，避免并发绕过）；
-//   - 快照 sender_name / sender_avatar / guild_id / guild_name / is_leader。
+// CreateWorldMessage 写入一条世界频道消息（无标签，兼容旧调用）。
 //
 // 返回新消息 id；命中限流返回 ErrWorldRateLimited。
 func (d *DB) CreateWorldMessage(ctx context.Context, userID, content, contentFormat string, parentID *int64) (int64, error) {
+	return d.CreateWorldMessageWithTags(ctx, userID, content, contentFormat, parentID, nil)
+}
+
+// CreateWorldMessageWithTags 写入一条世界频道消息：
+//   - 2 秒/用户限流（advisory lock 串行化同用户并发发送，避免并发绕过）；
+//   - 快照 sender_name / sender_avatar / guild_id / guild_name / is_leader；
+//   - tags 为已规范化的标签名（database.NormalizeTagNames 产物），与消息 INSERT 同一事务写入，
+//     任一写入失败整体回滚。
+//
+// 返回新消息 id；命中限流返回 ErrWorldRateLimited。
+func (d *DB) CreateWorldMessageWithTags(ctx context.Context, userID, content, contentFormat string, parentID *int64, tags []string) (int64, error) {
 	snap, err := d.GetWorldUserSnapshot(ctx, userID)
 	if err != nil {
 		return 0, err
@@ -340,6 +417,9 @@ func (d *DB) CreateWorldMessage(ctx context.Context, userID, content, contentFor
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
 			userID, snap.Name, snap.Avatar, content, contentFormat, parentID,
 			snap.GuildID, snap.GuildName, snap.IsLeader).Scan(&id); err != nil {
+			return err
+		}
+		if err := ReplaceWorldMessageTagsTx(ctx, tx, id, tags); err != nil {
 			return err
 		}
 		return syncMediaReferencesTx(ctx, tx, "world_message", strconv.FormatInt(id, 10), content)

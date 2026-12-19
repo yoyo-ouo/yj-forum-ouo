@@ -440,7 +440,7 @@
 }
 
 /* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
-.feedback-form-input:focus-visible {
+html.kb-nav .feedback-form-input:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

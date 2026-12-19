@@ -3,20 +3,24 @@ import type { ReactNode } from "react";
 import type { RankingsData } from "@/lib/api";
 import GuildLogo from "./ui/GuildLogo";
 
-/** 单张榜单卡（图标 + 标题 + 可选「更多」） */
+type RankKey = "posts" | "guilds" | "issues";
+
+/** 单张榜单卡（图标 + 标题 + 可选「更多」）；data-rank 供首页设置开关隐藏 */
 function RankCard({
   icon,
   title,
   moreHref,
+  rank,
   children,
 }: {
   icon: string;
   title: string;
   moreHref?: string;
+  rank: RankKey;
   children: ReactNode;
 }) {
   return (
-    <section className="rank-card">
+    <section className="rank-card" data-rank={rank}>
       <div className="rank-card-head">
         <i className={`fa ${icon}`} aria-hidden="true"></i>
         <span>{title}</span>
@@ -42,13 +46,21 @@ export default function RankingsSidebar({
   data,
   loading,
   error = false,
+  errorText,
   onRetry,
+  visible,
 }: {
   data: RankingsData | null;
   loading: boolean;
   error?: boolean;
+  errorText?: string;
   onRetry?: () => void;
+  /** 首页显示设置：false 的榜单不渲染（缺省全显示） */
+  visible?: Partial<Record<RankKey, boolean>>;
 }) {
+  const showPosts = visible?.posts !== false;
+  const showGuilds = visible?.guilds !== false;
+  const showIssues = visible?.issues !== false;
   // 拉取失败：整块显示错误 + 重试，不再用「暂无数据」冒充空结果
   if (error && !data) {
     return (
@@ -56,7 +68,7 @@ export default function RankingsSidebar({
         <div className="rank-error" role="alert">
           <p className="rank-error-text">
             <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-            <span>加载失败</span>
+            <span>{errorText || "加载失败"}</span>
           </p>
           {onRetry && (
             <button type="button" className="rank-retry" onClick={onRetry}>
@@ -70,7 +82,8 @@ export default function RankingsSidebar({
 
   return (
     <div className="rank-stack">
-      <RankCard icon="fa-fire" title="帖子热榜" moreHref="/posts">
+      {showPosts && (
+      <RankCard icon="fa-fire" title="帖子热榜" moreHref="/posts" rank="posts">
         {loading ? (
           <p className="rank-empty">加载中…</p>
         ) : !data || data.posts.length === 0 ? (
@@ -95,8 +108,10 @@ export default function RankingsSidebar({
           </ol>
         )}
       </RankCard>
+      )}
 
-      <RankCard icon="fa-home" title="会馆榜" moreHref="/guilds/posts">
+      {showGuilds && (
+      <RankCard icon="fa-home" title="会馆榜" moreHref="/guilds/posts" rank="guilds">
         {loading ? (
           <p className="rank-empty">加载中…</p>
         ) : !data || data.guilds.length === 0 ? (
@@ -124,8 +139,10 @@ export default function RankingsSidebar({
           </ol>
         )}
       </RankCard>
+      )}
 
-      <RankCard icon="fa-newspaper-o" title="期刊榜" moreHref="/newspaper">
+      {showIssues && (
+      <RankCard icon="fa-newspaper-o" title="期刊榜" moreHref="/newspaper" rank="issues">
         {loading ? (
           <p className="rank-empty">加载中…</p>
         ) : !data || data.issues.length === 0 ? (
@@ -150,6 +167,7 @@ export default function RankingsSidebar({
           </ol>
         )}
       </RankCard>
+      )}
     </div>
   );
 }

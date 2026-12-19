@@ -17,7 +17,7 @@ import HoverTip from "@/components/ui/HoverTip";
 import { useToast } from "@/components/Toast";
 import CharacterSheetSection from "@/components/character/CharacterSheetSection";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { userApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem, LikeItem, ApiException, GuildMembership } from "@/lib/api";
+import { userApi, postDraftApi, User, Post, PostDraftItem, UserBrief, ReplyItem, LikeItem, ApiException, apiErrorMessage, GuildMembership } from "@/lib/api";
 import { newspaperApi, type NewspaperSubmission } from "@/lib/api/newspaper";
 import { ageDisplay, contrastText, isScheduledPost, themeColor } from "@/lib/constants";
 import { useStore } from "@/lib/store";
@@ -86,6 +86,7 @@ export default function UserPage() {
   const { user: me, userId, refreshUser } = useStore();
   const { toast } = useToast();
   const [profile, setProfile] = useState<User | null>(null);
+  const [profileError, setProfileError] = useState("");
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [followStats, setFollowStats] = useState<FollowStats | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
@@ -154,7 +155,7 @@ export default function UserPage() {
       setSubmissions(r.items || []);
     } catch (e) {
       setSubmissions([]);
-      setSubmissionsError(e instanceof ApiException ? e.message : "投稿加载失败");
+      setSubmissionsError(apiErrorMessage(e, "投稿加载失败"));
     } finally {
       submissionsInFlightRef.current = false;
       setSubmissionsLoading(false);
@@ -172,7 +173,7 @@ export default function UserPage() {
       setSubmissions(null);
       await loadSubmissions();
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "撤回失败", "error");
+      toast(apiErrorMessage(e, "撤回失败"), "error");
     } finally {
       setWithdrawing(false);
     }
@@ -204,11 +205,11 @@ export default function UserPage() {
         postsPageRef.current = pageNo;
       } catch (e) {
         if (append) {
-          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+          toast(apiErrorMessage(e, "加载更多失败"), "error");
         } else {
           setPosts([]);
           setPostsHasMore(false);
-          setPostsError(e instanceof ApiException ? e.message : "帖子加载失败");
+          setPostsError(apiErrorMessage(e, "帖子加载失败"));
         }
       } finally {
         if (append) setPostsLoadingMore(false);
@@ -219,6 +220,7 @@ export default function UserPage() {
   );
 
   const load = useCallback(async () => {
+    setProfileError("");
     try {
       const r = await userApi.profile(id);
       setProfile(r.user);
@@ -254,11 +256,13 @@ export default function UserPage() {
           })
           .catch((e) => {
             setDrafts([]);
-            setDraftsError(e instanceof ApiException ? e.message : "草稿加载失败");
+            setDraftsError(apiErrorMessage(e, "草稿加载失败"));
           });
       }
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "用户不存在", "error");
+      const msg = apiErrorMessage(e, "用户不存在");
+      setProfileError(msg);
+      toast(msg, "error");
     } finally {
       setLoading(false);
     }
@@ -285,11 +289,11 @@ export default function UserPage() {
         commentsPageRef.current = pageNo;
       } catch (e) {
         if (append) {
-          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+          toast(apiErrorMessage(e, "加载更多失败"), "error");
         } else {
           setComments([]);
           setCommentsHasMore(false);
-          setCommentsError(e instanceof ApiException ? e.message : "评论加载失败");
+          setCommentsError(apiErrorMessage(e, "评论加载失败"));
         }
       } finally {
         if (append) setCommentsLoadingMore(false);
@@ -320,11 +324,11 @@ export default function UserPage() {
         favoritesPageRef.current = pageNo;
       } catch (e) {
         if (append) {
-          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+          toast(apiErrorMessage(e, "加载更多失败"), "error");
         } else {
           setFavorites([]);
           setFavoritesHasMore(false);
-          setFavoritesError(e instanceof ApiException ? e.message : "收藏加载失败");
+          setFavoritesError(apiErrorMessage(e, "收藏加载失败"));
         }
       } finally {
         if (append) setFavoritesLoadingMore(false);
@@ -348,7 +352,7 @@ export default function UserPage() {
       setDrafts(r.drafts || []);
     } catch (e) {
       setDrafts([]);
-      setDraftsError(e instanceof ApiException ? e.message : "草稿加载失败");
+      setDraftsError(apiErrorMessage(e, "草稿加载失败"));
     }
   }, []);
 
@@ -374,7 +378,7 @@ export default function UserPage() {
           toast("草稿已不存在", "success");
           return;
         }
-        toast(e instanceof ApiException ? e.message : "删除失败", "error");
+        toast(apiErrorMessage(e, "删除失败"), "error");
       }
     },
     [confirmDraftId, toast]
@@ -396,7 +400,7 @@ export default function UserPage() {
         setLikesCursor(r.next_cursor || "");
         setLikesHasMore(!!r.has_more);
       } catch (e) {
-        setLikesError(e instanceof ApiException ? e.message : "加载失败");
+        setLikesError(apiErrorMessage(e, "加载失败"));
         if (!append) setLikes([]);
       } finally {
         setLikesLoading(false);
@@ -422,7 +426,7 @@ export default function UserPage() {
         setSignedToday(true);
         toast("今日已签到", "info");
       } else {
-        toast(e instanceof ApiException ? e.message : "签到失败，请稍后再试", "error");
+        toast(apiErrorMessage(e, "签到失败，请稍后再试"), "error");
       }
     } finally {
       setSigningIn(false);
@@ -435,7 +439,7 @@ export default function UserPage() {
       const r = await userApi.follow(id);
       setIsFollowing(r.following);
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
@@ -466,11 +470,11 @@ export default function UserPage() {
         if (append) {
           // 追加失败回退页码：保留已加载项，重试仍请求同一页，避免跳页
           followPageRef.current = Math.max(1, followPageRef.current - 1);
-          toast(e instanceof ApiException ? e.message : "加载更多失败", "error");
+          toast(apiErrorMessage(e, "加载更多失败"), "error");
         } else {
           setFollowUsers([]);
           setFollowHasMore(false);
-          setFollowError(e instanceof ApiException ? e.message : "列表加载失败");
+          setFollowError(apiErrorMessage(e, "列表加载失败"));
         }
       } finally {
         if (seq === followSeqRef.current) {
@@ -511,7 +515,7 @@ export default function UserPage() {
       setVerifyError("");
       setVerifyModalOpen(true);
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
@@ -532,7 +536,7 @@ export default function UserPage() {
       await refreshUser();
       load();
     } catch (e) {
-      setVerifyError(e instanceof ApiException ? e.message : "验证失败，请重试");
+      setVerifyError(apiErrorMessage(e, "验证失败，请重试"));
     } finally {
       setVerifyBusy(false);
     }
@@ -556,7 +560,9 @@ export default function UserPage() {
           )
         );
       }
-    } catch { /* 忽略 */ }
+    } catch (e) {
+      toast(apiErrorMessage(e, "操作失败"), "error");
+    }
   };
 
   // 共同关注 Tab：仅登录且非本人主页时展示
@@ -593,7 +599,12 @@ export default function UserPage() {
     return (
       <>
         <h1 className="sr-only">用户主页</h1>
-        <div className="loading-text" style={{ padding: 40 }}>用户不存在</div>
+        <div className="loading-text" role="alert" style={{ padding: 40 }}>
+          {profileError || "用户不存在"}{" "}
+          <button type="button" className="user-likes-retry" onClick={() => { setLoading(true); void load(); }}>
+            重试
+          </button>
+        </div>
       </>
     );
   }
@@ -794,7 +805,7 @@ export default function UserPage() {
               <i className="fa fa-pencil" aria-hidden="true"></i> 编辑
             </button>
           )}
-          {/* 设定信息：位于账号设置（更换邮箱/注销）上方，全宽 */}
+          {/* OC 信息：位于账号设置（更换邮箱/注销）上方，全宽 */}
           <CharacterSheetSection userId={id} isSelf={isSelf} hidden={!!profile.deleted} />
           {isSelf && !profile.deleted && (
             <div className="user-account-settings" id="user-account-settings">
@@ -936,7 +947,7 @@ export default function UserPage() {
                                 <span><i className="fa fa-eye" aria-hidden="true"></i><span className="sr-only">浏览 </span>{p.views || 0}</span>
                                 <span><i className="fa fa-thumbs-up" aria-hidden="true"></i><span className="sr-only">点赞 </span>{p.likes || 0}</span>
                                 <span><i className="fa fa-comment" aria-hidden="true"></i><span className="sr-only">评论 </span>{p.comment_count ?? 0}</span>
-                                <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.created_at)}</span>
+                                <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.published_at || p.created_at)}</span>
                               </div>
                               {isSelf && isScheduledPost(p.published_at, p.created_at) && (
                                 <span className="post-scheduled-tag-wrap">
@@ -1059,7 +1070,7 @@ export default function UserPage() {
                           <span><i className="fa fa-eye" aria-hidden="true"></i><span className="sr-only">浏览 </span>{p.views || 0}</span>
                           <span><i className="fa fa-thumbs-up" aria-hidden="true"></i><span className="sr-only">点赞 </span>{p.likes || 0}</span>
                           <span><i className="fa fa-comment" aria-hidden="true"></i><span className="sr-only">评论 </span>{p.comment_count ?? 0}</span>
-                          <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.created_at)}</span>
+                          <span><i className="fa fa-clock-o" aria-hidden="true"></i><span className="sr-only">发布于 </span>{fmtDate(p.published_at || p.created_at)}</span>
                         </div>
                       </div>
                     </Link>
@@ -1192,7 +1203,7 @@ export default function UserPage() {
                         </div>
                         <div className="comment-text">
                           {isCharacterLike
-                            ? "赞了你的设定"
+                            ? "赞了你的 OC"
                             : item.target_type === "post"
                               ? "赞了你的帖子"
                               : "赞了你的评论"}
@@ -1202,7 +1213,7 @@ export default function UserPage() {
                           <Link className="comment-post-link" href={href} onClick={(e) => e.stopPropagation()}>
                             <i className="fa fa-thumbs-up" aria-hidden="true"></i>{" "}
                             {isCharacterLike
-                              ? item.target_title || "查看设定"
+                              ? item.target_title || "查看 OC"
                               : item.post_title || "查看帖子"}
                           </Link>
                         </div>

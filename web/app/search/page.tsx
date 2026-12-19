@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import PostCard from "@/components/PostCard";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ListLoading, ListEmpty, ListError, LoadMoreButton } from "@/components/ui/ListState";
-import { guildApi, miscApi, ArticleSearchItem, Post, UserBrief } from "@/lib/api";
+import FeatureUnavailable from "@/components/ui/FeatureUnavailable";
+import { guildApi, miscApi, apiErrorMessage, featureErrorMessage, ArticleSearchItem, Post, UserBrief } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
 import SearchSuggestPanel from "@/components/search/SearchSuggestPanel";
 import { pushSearchHistory } from "@/lib/search-history";
@@ -34,7 +35,11 @@ function SearchInner() {
   const [searched, setSearched] = useState(false);
   // 帖子/用户搜索拉取失败（不能当作「未找到」），文章搜索单独一个错误态
   const [error, setError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("搜索失败，请重试");
+  const [errorIsFeature, setErrorIsFeature] = useState(false);
   const [articlesError, setArticlesError] = useState(false);
+  const [articlesErrorMsg, setArticlesErrorMsg] = useState("文章搜索失败，请重试");
+  const [articlesErrorIsFeature, setArticlesErrorIsFeature] = useState(false);
   // 「both」搜索最近一次成功的页码（帖子/用户共用）；文章请求序号（丢弃迟到响应）
   const searchPageRef = useRef(1);
   const artSeqRef = useRef(0);
@@ -56,12 +61,14 @@ function SearchInner() {
       setPostsMore(!!r.posts_has_more);
       setUsersMore(!!r.users_has_more);
       searchPageRef.current = page;
-    } catch {
+    } catch (err) {
       if (!append) {
         setPosts([]);
         setUsers([]);
         setPostsMore(false);
         setUsersMore(false);
+        setErrorIsFeature(!!featureErrorMessage(err));
+        setErrorMsg(apiErrorMessage(err, "搜索失败，请重试"));
         setError(true);
       }
     } finally {
@@ -83,10 +90,12 @@ function SearchInner() {
       setArticlesError(false);
       setArticles((prev) => (append ? [...prev, ...list] : list));
       setArticlesMore(!!r.has_more);
-    } catch {
+    } catch (err) {
       if (seq === artSeqRef.current && !append) {
         setArticles([]);
         setArticlesMore(false);
+        setArticlesErrorIsFeature(!!featureErrorMessage(err));
+        setArticlesErrorMsg(apiErrorMessage(err, "文章搜索失败，请重试"));
         setArticlesError(true);
       }
     } finally {
@@ -230,9 +239,11 @@ function SearchInner() {
             <button type="button" className={`search-tab ${tab === "articles" ? "active" : ""}`} data-tab="articles" aria-pressed={tab === "articles"} onClick={() => setTab("articles")}>文章</button>
           </div>
 
-          {error && tab !== "articles" && (
-            <ListError text="搜索失败，请重试" onRetry={() => doSearch(urlKw, 1, false)} />
-          )}
+          {error && tab !== "articles" && (errorIsFeature ? (
+            <FeatureUnavailable message={errorMsg} onRetry={() => doSearch(urlKw, 1, false)} />
+          ) : (
+            <ListError text={errorMsg} onRetry={() => doSearch(urlKw, 1, false)} />
+          ))}
 
           {tab === "all" && <h2 className="search-section-title">帖子</h2>}
           <div className="forum-post-list" id="search-post-list" style={{ display: tab === "posts" || tab === "all" ? "flex" : "none" }}>
@@ -252,23 +263,26 @@ function SearchInner() {
             ) : users.length === 0 ? (
               <ListEmpty text="未找到相关用户" />
             ) : (
-              users.map((u) => (
-                <Link className="search-user-item" href={`/users/${u.id}`} key={u.id} style={{ display: "flex" }}>
-                  <div className="search-user-avatar-wrapper">
-                    <UserAvatar
-                      src={u.avatar}
-                      alt={u.name}
-                      imgClassName="search-user-avatar"
-                      fallbackClassName="avatar-fallback search-user-avatar-fallback"
-                      userId={u.id}
-                    />
-                  </div>
-                  <div className="search-user-info">
-                    <div className="search-user-name" title={u.name}>{u.name}</div>
-                    <div className="search-user-time">注册于 未知</div>
-                  </div>
-                </Link>
-              ))
+              users.map((u) => {
+                const intro = u.intro?.trim() ? u.intro.trim() : "暂无简介";
+                return (
+                  <Link className="search-user-item" href={`/users/${u.id}`} key={u.id} style={{ display: "flex" }}>
+                    <div className="search-user-avatar-wrapper">
+                      <UserAvatar
+                        src={u.avatar}
+                        alt={u.name}
+                        imgClassName="search-user-avatar"
+                        fallbackClassName="avatar-fallback search-user-avatar-fallback"
+                        userId={u.id}
+                      />
+                    </div>
+                    <div className="search-user-info">
+                      <div className="search-user-name" title={u.name}>{u.name}</div>
+                      <div className="search-user-intro" title={intro}>{intro}</div>
+                    </div>
+                  </Link>
+                );
+              })
             )}
           </div>
 
@@ -277,7 +291,11 @@ function SearchInner() {
             {urlKw.length < 2 ? (
               <ListEmpty text="文章搜索请至少输入 2 个字符" />
             ) : articlesError ? (
-              <ListError text="文章搜索失败，请重试" onRetry={() => searchArticles(urlKw, 1, false)} />
+              articlesErrorIsFeature ? (
+                <FeatureUnavailable message={articlesErrorMsg} onRetry={() => searchArticles(urlKw, 1, false)} />
+              ) : (
+                <ListError text={articlesErrorMsg} onRetry={() => searchArticles(urlKw, 1, false)} />
+              )
             ) : articlesLoading || articleKw !== urlKw ? (
               <ListLoading />
             ) : articles.length === 0 ? (
@@ -292,7 +310,7 @@ function SearchInner() {
                       {a.guild_name && (
                         <span className="search-article-guild" title={a.guild_name}><i className="fa fa-home" aria-hidden="true"></i> {a.guild_name}</span>
                       )}
-                      {a.created_at && <span className="search-article-time">{timeAgo(a.created_at)}</span>}
+                      {(a.published_at || a.created_at) && <span className="search-article-time">{timeAgo(a.published_at || a.created_at)}</span>}
                     </div>
                   </div>
                 </Link>

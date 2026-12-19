@@ -13,6 +13,7 @@ interface ArticleDetailResp {
     summary?: string;
     content?: string;
     created_at?: string;
+    published_at?: string;
     updated_at?: string;
     author?: { id: string; name: string; avatar?: string } | null;
   };
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     description,
     path: `/article/${encodeURIComponent(id)}`,
     type: "article",
-    publishedTime: article.created_at,
+    publishedTime: article.published_at || article.created_at,
     authors: article.author?.name ? [article.author.name] : undefined,
   });
 }
@@ -61,7 +62,7 @@ export default async function ArticleDetailLayout({ children, params }: { childr
             "@type": "Article",
             headline: article.title,
             url: absoluteUrl(`/article/${article.id}`),
-            datePublished: article.created_at,
+            datePublished: article.published_at || article.created_at,
             dateModified: article.updated_at,
             author: article.author?.name
               ? {

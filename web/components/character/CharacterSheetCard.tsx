@@ -81,7 +81,7 @@ export default function CharacterSheetCard({
               {sheet.alias ? <span className="cs-alias">别称 · {sheet.alias}</span> : null}
               {showOwner && sheet.owner_name ? (
                 <span className="cs-owner">
-                  <i className="fa fa-user-o" aria-hidden="true"></i> {sheet.owner_name} 的设定
+                  <i className="fa fa-user-o" aria-hidden="true"></i> {sheet.owner_name} 的 OC
                 </span>
               ) : null}
             </div>

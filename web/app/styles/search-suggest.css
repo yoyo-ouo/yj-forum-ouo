@@ -257,8 +257,8 @@
 }
 
 /* chip 容器 overflow: hidden，焦点环内缩避免被裁掉 */
-.ss-chip-main:focus-visible,
-.ss-chip-x:focus-visible {
+html.kb-nav .ss-chip-main:focus-visible,
+html.kb-nav .ss-chip-x:focus-visible {
   outline-offset: -2px;
 }
 

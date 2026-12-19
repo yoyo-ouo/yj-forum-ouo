@@ -145,7 +145,7 @@ async function fetchCategoryPage(category: MessageCategory, cursor: string): Pro
  * @param enabled 未登录 / 移动端未进入详情时为 false，避免误标已读
  * @param incoming SSE 新条目（父级累积，hook 内合并去重）
  * @param onRead 某分类已读成功后的回调（清侧栏徽标）
- * @param refreshToken 轮询 / 手动刷新计数
+ * @param refreshToken 静默刷新计数（15s 降级轮询用；保留旧列表合并）
  */
 export function useMessageFeed(
   type: MessageType,
@@ -193,20 +193,43 @@ export function useMessageFeed(
       });
   }, []);
 
+  /**
+   * 拉取第一页。
+   * @param silent true 时保留旧列表（轮询/SSE 降级）；false 时显示加载态
+   * @param hard true 时先清空列表与游标（手动刷新按钮），展示加载骨架后重新拉取首屏
+   */
   const loadFirst = useCallback(
-    async (silent = false) => {
+    async (silent = false, hard = false) => {
       if (!enabled || type === "chat") return;
       const seq = ++seqRef.current;
+      if (hard) {
+        // 硬刷新：清空列表、重置游标/更多/错误，立即回到加载骨架
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        cursorsRef.current = { ...EMPTY_CURSORS };
+        moreRef.current = { ...EMPTY_MORE };
+        setItems([]);
+        setHasMore(false);
+        setError("");
+      }
       if (!silent) {
         setLoading(true);
         setError("");
       }
 
       const categories = categoriesOfType(type);
-      const results =
-        type === "all"
-          ? await fetchAllPage({ ...EMPTY_CURSORS })
-          : await Promise.all(categories.map((c) => fetchCategoryPage(c, "")));
+      let results: CategoryPage[];
+      try {
+        results =
+          type === "all"
+            ? await fetchAllPage({ ...EMPTY_CURSORS })
+            : await Promise.all(categories.map((c) => fetchCategoryPage(c, "")));
+      } catch (err) {
+        if (seq !== seqRef.current) return;
+        setError(errorText(err));
+        setLoading(false);
+        return;
+      }
       if (seq !== seqRef.current) return;
 
       const okResults = results.filter((r) => !r.error);
@@ -310,11 +333,17 @@ export function useMessageFeed(
     return () => window.clearTimeout(t);
   }, [incoming, enabled, type, markCategoryRead]);
 
+  /** 软刷新（重试）：保留现有列表，仅重新拉取首屏并展示 loading */
   const refresh = useCallback(() => {
     void loadFirst();
   }, [loadFirst]);
 
+  /** 硬刷新（手动刷新按钮）：清空列表 + loading 骨架 + 重置游标后重新拉首屏 */
+  const refreshHard = useCallback(async () => {
+    await loadFirst(false, true);
+  }, [loadFirst]);
+
   // 切换类型后、首屏请求返回前也显示加载态（避免先闪一下空态）
   const effectiveLoading = loading || (enabled && type !== "chat" && loadedType !== type);
-  return { items, loading: effectiveLoading, loadingMore, error, hasMore, refresh, loadMore };
+  return { items, loading: effectiveLoading, loadingMore, error, hasMore, refresh, refreshHard, loadMore };
 }

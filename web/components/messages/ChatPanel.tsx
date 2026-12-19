@@ -4,7 +4,8 @@
 // - 左右气泡：user 在右、admin 在左；admin 展示绑定账号头像/名称 + 「管理团队」tag
 // - 富文本统一 RichContent 渲染；输入复用 CommentEditor（scene=chat_message，2000 字上限）
 // - 发送 2 秒限流提示；进入/新消息时 POST /messages/chat/read
-// - SSE 新消息与轮询刷新均按 id 去重合并
+// - SSE 新消息与轮询刷新均按 id 去重合并；手动刷新（硬刷新）清空列表后重拉首屏
+// - 发送前走合规确认（useComplianceConfirm，链接/图片弹窗）
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import CommentEditor from "@/components/editor/CommentEditor";
@@ -15,6 +16,7 @@ import { ApiException, type User } from "@/lib/api";
 import { messagesApi, type ChatMessage } from "@/lib/api/messages";
 import { timeAgo } from "@/lib/constants";
 import { useStore } from "@/lib/store";
+import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { mergeChatMessages } from "./types";
 
 /** 聊天单页条数（服务端上限 50）。 */
@@ -73,19 +75,26 @@ export default function ChatPanel({
   visible,
   liveMessages,
   refreshToken,
+  hardRefreshToken = 0,
+  onHardRefreshDone,
   onRead,
 }: {
   /** 当前详情是否可见（移动端返回类型列表后为 false） */
   visible: boolean;
   /** SSE 收到的聊天消息（父级累积，组件内去重） */
   liveMessages: ChatMessage[];
-  /** 轮询 / 手动刷新计数 */
+  /** 静默刷新计数（15s 降级轮询，合并新消息不闪烁） */
   refreshToken: number;
+  /** 硬刷新计数（手动刷新按钮：清空列表 + loading + 重拉首屏） */
+  hardRefreshToken?: number;
+  /** 硬刷新请求结束（成功/失败）回调：父级用于复位刷新按钮 */
+  onHardRefreshDone?: () => void;
   /** 已读成功：清侧栏「管理团队」徽标 */
   onRead: () => void;
 }) {
   const { user: me } = useStore();
   const { toast } = useToast();
+  const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
   const [items, setItems] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -105,8 +114,10 @@ export default function ChatPanel({
   const lastSentRef = useRef(0);
   const lastReadRef = useRef(0);
   const lastRefreshRef = useRef(refreshToken);
+  const lastHardRefreshRef = useRef(hardRefreshToken);
   const visibleRef = useRef(visible);
   const onReadRef = useRef(onRead);
+  const onHardRefreshDoneRef = useRef(onHardRefreshDone);
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -115,6 +126,10 @@ export default function ChatPanel({
   useEffect(() => {
     onReadRef.current = onRead;
   }, [onRead]);
+
+  useEffect(() => {
+    onHardRefreshDoneRef.current = onHardRefreshDone;
+  }, [onHardRefreshDone]);
 
   /** 标记会话已读到最新消息 id（仅前进；可见时才发） */
   const markRead = useCallback((list: ChatMessage[]) => {
@@ -131,8 +146,19 @@ export default function ChatPanel({
   }, []);
 
   const loadFirst = useCallback(
-    async (silent: boolean) => {
+    async (silent: boolean, hard = false) => {
       const seq = ++seqRef.current;
+      if (hard) {
+        // 硬刷新（手动刷新）：清空列表与游标，展示骨架后重新拉首屏
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        loadedRef.current = false;
+        cursorRef.current = "";
+        hasMoreRef.current = false;
+        setHasMore(false);
+        setItems([]);
+        setError("");
+      }
       if (!silent) {
         setLoading(true);
         setError("");
@@ -148,7 +174,7 @@ export default function ChatPanel({
           loadedRef.current = true;
           setItems(page);
         } else {
-          // 轮询/手动刷新：只合并新消息，保留已加载的更早分页游标
+          // 轮询/静默刷新：只合并新消息，保留已加载的更早分页游标
           setItems((prev) => mergeChatMessages(prev, page));
         }
         setError("");
@@ -169,12 +195,20 @@ export default function ChatPanel({
     return () => window.clearTimeout(t);
   }, [loadFirst]);
 
-  // 轮询 / 手动刷新（跳过挂载时的初始值）
+  // 轮询 / 静默刷新（跳过挂载时的初始值；保留已加载消息与游标）
   useEffect(() => {
     if (refreshToken === lastRefreshRef.current) return;
     lastRefreshRef.current = refreshToken;
     void loadFirst(true);
   }, [refreshToken, loadFirst]);
+
+  // 手动刷新（硬刷新信号）：清空消息 + loading + 重拉首屏，结束后回调复位按钮
+  useEffect(() => {
+    if (hardRefreshToken === lastHardRefreshRef.current) return;
+    lastHardRefreshRef.current = hardRefreshToken;
+    stickRef.current = true;
+    void loadFirst(false, true).finally(() => onHardRefreshDoneRef.current?.());
+  }, [hardRefreshToken, loadFirst]);
 
   // SSE 新消息：合并去重 + 可见时标已读
   useEffect(() => {
@@ -233,6 +267,8 @@ export default function ChatPanel({
     sendingRef.current = true;
     setSending(true);
     try {
+      // 合规确认（含链接/图片时弹窗）：用户点「再想想」则中止发送
+      if (!(await confirmCompliance(html))) return;
       const r = await messagesApi.sendChat(html);
       lastSentRef.current = Date.now();
       const optimistic: ChatMessage = {
@@ -262,7 +298,7 @@ export default function ChatPanel({
       sendingRef.current = false;
       setSending(false);
     }
-  }, [draft, me, toast]);
+  }, [confirmCompliance, draft, me, toast]);
 
   const retry = () => {
     loadedRef.current = false;
@@ -332,6 +368,7 @@ export default function ChatPanel({
           <i className="fa fa-clock-o" aria-hidden="true"></i> 发送间隔 2 秒 · 支持图片与表情
         </div>
       </div>
+      {complianceModal}
     </div>
   );
 }

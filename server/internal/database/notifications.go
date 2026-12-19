@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -94,6 +95,161 @@ func (d *DB) CreateNotification(ctx context.Context, in NotificationInput) (int6
 		return e
 	})
 	return id, created, err
+}
+
+// NotificationStreamItem 通知 SSE 事件条目（字段与前端 StreamNotificationItem 对齐）。
+type NotificationStreamItem struct {
+	ID             int64  `json:"id"`
+	Type           string `json:"type"`
+	ActorID        string `json:"actor_id,omitempty"`
+	ActorName      string `json:"actor_name,omitempty"`
+	ActorAvatar    string `json:"actor_avatar,omitempty"`
+	TargetType     string `json:"target_type,omitempty"`
+	TargetID       string `json:"target_id,omitempty"`
+	PostID         string `json:"post_id,omitempty"`
+	PostTitle      string `json:"post_title,omitempty"`
+	CommentID      string `json:"comment_id,omitempty"`
+	CommentExcerpt string `json:"comment_excerpt,omitempty"`
+	WorldMessageID string `json:"world_message_id,omitempty"`
+	Excerpt        string `json:"excerpt,omitempty"`
+	ParentID       string `json:"parent_id,omitempty"`
+	Kind           string `json:"kind,omitempty"`
+	CharacterName  string `json:"character_name,omitempty"`
+	Title          string `json:"title,omitempty"`
+	BodyHTML       string `json:"body_html,omitempty"`
+	Link           string `json:"link,omitempty"`
+	CreatedAt      string `json:"created_at"`
+}
+
+// LatestNotificationID 某用户当前最大通知 id（SSE 轮询兜底起点）。
+func (d *DB) LatestNotificationID(ctx context.Context, userID string) (int64, error) {
+	var id int64
+	err := d.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM notifications WHERE user_id = $1`, userID).Scan(&id)
+	return id, err
+}
+
+// ListNotificationsAfter 增量读取 id > afterID 的通知并映射为 SSE 事件条目（按 id 升序）。
+// 用于管理端直接写库后的 SSE 轮询兜底（本地进程无法感知跨进程通知写入）。
+func (d *DB) ListNotificationsAfter(ctx context.Context, userID string, afterID int64, limit int) ([]NotificationStreamItem, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	rows, err := d.Query(ctx, `SELECT n.id, n.type, COALESCE(n.actor_id, ''), COALESCE(u.name, ''), COALESCE(u.avatar, ''),
+			COALESCE(n.target_type, ''), COALESCE(n.target_id, ''),
+			COALESCE(n.context_post_id, ''), COALESCE(n.context_comment_id, ''),
+			COALESCE(n.payload, '{}'::jsonb), n.created_at
+		FROM notifications n
+		LEFT JOIN users u ON u.id = n.actor_id
+		WHERE n.user_id = $1 AND n.id > $2
+		ORDER BY n.id ASC
+		LIMIT $3`, userID, afterID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]NotificationStreamItem, 0, limit)
+	for rows.Next() {
+		var (
+			item       NotificationStreamItem
+			payloadRaw []byte
+			createdAt  time.Time
+		)
+		if err := rows.Scan(&item.ID, &item.Type, &item.ActorID, &item.ActorName, &item.ActorAvatar,
+			&item.TargetType, &item.TargetID, &item.PostID, &item.CommentID, &payloadRaw, &createdAt); err != nil {
+			return nil, err
+		}
+		payload := map[string]any{}
+		if len(payloadRaw) > 0 {
+			_ = json.Unmarshal(payloadRaw, &payload)
+		}
+		buildNotificationStreamItem(&item, payload)
+		item.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+// notificationPayloadString 将 payload 中的任意值转为字符串（数字去掉无意义小数）。
+func notificationPayloadString(payload map[string]any, key string) string {
+	v, ok := payload[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch t := v.(type) {
+	case string:
+		return t
+	case float64:
+		if t == math.Trunc(t) {
+			return strconv.FormatInt(int64(t), 10)
+		}
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	case bool:
+		if t {
+			return "true"
+		}
+		return ""
+	default:
+		if b, err := json.Marshal(t); err == nil {
+			return string(b)
+		}
+		return ""
+	}
+}
+
+// buildNotificationStreamItem 按通知类型把 payload 字段映射到 SSE 条目（与各处推送的字段口径对齐）。
+func buildNotificationStreamItem(item *NotificationStreamItem, payload map[string]any) {
+	if item.ActorName == "" {
+		item.ActorName = notificationPayloadString(payload, "actor_name")
+	}
+	switch item.Type {
+	case NotificationMention:
+		kind := notificationPayloadString(payload, "kind")
+		if kind == "" {
+			kind = item.TargetType
+		}
+		item.Kind = kind
+		item.Excerpt = notificationPayloadString(payload, "excerpt")
+		item.PostTitle = notificationPayloadString(payload, "post_title")
+		if item.PostID == "" {
+			item.PostID = notificationPayloadString(payload, "post_id")
+		}
+		if item.CommentID == "" {
+			item.CommentID = notificationPayloadString(payload, "comment_id")
+		}
+		switch kind {
+		case "world", "world_reply":
+			wid := notificationPayloadString(payload, "world_message_id")
+			if wid == "" {
+				wid = item.TargetID
+			}
+			item.WorldMessageID = wid
+			if kind == "world_reply" {
+				item.ParentID = notificationPayloadString(payload, "parent_id")
+			}
+		case "comment":
+			if item.CommentID == "" && item.TargetID != "" && (item.TargetType == "" || item.TargetType == "comment") {
+				item.CommentID = item.TargetID
+			}
+		}
+	case NotificationSystem:
+		item.Title = notificationPayloadString(payload, "title")
+		item.BodyHTML = notificationPayloadString(payload, "body_html")
+		item.Link = notificationPayloadString(payload, "link")
+	default:
+		item.PostTitle = notificationPayloadString(payload, "post_title")
+		item.Excerpt = notificationPayloadString(payload, "excerpt")
+		item.CommentExcerpt = notificationPayloadString(payload, "comment_excerpt")
+		item.CharacterName = notificationPayloadString(payload, "character_name")
+		item.ParentID = notificationPayloadString(payload, "parent_id")
+		if item.CommentExcerpt == "" && item.Excerpt != "" &&
+			(item.Type == NotificationCommentLike || item.Type == NotificationCharacterLike) {
+			item.CommentExcerpt = item.Excerpt
+		}
+		if item.CommentID == "" && item.TargetID != "" &&
+			(item.Type == NotificationPostComment || item.Type == NotificationCommentReply || item.Type == NotificationCommentLike) {
+			item.CommentID = item.TargetID
+		}
+	}
 }
 
 // UnreadCounts 消息中心未读数。只统计各类 last_read_at 之后产生的消息。
@@ -345,10 +501,13 @@ func (d *DB) ListSystemFiltered(ctx context.Context, userID, cursor string, limi
 }
 
 // CountMentionsSince 统计某 actor 在指定时间之后产生的提及通知数（风控用）。
+// 世界频道回复通知（payload.kind='world_reply'）与真正的 @ 提及共用 type='mention'，
+// 但不计入 @ 提及频控，避免频繁回复把 @ 提及额度耗尽。
 func (d *DB) CountMentionsSince(ctx context.Context, actorID string, since time.Time) (int, error) {
 	var n int
 	err := d.QueryRow(ctx, `SELECT COUNT(*) FROM notifications
-		WHERE actor_id = $1 AND type = 'mention' AND created_at > $2`, actorID, since).Scan(&n)
+		WHERE actor_id = $1 AND type = 'mention' AND created_at > $2
+			AND COALESCE(payload->>'kind', '') <> 'world_reply'`, actorID, since).Scan(&n)
 	return n, err
 }
 
@@ -358,7 +517,7 @@ type MentionMessage struct {
 	ActorID        string    `json:"actor_id"`
 	ActorName      string    `json:"actor_name"`
 	ActorAvatar    string    `json:"actor_avatar"`
-	Kind           string    `json:"kind"` // comment | world
+	Kind           string    `json:"kind"` // comment | world | world_reply
 	TargetType     string    `json:"target_type"`
 	TargetID       string    `json:"target_id"`
 	PostID         string    `json:"post_id"`
@@ -390,6 +549,7 @@ func (d *DB) ListMentionMessages(ctx context.Context, userID, cursor string, lim
 	rows, err := d.Query(ctx, `SELECT n.id, n.actor_id, COALESCE(u.name, ''), COALESCE(u.avatar, ''),
 			COALESCE(n.payload->>'kind', n.target_type), n.target_type, n.target_id,
 			n.context_post_id, COALESCE(n.payload->>'post_title', ''), n.context_comment_id,
+			COALESCE(n.payload->>'world_message_id', ''),
 			COALESCE(n.payload->>'excerpt', ''), n.created_at
 		FROM notifications n
 		LEFT JOIN users u ON u.id = n.actor_id
@@ -403,13 +563,21 @@ func (d *DB) ListMentionMessages(ctx context.Context, userID, cursor string, lim
 	defer rows.Close()
 	items := []MentionMessage{}
 	for rows.Next() {
-		var m MentionMessage
+		var (
+			m              MentionMessage
+			payloadWorldID string
+		)
 		if err := rows.Scan(&m.ID, &m.ActorID, &m.ActorName, &m.ActorAvatar, &m.Kind, &m.TargetType,
-			&m.TargetID, &m.PostID, &m.PostTitle, &m.CommentID, &m.Excerpt, &m.CreatedAt); err != nil {
+			&m.TargetID, &m.PostID, &m.PostTitle, &m.CommentID, &payloadWorldID, &m.Excerpt, &m.CreatedAt); err != nil {
 			return nil, false, "", err
 		}
-		if m.Kind == "world" {
-			m.WorldMessageID = m.TargetID
+		// 世界频道 @ 提及（kind=world）与回复通知（kind=world_reply）都在「提及」分类返回，
+		// 并给出 world_message_id（优先取 payload，历史数据回退 target_id）。
+		if m.Kind == "world" || m.Kind == "world_reply" {
+			m.WorldMessageID = payloadWorldID
+			if m.WorldMessageID == "" {
+				m.WorldMessageID = m.TargetID
+			}
 		}
 		if m.CommentID == "" && m.Kind == "comment" {
 			m.CommentID = m.TargetID

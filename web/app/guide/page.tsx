@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import RichContent from "@/components/ui/RichContent";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
-import { guideApi, GuideNodeDetail, GuideNodeItem } from "@/lib/api";
+import { apiErrorMessage, guideApi, GuideNodeDetail, GuideNodeItem } from "@/lib/api";
 import { formatTime } from "@/lib/constants";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 
@@ -31,11 +31,13 @@ export default function GuidePage() {
   const [nodes, setNodes] = useState<GuideNodeItem[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
   const [treeError, setTreeError] = useState(false);
+  const [treeErrorText, setTreeErrorText] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
   const [doc, setDoc] = useState<GuideNodeDetail | null>(null);
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState(false);
+  const [docErrorText, setDocErrorText] = useState("");
   const [mobileTreeOpen, setMobileTreeOpen] = useState(false);
   // 移动端抽屉展开时锁定背景滚动
   useEffect(() => {
@@ -83,14 +85,16 @@ export default function GuidePage() {
     setActiveId(id);
     setDocLoading(true);
     setDocError(false);
+    setDocErrorText("");
     try {
       const r = await guideApi.getDoc(id);
       if (seq !== docSeqRef.current) return;
       setDoc(r.data.node);
-    } catch {
+    } catch (e) {
       if (seq !== docSeqRef.current) return;
       setDoc(null);
       setDocError(true);
+      setDocErrorText(apiErrorMessage(e, "指南内容加载失败，请重试"));
     } finally {
       if (seq === docSeqRef.current) setDocLoading(false);
     }
@@ -100,6 +104,7 @@ export default function GuidePage() {
     const seq = ++treeSeqRef.current;
     setTreeLoading(true);
     setTreeError(false);
+    setTreeErrorText("");
     try {
       const r = await guideApi.getTree();
       if (seq !== treeSeqRef.current) return;
@@ -110,10 +115,11 @@ export default function GuidePage() {
       // 默认选中第一篇文档（无文档时展示空态）
       const firstDoc = list.find((n) => n.kind === "doc");
       if (firstDoc) void openDoc(firstDoc.id);
-    } catch {
+    } catch (e) {
       if (seq !== treeSeqRef.current) return;
       setNodes([]);
       setTreeError(true);
+      setTreeErrorText(apiErrorMessage(e, "指南目录加载失败，请重试"));
     } finally {
       if (seq === treeSeqRef.current) setTreeLoading(false);
     }
@@ -227,7 +233,7 @@ export default function GuidePage() {
           ) : treeError ? (
             <div className="guide-error" role="alert">
               <p className="guide-error-text">
-                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 指南目录加载失败，请重试
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {treeErrorText || "指南目录加载失败，请重试"}
               </p>
               <button type="button" className="guide-retry-btn" onClick={() => void loadTree()}>
                 重试
@@ -246,7 +252,7 @@ export default function GuidePage() {
           ) : docError ? (
             <div className="guide-error" role="alert">
               <p className="guide-error-text">
-                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 指南内容加载失败，请重试
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {docErrorText || "指南内容加载失败，请重试"}
               </p>
               <button type="button" className="guide-retry-btn" onClick={() => { if (activeId) void openDoc(activeId); }}>
                 重试

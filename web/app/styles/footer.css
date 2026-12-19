@@ -143,6 +143,6 @@
 }
 
 /* 页脚深色底上的键盘焦点环：用页脚浅色文字色，保证可见 */
-#footer :focus-visible {
+html.kb-nav #footer :focus-visible {
     outline-color: var(--color-text-light);
 }

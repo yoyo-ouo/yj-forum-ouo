@@ -5,21 +5,23 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GlobalLoading from "@/components/GlobalLoading";
 import RichTextEditor from "@/components/editor/RichTextEditor";
+import TagInput from "@/components/editor/TagInput";
 import SchedulePicker from "@/components/post/SchedulePicker";
 import { useToast } from "@/components/Toast";
 import BackButton from "@/components/ui/BackButton";
 import {
-  postApi,
   postDraftApi,
   userApi,
   guildApi,
   ApiException,
+  apiErrorMessage,
   GuildMembership,
   PostDraft,
   PostDraftPayload,
 } from "@/lib/api";
 import { POST_CATEGORIES, contrastText, themeColor, themeInk, themeTint } from "@/lib/constants";
 import { useStore } from "@/lib/store";
+import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { useDraftAutosave, type DraftSaveState } from "@/lib/use-draft-autosave";
 
 const COMPLIANCE = [
@@ -48,6 +50,11 @@ function toLocalInput(d: Date): string {
 /** 定时发布时间约束：最早当前时间 +5 分钟，最晚 +1 年 */
 const SCHEDULE_MIN_AHEAD_MS = 5 * 60 * 1000;
 const SCHEDULE_MAX_AHEAD_MS = 365 * 24 * 60 * 60 * 1000;
+
+/** 是否超过最晚定时发布时间（+1 年）；放在组件外，避免渲染期纯度规则误报读当前时间 */
+function isBeyondScheduleMax(t: number): boolean {
+  return t > Date.now() + SCHEDULE_MAX_AHEAD_MS;
+}
 
 /** 向上取整到下一整分钟（含秒/毫秒时进位）：分钟粒度下保证 min 提交时依旧有效 */
 function ceilToMinute(t: number): Date {
@@ -277,6 +284,7 @@ function PostCreateEditor({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
   // 旧草稿没有 token 时生成一个；首次保存会写回服务端，刷新后继续复用
   const [publishToken] = useState(() => initialDraft?.publish_token || makePublishToken());
 
@@ -296,6 +304,8 @@ function PostCreateEditor({
 
   const [title, setTitle] = useState(initialDraft?.title || "");
   const [content, setContent] = useState(initialDraft?.content || "");
+  // 标签（不含 #；最多 20 个），草稿读取时恢复
+  const [tags, setTags] = useState<string[]>(() => (Array.isArray(initialDraft?.tags) ? initialDraft.tags : []));
   const [pubCat, setPubCat] = useState(PUBLIC_CATEGORY_KEYS.has(initialCategory) ? initialCategory : POST_CATEGORIES[0].key);
   const [guildCat, setGuildCat] = useState(initialCategory);
   const [guildCats, setGuildCats] = useState<string[]>([]);
@@ -336,6 +346,7 @@ function PostCreateEditor({
         content,
         category,
         publish_token: publishToken,
+        tags,
         ...(guildUuid ? { guild_uuid: guildUuid } : {}),
         ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
       };
@@ -445,15 +456,36 @@ function PostCreateEditor({
       if (value !== publishAt) setPublishAt(value);
       const t = new Date(value).getTime();
       if (!Number.isFinite(t)) return setErr("定时发布时间无效");
-      if (t > Date.now() + SCHEDULE_MAX_AHEAD_MS) return setErr("定时发布时间不能超过 1 年");
+      if (isBeyondScheduleMax(t)) return setErr("定时发布时间不能超过 1 年");
       publishedAt = new Date(t).toISOString();
     }
     publishingRef.current = true;
     setBusy(true);
     setErr("");
+    let published = false;
     try {
-      // 先把在途/待发的自动保存落地，避免发布后又被旧草稿覆盖（发布本身也带全量内容）
-      await autosave.waitForIdle();
+      // 1) 暂停自动保存（定时/离开 flush），并把最新内容强制落盘、拿到有效草稿 id
+      //    （旧流程在这里只看在途状态 + getDraftId，刚输入就发布时会拿不到 id 而走新建）
+      autosave.pause();
+      const id = await autosave.flushNow();
+      if (!id) {
+        if (autosave.getLastErrorStatus() === 404) {
+          // 草稿已在别处删除：保持暂停，不新建草稿/帖子，等待用户刷新查看
+          setErr("草稿不存在，可能已在其他页面发布或删除，请刷新页面查看");
+        } else {
+          autosave.resume();
+          setErr("草稿保存失败，请稍后重试");
+        }
+        return;
+      }
+      // 2) 合规确认：含链接/图片/媒体时弹窗，用户选「再想想」则回到编辑
+      const ok = await confirmCompliance(content);
+      if (!ok) {
+        autosave.resume();
+        focusEditorLater();
+        return;
+      }
+      // 3) 只走草稿发布（不做 postApi.create 兜底：草稿 404 不新建帖子/草稿）
       const categoryValue = target === "guild" ? guildCat : pubCat;
       const guildUuid = target === "guild" && guild ? guild.uuid : undefined;
       const publishPayload: PostDraftPayload = {
@@ -461,39 +493,40 @@ function PostCreateEditor({
         content,
         category: categoryValue,
         publish_token: publishToken,
+        tags,
         ...(guildUuid ? { guild_uuid: guildUuid } : {}),
         ...(publishedAt ? { scheduled_at: publishedAt } : {}),
       };
-      const currentDraftId = autosave.getDraftId();
-      if (currentDraftId) {
-        try {
-          const r = await postDraftApi.publish(currentDraftId, publishPayload);
-          autosave.suppress();
-          router.push(`/post/${r.id}`);
+      try {
+        const r = await postDraftApi.publish(id, publishPayload);
+        published = true;
+        autosave.markPublished();
+        router.push(`/post/${r.id}`);
+        // 成功后保持 busy（finally 不解除）直到路由跳转完成，避免跳转前再次点击
+      } catch (e) {
+        if (e instanceof ApiException && e.status === 404) {
+          // 草稿不存在：不 resume（否则会触发自动另存新草稿）/不新建帖子
+          setErr("草稿不存在，可能已在其他页面发布或删除，请刷新页面查看");
           return;
-        } catch (e) {
-          // 草稿已被其他端删除：内容还在本地，直接按新帖发布，避免用户白写
-          if (!(e instanceof ApiException) || e.status !== 404) throw e;
         }
+        throw e;
       }
-      // 草稿已被别处删除：清理可能在恢复过程中新建的空壳草稿，再按新帖发布
-      const recoveredDraftId = autosave.getDraftId();
-      const r = await postApi.create(title.trim(), content, categoryValue, guildUuid, publishedAt);
-      autosave.suppress();
-      if (recoveredDraftId) {
-        try {
-          await postDraftApi.remove(recoveredDraftId);
-        } catch {
-          /* 旧 id 已删/新草稿已不存在都无需处理 */
-        }
-      }
-      router.push(`/post/${r.id}`);
     } catch (e) {
-      setErr(e instanceof ApiException ? e.message : "发布失败");
+      autosave.resume();
+      setErr(apiErrorMessage(e, "发布失败"));
     } finally {
-      publishingRef.current = false;
-      setBusy(false);
+      if (!published) {
+        publishingRef.current = false;
+        setBusy(false);
+      }
     }
+  };
+
+  /** 「再想想」后焦点回编辑器（等待弹窗卸载与焦点归还后再聚焦） */
+  const focusEditorLater = () => {
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>(".post-create-form .rich-editor-body")?.focus();
+    }, 0);
   };
 
   /** 取消：尽量把内容存成草稿再离开；保存失败时留在页面提示重试 */
@@ -693,6 +726,23 @@ function PostCreateEditor({
             />
           </div>
 
+          {/* 标签（标题下方独立输入区，不写进正文） */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="post-tags-input">
+              标签<span className="post-tag-hint">（选填，最多 20 个；用于搜索与列表展示）</span>
+            </label>
+            <TagInput
+              id="post-tags-input"
+              value={tags}
+              onChange={(next) => {
+                setTags(next);
+                autosave.markDirty();
+              }}
+              max={20}
+              placeholder="输入标签后按回车添加，可搜索已有标签…"
+            />
+          </div>
+
           <div className="form-group">
             <span className="form-label" id="post-content-label">帖子内容</span>
             <RichTextEditor
@@ -777,6 +827,8 @@ function PostCreateEditor({
           </div>
         </div>
       </div>
+      {/* 内容合规确认弹窗（含链接/图片/媒体时发布前弹出） */}
+      {complianceModal}
     </>
   );
 }

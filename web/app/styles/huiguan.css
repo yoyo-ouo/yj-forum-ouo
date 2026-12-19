@@ -1357,12 +1357,10 @@
 .guild-apply-textarea:focus {
     border-color: var(--color-primary-border);
     background: var(--color-bg-card);
-    /* 品牌色低透明度聚焦环（不用白色/近白色 ring） */
-    box-shadow: 0 0 0 3px var(--color-bg-item-active);
 }
 
 /* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
-.guild-apply-textarea:focus-visible {
+html.kb-nav .guild-apply-textarea:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

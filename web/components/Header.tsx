@@ -10,7 +10,6 @@ import { apiUrl } from "@/lib/api-base";
 import { getSiteConfig } from "@/lib/site-config";
 import { fetchDailyQuote, QUOTE_CHANCE } from "@/lib/daily-quote";
 import { useToast } from "./Toast";
-import Modal from "./ui/Modal";
 import { UserAvatar } from "./ui/UserAvatar";
 import ConsoleModal, { type MessageUnread } from "./ConsoleModal";
 import { WorldChannelLauncher } from "./world/WorldChannelLauncher";
@@ -42,7 +41,6 @@ export default function Header() {
   const [openMenu, setOpenMenu] = useState<"" | "user">("");
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showSearchLayer, setShowSearchLayer] = useState(false);
-  const [showDonate, setShowDonate] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [showWorld, setShowWorld] = useState(false);
   // 首次打开后才挂载世界频道窗口（首次点击前不下载它的 chunk）
@@ -473,7 +471,6 @@ export default function Header() {
             <Link className="mobile-menu-item" href="/guide" onClick={() => setShowMobileMenu(false)}><i className="fa fa-map-o" aria-hidden="true"></i> 论坛指南</Link>
             <Link className="mobile-menu-item" href="/feedback" onClick={() => setShowMobileMenu(false)}><i className="fa fa-comments-o" aria-hidden="true"></i> 反馈中心</Link>
             <button className="mobile-menu-item" type="button" onClick={() => { setShowMobileMenu(false); router.push("/feedback/submit"); }}><i className="fa fa-bug" aria-hidden="true"></i> 提交反馈</button>
-            <button className="mobile-menu-item" type="button" onClick={() => { setShowDonate(true); setShowMobileMenu(false); }}><i className="fa fa-heart" aria-hidden="true"></i> 赞赏</button>
             <button className="mobile-menu-item" type="button" onClick={showEasterEgg}><i className="fa fa-gift" aria-hidden="true"></i> 彩蛋</button>
             <div className="mobile-menu-divider"></div>
             {/* 外观 */}
@@ -566,21 +563,10 @@ export default function Header() {
       <ConsoleModal
         open={showConsole}
         onClose={() => setShowConsole(false)}
-        onDonate={() => setShowDonate(true)}
         onEasterEgg={showEasterEgg}
         onOpenWorld={openWorld}
         unread={unread}
       />
-
-      {/* 赞赏弹窗 */}
-      <Modal open={showDonate} onClose={() => setShowDonate(false)} labelledBy="header-donate-title">
-        <h3 id="header-donate-title" className="donate-title"><i className="fa fa-heart" aria-hidden="true"></i> 赞赏支持</h3>
-        <p className="donate-subtitle">个人自发投喂，不为项目收益</p>
-        <div className="donate-qr-wrap">
-          <img src="/assets/img/help.png" alt="赞赏码" />
-        </div>
-        <p className="donate-tip">你的支持是我持续创作的动力 ❤️</p>
-      </Modal>
     </>
   );
 }

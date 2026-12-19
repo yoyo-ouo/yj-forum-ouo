@@ -389,3 +389,80 @@
     }
 }
 
+
+/* ===== 内容合规确认弹窗（ContentComplianceModal） ===== */
+.compliance-modal {
+    padding: 4px 4px 2px;
+}
+
+.compliance-modal-title {
+    margin: 0 0 10px;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    text-align: left;
+}
+
+.compliance-modal-line {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--color-text-secondary);
+    text-align: left;
+}
+
+.compliance-modal-agreement {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--color-primary-border);
+    border-radius: 0 8px 8px 0;
+    background: var(--color-bg-item);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.8;
+    text-align: left;
+}
+
+.compliance-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.compliance-modal-btn {
+    min-height: 40px;
+    padding: 0 18px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.compliance-modal-btn.is-cancel {
+    border: 1px solid var(--color-border-primary);
+    background: var(--color-bg-icon);
+    color: var(--color-text-secondary);
+}
+
+.compliance-modal-btn.is-cancel:hover {
+    background: var(--color-bg-item-hover);
+}
+
+.compliance-modal-btn.is-confirm {
+    border: none;
+    background: var(--color-primary);
+    color: #fff;
+}
+
+.compliance-modal-btn.is-confirm:hover {
+    opacity: 0.9;
+}
+
+/* 发帖页标签字段提示（标题下方独立输入区） */
+.post-tag-hint {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-text-tertiary);
+}

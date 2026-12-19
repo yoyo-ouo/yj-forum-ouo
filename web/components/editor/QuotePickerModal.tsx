@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
-  ApiException,
+  apiErrorMessage,
   ArticleSearchItem,
   EmbedKind,
   PickerDefaults,
@@ -25,7 +25,7 @@ const TABS: { key: EmbedKind; label: string }[] = [
   { key: "user", label: "用户" },
   { key: "post", label: "帖子" },
   { key: "article", label: "文章" },
-  { key: "character", label: "设定" },
+  { key: "character", label: "OC" },
 ];
 
 const PAGE_SIZE = 10;
@@ -79,7 +79,7 @@ export default function QuotePickerModal({
         setArticles((prev) => (append ? [...prev, ...(r.articles || [])] : r.articles || []));
         setHasMore(!!r.has_more);
       } else {
-        // 设定：空关键词返回最新公开设定（不要求输入）
+        // OC：空关键词返回最新公开 OC（不要求输入）
         const r = await characterApi.search(kw, pageNo, PAGE_SIZE);
         if (reqRef.current !== reqId) return;
         setCharacters((prev) => (append ? [...prev, ...(r.items || [])] : r.items || []));
@@ -88,7 +88,7 @@ export default function QuotePickerModal({
       pageRef.current = pageNo;
     } catch (e) {
       if (reqRef.current !== reqId) return;
-      setErr(e instanceof ApiException ? e.message : "搜索失败，请稍后再试");
+      setErr(apiErrorMessage(e, "搜索失败，请稍后再试"));
       if (!append) {
         setUsers([]);
         setPosts([]);
@@ -104,7 +104,7 @@ export default function QuotePickerModal({
     }
   }, []);
 
-  // 关键词最小长度：用户/帖子 1，文章 2，设定 0（空关键词直接出最新）
+  // 关键词最小长度：用户/帖子 1，文章 2，OC 0（空关键词直接出最新）
   const minChars = tab === "article" ? 2 : tab === "character" ? 0 : 1;
 
   // 关键词/页签变化：防抖搜索（k<minChars 时不发请求，结果区仅展示提示文案；
@@ -157,7 +157,7 @@ export default function QuotePickerModal({
           : characters.length;
   const emptyText = tooShort
     ? `输入至少 ${minChars} 个字符开始搜索`
-    : err || `没有找到相关${TABS.find((t) => t.key === tab)?.label || "内容"}`;
+    : err || `没有找到相关${tab === "character" ? " OC" : TABS.find((t) => t.key === tab)?.label || "内容"}`;
   // 默认组仅在：帖子 Tab + 未输入关键词 + 有数据时接管结果区（无数据/未登录保留原空态）
   const hasDefaults =
     tab === "post" &&
@@ -178,7 +178,7 @@ export default function QuotePickerModal({
             <i className="fa fa-tag" aria-hidden="true"></i> {categoryLabel(p.category)}
           </span>
           <span>
-            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(p.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(p.published_at || p.created_at)}
           </span>
         </p>
       </div>
@@ -213,7 +213,7 @@ export default function QuotePickerModal({
             onClick={() => setTab(t.key)}
             type="button"
           >
-            引用{t.label}
+            {t.key === "character" ? "引用 OC" : `引用${t.label}`}
           </button>
         ))}
       </div>
@@ -293,7 +293,7 @@ export default function QuotePickerModal({
                         </span>
                       )}
                       <span>
-                        <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(a.created_at)}
+                        <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(a.published_at || a.created_at)}
                       </span>
                     </p>
                   </div>

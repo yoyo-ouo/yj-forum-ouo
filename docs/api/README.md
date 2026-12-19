@@ -23,7 +23,7 @@
 { "success": false, "message": "可读错误" }
 ```
 
-状态码：200/201 成功，400 参数/验证失败，401 未登录，403 禁止，404 不存在，409 冲突，413 过大，426 旧 APP 版本过低，429 限流，500 服务器错误，503 配置未就绪。
+状态码：200/201 成功，400 参数/验证失败，401 未登录，403 禁止，404 不存在，409 冲突，413 过大，426 旧 APP 版本过低，429 限流，500 服务器错误，503 配置未就绪。功能可用性拦截同样返回 503，响应体带数字 `code`：`50301` 维护中 / `50302` 暂不可用（见 [feature-availability.md](./feature-availability.md)）。
 
 ## 3. 认证与 ALTCHA
 
@@ -40,6 +40,7 @@
 - 事件：`hello`、`message`/`notification`/`unread`、`heartbeat`、`error`。
 - 持久事件带 `id:`；断线用 `Last-Event-ID` 续传。
 - 响应头：`Cache-Control: no-cache, no-transform`、`X-Accel-Buffering: no`。
+- `GET /messages/stream` 除本进程 Hub 推送外，每 5 秒增量轮询 `notifications`（`id > 游标`）兜底管理端直接写库的评论/提及/世界回复通知，并与 Hub 已推送的 id 去重；推送 `notification` 事件后重算 `unread`。
 
 ## 5. 媒体
 
@@ -55,6 +56,8 @@
 - [media.md](./media.md) — 媒体上传/ACL/兼容
 - [messages.md](./messages.md) — 消息中心/管理团队/SSE
 - [world.md](./world.md) — 世界频道/SSE/清理
+- [tags.md](./tags.md) — 标签系统（命名规则/搜索/草稿与内容写入）
+- [feature-availability.md](./feature-availability.md) — 功能可用性（50301/50302 状态码与管理接口）
 - [site.md](./site.md) — 站点配置/公告/更新日志/每日一言
 - [downloads.md](./downloads.md) — 下载/版本检查/镜像
 - [compat.md](./compat.md) — 旧 APP 兼容层

@@ -115,7 +115,7 @@
 }
 
 /* 输入框聚焦：全局 :focus-visible 环（组件级 :focus 不再粗暴抹掉 outline） */
-.auth-input-group input:focus-visible {
+html.kb-nav .auth-input-group input:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

@@ -16,8 +16,7 @@
     position: sticky;
     top: 0;
     z-index: 100;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    /* 顶部栏使用不透明等效色（见 tokens.css），不再使用 backdrop-filter */
     background: var(--color-bg-header);
     border-bottom: 1px solid var(--color-border-primary);
     box-shadow: 0 2px 20px var(--color-shadow-header);
@@ -91,10 +90,14 @@
 }
 
 #header #search:focus-within {
+    /* 普通聚焦：仅单层边框 + 背景反馈 */
     border-color: var(--color-border-focus);
-    /* 输入框自身 outline 被重置，由搜索框容器提供品牌色焦点环 */
-    box-shadow: 0 4px 20px var(--color-shadow-search-focus), 0 0 0 2px var(--color-border-focus);
     background: var(--color-bg-search-focus);
+}
+
+/* 键盘导航（html.kb-nav）下才由搜索框容器提供外焦点环（输入框自身 outline 被重置） */
+html.kb-nav #header #search:focus-within {
+    box-shadow: 0 4px 20px var(--color-shadow-search-focus), 0 0 0 2px var(--color-border-focus);
 }
 
 #header #search label {
@@ -435,7 +438,7 @@
 }
 
 /* ===== 控制台弹窗（桌面端「控制台」按钮，挂载于 #header 外）===== */
-/* 控制台卡片：4×3 宫格 + 整行主题；内容超高时卡片内滚动（双类名以覆盖 .donate-card） */
+/* 控制台卡片：4 列宫格 + 整行主题；内容超高时卡片内滚动（双类名以覆盖 .donate-card） */
 .donate-card.console-card {
     max-width: 820px;
     max-height: 86vh;

@@ -1,16 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
-import { articleApi, type FeedItem } from "@/lib/api";
+import { apiErrorMessage, articleApi, type FeedItem } from "@/lib/api";
 import { usePagedList } from "@/lib/use-paged-list";
 
 const PAGE_SIZE = 12;
 
 /** 会馆文章列表页：全部会馆文章，按发布时间倒序（首页「会馆文章 · 查看全部」承接页） */
 export default function ArticlesPage() {
-  const list = usePagedList<FeedItem>((page) => articleApi.list(page, PAGE_SIZE));
+  const [errorText, setErrorText] = useState("");
+  const list = usePagedList<FeedItem>(async (page) => {
+    try {
+      const r = await articleApi.list(page, PAGE_SIZE);
+      setErrorText("");
+      return r;
+    } catch (err) {
+      setErrorText(apiErrorMessage(err, "加载失败，请重试"));
+      throw err;
+    }
+  });
   const { start } = list;
 
   useEffect(() => {
@@ -28,7 +38,7 @@ export default function ArticlesPage() {
         {list.loading ? (
           <ListLoading />
         ) : list.failed && list.items.length === 0 ? (
-          <ListError text="加载失败，请重试" onRetry={list.retry} />
+          <ListError text={errorText || "加载失败，请重试"} onRetry={list.retry} />
         ) : list.items.length === 0 ? (
           <div className="articles-empty">
             <ListEmpty text="暂无会馆文章" />

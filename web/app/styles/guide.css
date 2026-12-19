@@ -280,12 +280,12 @@
         display: block;
     }
 
-    /* 悬浮目录按钮（固定在页面右下，不占文档流） */
+    /* 悬浮目录按钮（固定在页面右下，不占文档流）；为全局「返回顶部」按钮让出底部间距 */
     .guide-tree-toggle {
         display: inline-flex;
         position: fixed;
         right: 16px;
-        bottom: 24px;
+        bottom: 88px;
         width: auto;
         padding: 11px 18px;
         border-radius: 999px;
@@ -345,6 +345,13 @@
         border-left: none;
         border-right: none;
         border-radius: 0;
+    }
+}
+
+/* 移动端悬浮按钮尺寸变小（见 floating-actions.css ≤700px）：目录按钮继续向上让位 */
+@media (max-width: 700px) {
+    .guide-tree-toggle {
+        bottom: 76px;
     }
 }
 

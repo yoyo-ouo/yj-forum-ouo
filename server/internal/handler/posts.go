@@ -176,6 +176,24 @@ type createPostReq struct {
 	GuildUUID string `json:"guild_uuid"`
 	// PublishedAt 定时发布时间（RFC3339 字符串，可选；未来时间即定时未发布）
 	PublishedAt string `json:"published_at"`
+	// Tags 帖子标签名（可选，最多 20 个）
+	Tags []string `json:"tags"`
+	// PublishToken 发布幂等标识（可选，同 token 重复提交返回同一帖子）
+	PublishToken string `json:"publish_token"`
+}
+
+// normalizePostTags 规范化标签名（去 #、去重、上限 20），错误转为可直接返回客户端的可读文案。
+func normalizePostTags(raw []string) ([]string, string) {
+	tags, err := database.NormalizeTagNames(raw)
+	if err != nil {
+		return nil, err.Error()
+	}
+	return tags, ""
+}
+
+// isTagValidationErr 判断错误是否为标签校验错误（调用方可返回 400）。
+func isTagValidationErr(err error) bool {
+	return errors.Is(err, database.ErrTooManyTags) || errors.Is(err, database.ErrTagNameInvalid)
 }
 
 // normalizePostTitle 标题归一化：去首尾空白，要求 1-100 字符。
@@ -291,13 +309,27 @@ func (h *PostsHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
+	tags, msg := normalizePostTags(req.Tags)
+	if msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+		return
+	}
+	publishToken, msg := normalizePublishToken(req.PublishToken)
+	if msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+		return
+	}
 	cat, guildID, status, msg := h.resolvePostTarget(c.Request.Context(), uid, req.Category, req.GuildUUID, req.GuildID)
 	if status != 0 {
 		c.JSON(status, gin.H{"success": false, "message": msg})
 		return
 	}
-	postID, err := h.DB.SendPost(c.Request.Context(), uid, title, sanitizedContent, cat, guildID, publishedAt)
+	postID, err := h.DB.SendPostWithOptions(c.Request.Context(), uid, title, sanitizedContent, cat, guildID, publishedAt, tags, publishToken)
 	if err != nil {
+		if isTagValidationErr(err) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "发布失败"})
 		return
 	}

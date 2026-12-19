@@ -11,6 +11,7 @@ import { CharacterSheetProvider } from "@/components/character/CharacterSheetPro
 import FestivalThemeSync from "@/components/FestivalThemeSync";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import { BackToTopButton } from "@/components/FloatingActions";
 
 export const metadata: Metadata = {
   // 规范域名：SITE_URL → NEXT_PUBLIC_SITE_URL → https://yjlt.top
@@ -66,6 +67,27 @@ const themeScript = `
 })();
 `;
 
+// 键盘导航模态脚本：键盘操作时给 <html> 加 kb-nav（焦点环仅此时显示），指针/触屏操作时移除；不持久化。
+// 放 <head> 内联执行，保证首个 Tab 前已就位（事件用捕获阶段，先于组件处理器）。
+const kbNavScript = `
+(function() {
+  var doc = document.documentElement;
+  // 只有 Tab（含 Shift+Tab）才进入键盘导航模态：方向键滚动/空格翻页/Esc 关闭/回车提交都不应让全站突然出现焦点环。
+  // 进入后焦点环由 html.kb-nav :focus-visible 承接，任意指针交互（pointerdown/mousedown/touchstart）立即退出。
+  document.addEventListener("keydown", function(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== "Tab") return;
+    if (!doc.classList.contains("kb-nav")) doc.classList.add("kb-nav");
+  }, true);
+  function clearKbNav() {
+    if (doc.classList.contains("kb-nav")) doc.classList.remove("kb-nav");
+  }
+  document.addEventListener("pointerdown", clearKbNav, true);
+  document.addEventListener("mousedown", clearKbNav, true);
+  document.addEventListener("touchstart", clearKbNav, { capture: true, passive: true });
+})();
+`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // 国庆主题：服务端按站点配置判定（60s 缓存），失败回退默认配置；
   // 客户端由 <FestivalThemeSync /> 在挂载 / 窗口聚焦时校正。
@@ -79,6 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="zh-CN" suppressHydrationWarning className={festivalActive ? "theme-national" : undefined}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: kbNavScript }} />
       </head>
       <body id="body">
         <StoreProvider>
@@ -93,6 +116,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Header />
                 <main className="app-main" id="main-content" tabIndex={-1}>{children}</main>
                 <Footer />
+                {/* 全局右下角返回顶部按钮（滚动 > 400 显示，见 floating-actions.css） */}
+                <BackToTopButton />
               </CharacterSheetProvider>
             </CenterCardProvider>
           </ToastProvider>

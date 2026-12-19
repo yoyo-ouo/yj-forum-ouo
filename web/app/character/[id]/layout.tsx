@@ -3,7 +3,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { fetchApi, pageMetadata, truncate } from "@/lib/seo";
 
-// 角色设定页：只读、noindex（用户生成内容不进入搜索引擎）、可分享。
+// OC 页：只读、noindex（用户生成内容不进入搜索引擎）、可分享。
 
 interface SheetResp {
   item?: {
@@ -27,17 +27,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { ok, sheet } = await getSheet(id);
   if (!ok || !sheet || sheet.status !== 1) {
     return pageMetadata({
-      title: "设定不存在",
-      description: "该角色设定不存在或尚未公开。",
+      title: "OC 不存在",
+      description: "该 OC 不存在或尚未公开。",
       path: `/character/${encodeURIComponent(id)}`,
       index: false,
     });
   }
   const plain = (sheet.description_html || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
   const description =
-    truncate(plain, 140) || `${sheet.name}${sheet.title ? `「${sheet.title}」` : ""} 的角色设定。`;
+    truncate(plain, 140) || `${sheet.name}${sheet.title ? `「${sheet.title}」` : ""} 的 OC。`;
   return pageMetadata({
-    title: `${sheet.name}${sheet.title ? `「${sheet.title}」` : ""} 的设定`,
+    title: `${sheet.name}${sheet.title ? `「${sheet.title}」` : ""} 的 OC`,
     description,
     path: `/character/${encodeURIComponent(id)}`,
     index: false,

@@ -376,11 +376,13 @@ func (h *MessageHandler) Stream(c *gin.Context) {
 
 	heartbeat := time.NewTicker(15 * time.Second)
 	defer heartbeat.Stop()
-	// admin 进程写入的聊天消息无法通过本进程 Hub 直接推送；这里做轻量轮询兜底，
-	// 保证用户在消息中心打开时能看到管理团队回复（5s 一次，仅活动连接）。
+	// admin 进程写入的聊天消息与通知无法通过本进程 Hub 直接推送；这里做轻量轮询兜底，
+	// 保证用户在消息中心打开时能看到管理团队回复与代发评论/世界回复提醒（5s 一次，仅活动连接）。
 	chatTicker := time.NewTicker(5 * time.Second)
 	defer chatTicker.Stop()
 	lastChatID, _ := h.DB.LatestChatMessageID(c.Request.Context(), uid)
+	lastNotifID, _ := h.DB.LatestNotificationID(c.Request.Context(), uid)
+	notifSeen := newNotificationSeenWindow(1024)
 
 	for {
 		select {
@@ -404,14 +406,67 @@ func (h *MessageHandler) Stream(c *gin.Context) {
 				}
 				c.Writer.Flush()
 			}
+			// admin 进程写入的通知（代发评论/提及/世界频道回复与提及）同样按 id 增量轮询兜底；
+			// 已由本地 Hub 推送过的通知 id 走去重窗口，避免同一连接重复下发。
+			if notifs, nerr := h.DB.ListNotificationsAfter(c.Request.Context(), uid, lastNotifID, 50); nerr == nil && len(notifs) > 0 {
+				emitted := false
+				for i := range notifs {
+					item := &notifs[i]
+					if item.ID > lastNotifID {
+						lastNotifID = item.ID
+					}
+					if !notifSeen.mark(item.ID) {
+						continue
+					}
+					writeSSE(c, strconv.FormatInt(item.ID, 10), "notification", gin.H{"success": true, "item": item})
+					emitted = true
+				}
+				if emitted {
+					if counts, err := h.DB.UnreadCounts(c.Request.Context(), uid); err == nil {
+						writeSSE(c, "", "unread", unreadData(counts))
+					}
+					c.Writer.Flush()
+				}
+			}
 		case ev, ok := <-client.Ch:
 			if !ok {
 				return
+			}
+			if ev.Type == "notification" {
+				if nid, perr := strconv.ParseInt(ev.ID, 10, 64); perr == nil && nid > 0 && !notifSeen.mark(nid) {
+					continue
+				}
 			}
 			writeSSE(c, ev.ID, ev.Type, ev.Data)
 			c.Writer.Flush()
 		}
 	}
+}
+
+// notificationSeenWindow 通知 id 去重窗口（仅记录已下发过的通知 id，避免 Hub 推送与轮询兜底重复）。
+type notificationSeenWindow struct {
+	seen  map[int64]struct{}
+	order []int64
+	size  int
+}
+
+func newNotificationSeenWindow(size int) *notificationSeenWindow {
+	return &notificationSeenWindow{seen: make(map[int64]struct{}), size: size}
+}
+
+// mark 标记 id 已见；首次标记返回 true，重复返回 false。
+func (w *notificationSeenWindow) mark(id int64) bool {
+	if _, ok := w.seen[id]; ok {
+		return false
+	}
+	w.seen[id] = struct{}{}
+	w.order = append(w.order, id)
+	if len(w.order) > w.size {
+		old := w.order[0]
+		w.order = w.order[1:]
+		delete(w.seen, old)
+	}
+	return true
 }
 
 // writeSSE 输出一条 SSE 事件（data 统一 JSON 编码；多行自动加 data: 前缀）。

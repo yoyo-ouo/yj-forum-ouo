@@ -7,7 +7,7 @@ import { AuthInput } from "@/components/ui/AuthInput";
 import Modal from "@/components/ui/Modal";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import { useToast, ToastType } from "@/components/Toast";
-import { authApi, ApiException } from "@/lib/api";
+import { authApi, ApiException, apiErrorMessage, featureErrorMessage } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
 type Mode = "login" | "register" | "forgot";
@@ -29,6 +29,8 @@ function LoginInner() {
   const [pwdMatch, setPwdMatch] = useState<"" | "ok" | "no">("");
   // 隐私政策与服务条款勾选（默认不勾选）；未勾选时先弹窗确认
   const [agreed, setAgreed] = useState(false);
+  // 表单级错误（接口失败时在提交按钮附近行内展示，与 toast 同步）
+  const [formError, setFormError] = useState("");
   const [agreePrompt, setAgreePrompt] = useState(false);
   const [pendingAction, setPendingAction] = useState<"login" | "register" | null>(null);
   const altchaRef = useRef<AltchaWidgetHandle>(null);
@@ -67,16 +69,17 @@ function LoginInner() {
   };
 
   const errorText = (e: unknown, fallback: string) => {
-    if (e instanceof ApiException) {
-      return e.message === "CAPTCHA_REQUIRED" ? "请先完成人机验证" : e.message;
-    }
-    return fallback;
+    const featureText = featureErrorMessage(e);
+    if (featureText) return featureText;
+    if (e instanceof ApiException && e.message === "CAPTCHA_REQUIRED") return "请先完成人机验证";
+    return apiErrorMessage(e, fallback);
   };
 
   // 实际登录（协议确认后直接调用，避免重复弹窗）
   const doLogin = async () => {
     if (busy) return;
     if (!name || !password) return showMsg("请输入账号和密码", "warning");
+    setFormError("");
     setBusy(true);
     const altcha = await prepareAltcha();
     if (altcha === null) {
@@ -88,7 +91,9 @@ function LoginInner() {
       await refreshUser();
       router.push(`/users/${r.id}`);
     } catch (e) {
-      showMsg(errorText(e, "登录失败"));
+      const msg = errorText(e, "登录失败");
+      setFormError(msg);
+      showMsg(msg);
     } finally {
       setBusy(false);
       altchaRef.current?.reset();
@@ -98,6 +103,7 @@ function LoginInner() {
   const sendRegisterCode = async () => {
     if (busy) return;
     if (!email) return showMsg("请输入邮箱", "warning");
+    setFormError("");
     setBusy(true);
     const altcha = await prepareAltcha();
     if (altcha === null) {
@@ -109,7 +115,9 @@ function LoginInner() {
       showMsg("验证码已发送，请查收邮箱", "success");
       setCountdown(60);
     } catch (e) {
-      showMsg(errorText(e, "发送失败"));
+      const msg = errorText(e, "发送失败");
+      setFormError(msg);
+      showMsg(msg);
     } finally {
       setBusy(false);
       altchaRef.current?.reset();
@@ -121,6 +129,7 @@ function LoginInner() {
     if (!name || !email || !password || !code) return showMsg("请填写完整信息", "warning");
     if (password.length < 8) return showMsg("密码至少8位", "warning");
     if (password !== password2) return showMsg("两次密码不一致", "warning");
+    setFormError("");
     setBusy(true);
     const altcha = await prepareAltcha();
     if (altcha === null) {
@@ -130,11 +139,13 @@ function LoginInner() {
     try {
       const r = await authApi.register(name, email, password, code, altcha);
       await refreshUser();
-      // 注册成功直接落到个人中心：设定引导弹窗在那里一次性弹出
+      // 注册成功直接落到个人中心：OC 引导弹窗在那里一次性弹出
       if (r?.id) router.push(`/users/${r.id}`);
       else router.push("/");
     } catch (e) {
-      showMsg(errorText(e, "注册失败"));
+      const msg = errorText(e, "注册失败");
+      setFormError(msg);
+      showMsg(msg);
     } finally {
       setBusy(false);
       altchaRef.current?.reset();
@@ -174,6 +185,7 @@ function LoginInner() {
   const sendResetLink = async () => {
     if (busy) return;
     if (!email) return showMsg("请输入邮箱", "warning");
+    setFormError("");
     setBusy(true);
     const altcha = await prepareAltcha();
     if (altcha === null) {
@@ -184,7 +196,9 @@ function LoginInner() {
       await authApi.sendResetLink(email, altcha);
       showMsg("重置链接已发送至邮箱（若邮箱存在），10 分钟内有效、最多可打开 3 次，请前往邮箱查收", "success");
     } catch (e) {
-      showMsg(errorText(e, "发送失败"));
+      const msg = errorText(e, "发送失败");
+      setFormError(msg);
+      showMsg(msg);
     } finally {
       setBusy(false);
       altchaRef.current?.reset();
@@ -195,6 +209,7 @@ function LoginInner() {
     setModePicked(true);
     setMode(m);
     setPwdMatch("");
+    setFormError("");
   };
 
   // 登录 / 注册 / 发码 / 找回密码共用同一个 ALTCHA（仅当前模式挂载）。
@@ -240,6 +255,7 @@ function LoginInner() {
               </span>
             </label>
             {altchaWidget}
+            {formError && <p className="auth-error" role="alert">{formError}</p>}
             <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "登录中..." : "登录"}</button>
           </form>
         )}
@@ -305,6 +321,7 @@ function LoginInner() {
               </span>
             </label>
             {altchaWidget}
+            {formError && <p className="auth-error" role="alert">{formError}</p>}
             <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "注册中..." : "注册"}</button>
             <div id="register-pwd-error" className="auth-error" role="alert">{pwdMatch === "no" ? "❌ 两次密码不一致" : pwdMatch === "ok" ? "✅ 密码一致" : ""}</div>
           </form>
@@ -323,6 +340,7 @@ function LoginInner() {
             </div>
             <AuthInput icon="envelope" type="email" label="注册邮箱" autoComplete="email" placeholder="注册邮箱" value={email} onChange={setEmail} />
             {altchaWidget}
+            {formError && <p className="auth-error" role="alert">{formError}</p>}
             <button type="submit" className="auth-btn primary" disabled={busy} aria-busy={busy}>{busy ? "发送中..." : "发送重置链接"}</button>
             <button type="button" className="auth-btn secondary" style={{ marginTop: 12, background: "var(--color-bg-icon)", color: "var(--color-text-secondary)" }} onClick={() => switchMode("login")}>返回登录</button>
           </form>

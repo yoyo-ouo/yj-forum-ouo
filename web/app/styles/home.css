@@ -5,11 +5,28 @@
     max-width: 1200px;
     width: 100%;
     margin: 0 auto;
-    padding: 26px 28px 52px;
+    /* 顶部不留白：公告条 / 顶栏下方直接接内容 */
+    padding: 0 28px 52px;
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 0;
     align-items: stretch;
+}
+
+/* 首页显示设置全部关闭：收起侧栏，主列占满（列表页不受影响） */
+.home-layout.home-layout--no-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.home-layout.home-layout--no-sidebar .home-main {
+    grid-column: 1;
+}
+
+/* 首页显示设置：隐藏对应榜单卡（RankingsSidebar 的 data-rank） */
+.home-layout.rank-hide-posts .rank-card[data-rank="posts"],
+.home-layout.rank-hide-guilds .rank-card[data-rank="guilds"],
+.home-layout.rank-hide-issues .rank-card[data-rank="issues"] {
+    display: none;
 }
 
 /* 内容在右列；DOM 顺序保持内容在前，窄屏堆叠时内容自然排在榜单之前 */
@@ -71,6 +88,18 @@
     border-top: none;
 }
 
+/* 会馆广场：首项紧贴吸顶标题行，不重复分隔线 */
+.home-list-page--sticky .guild-square-list > :first-child {
+    border-top: none;
+}
+
+/* 小屏竖屏顶栏高 60px（与 header-responsive.css 断点一致） */
+@media (max-width: 480px) and (orientation: portrait) {
+    .home-list-page--sticky .home-section-head {
+        top: 60px;
+    }
+}
+
 
 html.night-mode .home-layout {
     --color-text-tertiary: #9FBAC4;
@@ -82,6 +111,10 @@ html.night-mode .home-layout {
     grid-row: 1;
     min-width: 0;
     background: var(--color-bg-card);
+}
+
+.home-sidebar.is-hidden {
+    display: none;
 }
 
 .home-section {
@@ -146,6 +179,26 @@ html.night-mode .home-layout {
 .home-section-more i {
     font-size: 15px;
     line-height: 1;
+}
+
+/* 首页专用标题行（home-section-head--home）：左「查看全部」；右「描述 → 标题 → 图标」 */
+.home-section-head--home .home-section-right {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.home-section-head--home .home-section-title {
+    display: inline-block;
+    margin: 0;
+}
+
+.home-section-head--home .home-section-icon {
+    color: var(--color-accent-text);
+    font-size: 17px;
+    line-height: 1;
+    align-self: center;
 }
 
 /* 卡片列表：每行一列，卡片间无间距、无圆角，贴在一起 */
@@ -290,6 +343,41 @@ html.night-mode .home-layout {
     margin-left: auto;
 }
 
+/* 帖子标签（PostCard）：桌面端位于 footer 内时间左侧；移动端摘要下独立一行 */
+.post-card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    min-width: 0;
+}
+
+.post-card-tag {
+    color: var(--color-accent-text);
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.post-card-tags-inline {
+    margin-left: auto;
+    justify-content: flex-end;
+}
+
+.post-card-tags-mobile {
+    display: none;
+}
+
+/* 首页卡片 footer：标签贴在时间左侧（时间保持最右） */
+.home-main .post-card-footer .post-card-tags-inline {
+    margin-left: auto;
+}
+
+.home-main .post-card-footer .post-card-tags-inline + .post-card-time {
+    margin-left: 0;
+}
+
 .home-section-state {
     padding: 26px 0;
     text-align: center;
@@ -305,6 +393,14 @@ html.night-mode .home-layout {
     display: flex;
     justify-content: center;
     padding: 14px 18px 18px;
+}
+
+.home-section-error {
+    margin: 0;
+    padding: 0 18px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--color-text-tertiary);
 }
 
 .home-load-more-btn {
@@ -410,7 +506,7 @@ html.night-mode .home-layout {
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    text-align: right;
+    text-align: left;
 }
 
 .news-card-summary {
@@ -436,7 +532,7 @@ html.night-mode .home-layout {
 
 @media (max-width: 768px) {
     .home-layout {
-        padding: 18px 14px 42px;
+        padding: 0 14px 42px;
     }
     .home-list-page {
         padding: 18px 14px 42px;
@@ -720,29 +816,32 @@ html.night-mode .home-layout {
     }
 }
 
-/* 移动端窄屏（≤640px）：卡片头部改为两行左右分布
-   第一行：作者（左）与标题（右）；第二行：会馆/空间（左）与分类 tag（右） */
+/* 移动端窄屏（≤640px）：卡片头部改为第一行 标题（左）/ 作者（右）；
+   第二行 会馆/空间（左）/ 分类 tag（右）；摘要下方（有标签时）独立标签行，footer 统计行在其下 */
 @media (max-width: 640px) {
     .home-main .post-card {
-        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto;
         grid-template-rows: auto auto minmax(0, 1fr) auto;
         column-gap: 10px;
         row-gap: 4px;
     }
-    .home-main .post-card-author {
+    .home-main .post-card-title {
         grid-column: 1;
         grid-row: 1;
         align-self: start;
-        max-width: 140px;
+        text-align: left;
         font-size: 17px;
-        line-height: calc(17px * 1.4);
+        text-wrap: balance;
     }
-    .home-main .post-card-title {
+    .home-main .post-card-author {
         grid-column: 2;
         grid-row: 1;
         align-self: start;
+        justify-self: end;
+        text-align: right;
+        max-width: 140px;
         font-size: 17px;
-        text-wrap: balance;
+        line-height: calc(17px * 1.4);
     }
     .home-main .post-card-header {
         grid-column: 1 / -1;
@@ -768,8 +867,39 @@ html.night-mode .home-layout {
         grid-column: 1 / -1;
         grid-row: 3;
     }
+    /* 标签行（摘要下、footer 上）：有标签时占一行，无标签时 footer 直接落在下一行 */
+    .home-main .post-card-tags-mobile {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        min-width: 0;
+    }
     .home-main .post-card-footer {
         grid-column: 1 / -1;
-        grid-row: 4;
+        grid-row: auto;
+    }
+    /* 移动端 footer 不展示标签（改到摘要下独立行），时间仍靠右 */
+    .home-main .post-card-footer .post-card-tags-inline {
+        display: none;
+    }
+    .home-main .post-card-footer .post-card-tags-inline + .post-card-time {
+        margin-left: auto;
+    }
+}
+
+/* 移动端（≤640px）：所有帖子卡片（含非首页默认 variant）的标签改为摘要下独立一行 */
+@media (max-width: 640px) {
+    .post-card-tags-inline {
+        display: none;
+    }
+    .post-card-tags-mobile {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 8px;
+        min-width: 0;
+        margin-top: 2px;
+    }
+    .post-card-tags-mobile .post-card-tag {
+        font-size: 12.5px;
     }
 }

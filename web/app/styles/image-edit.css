@@ -355,11 +355,11 @@
 }
 
 /* ---------- 焦点可见 ---------- */
-.ie-close:focus-visible,
-.ie-ratio-btn:focus-visible,
-.ie-tool:focus-visible,
-.ie-range:focus-visible,
-.ie-btn:focus-visible {
+html.kb-nav .ie-close:focus-visible,
+html.kb-nav .ie-ratio-btn:focus-visible,
+html.kb-nav .ie-tool:focus-visible,
+html.kb-nav .ie-range:focus-visible,
+html.kb-nav .ie-btn:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

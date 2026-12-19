@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
-import { guildApi, type GuildListItem } from "@/lib/api";
+import { apiErrorMessage, guildApi, type GuildListItem } from "@/lib/api";
 
 function fmtDate(raw?: string | null): string {
   if (!raw) return "";
@@ -16,6 +16,7 @@ function fmtDate(raw?: string | null): string {
 export default function HuiGuanSquarePage() {
   const [guilds, setGuilds] = useState<GuildListItem[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [errorText, setErrorText] = useState("加载失败，请稍后重试");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -25,9 +26,10 @@ export default function HuiGuanSquarePage() {
       .then((r) => {
         if (!cancelled) setGuilds([...(r.guilds || [])].sort((a, b) => a.id - b.id));
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
           setGuilds([]);
+          setErrorText(apiErrorMessage(err, "加载失败，请稍后重试"));
           setFailed(true);
         }
       });
@@ -37,7 +39,7 @@ export default function HuiGuanSquarePage() {
   }, [retry]);
 
   return (
-    <div className="home-list-page">
+    <div className="home-list-page home-list-page--fill home-list-page--sticky">
       <div className="home-main">
         <div className="home-section-head">
           <h1 className="home-section-title">
@@ -53,7 +55,7 @@ export default function HuiGuanSquarePage() {
           <div className="home-section-state">
             <ListEmpty
               className="home-section-empty-text"
-              text={failed ? "加载失败，请稍后重试" : "还没有会馆"}
+              text={failed ? errorText : "还没有会馆"}
             />
             {failed && (
               <button
@@ -61,6 +63,7 @@ export default function HuiGuanSquarePage() {
                 className="home-load-more-btn"
                 onClick={() => {
                   setFailed(false);
+                  setErrorText("加载失败，请稍后重试");
                   setGuilds(null);
                   setRetry((n) => n + 1);
                 }}

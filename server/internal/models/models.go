@@ -24,6 +24,12 @@ type User struct {
 	Deleted       bool       `json:"deleted,omitempty"` // 已注销标记（仅注销账号返回 true）
 }
 
+// Tag 标签（名称不带 #；列表/详情/评论/世界消息共用）。
+type Tag struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
 // UserBrief 列表/关联场景的用户摘要。
 type UserBrief struct {
 	ID          string `json:"id"`
@@ -62,6 +68,8 @@ type Post struct {
 	GuildID         *int64 `json:"guild_id,omitempty"`
 	GuildName       string `json:"guild_name,omitempty"`
 	GuildThemeColor string `json:"guild_theme_color,omitempty"`
+	// Tags 帖子标签（无标签时为 [] 而非 null）。
+	Tags []Tag `json:"tags"`
 }
 
 // Comment 评论。
@@ -82,6 +90,8 @@ type Comment struct {
 	UserGuildName       string `json:"user_guild_name"`
 	UserGuildThemeColor string `json:"user_guild_theme_color"`
 	UserIsLeader        bool   `json:"user_is_leader"`
+	// Tags 评论标签（无标签时为 [] 而非 null）。
+	Tags []Tag `json:"tags"`
 }
 
 // PostListItem 列表用帖子（含 summary）。
@@ -107,6 +117,8 @@ type PostListItem struct {
 	GuildID         *int64 `json:"guild_id,omitempty"`
 	GuildName       string `json:"guild_name,omitempty"`
 	GuildThemeColor string `json:"guild_theme_color,omitempty"`
+	// Tags 帖子标签（无标签时为 [] 而非 null）。
+	Tags []Tag `json:"tags"`
 }
 
 // PostDraftItem 帖子草稿列表项（仅作者本人可见；不含正文）。
@@ -124,6 +136,8 @@ type PostDraftItem struct {
 	GuildUUID       string     `json:"guild_uuid,omitempty"`
 	GuildName       string     `json:"guild_name,omitempty"`
 	GuildThemeColor string     `json:"guild_theme_color,omitempty"`
+	// Tags 草稿暂存的标签名（不含 #）。
+	Tags []string `json:"tags"`
 }
 
 // PostDraft 帖子草稿详情（作者本人可读；含正文）。
@@ -323,16 +337,18 @@ type GuildArticleParticipant struct {
 
 // GuildArticle 会馆文章。
 type GuildArticle struct {
-	ID              string                    `json:"id"`
-	GuildID         int64                     `json:"guild_id"`
-	Title           string                    `json:"title"`
-	Summary         string                    `json:"summary"`
-	Content         string                    `json:"content,omitempty"`
-	ContentFormat   string                    `json:"content_format"` // 正文存储形态：markdown（历史数据）/ html（富文本）
-	AuthorUserID    *string                   `json:"author_user_id,omitempty"`
-	Views           int                       `json:"views"`
-	CreatedAt       *time.Time                `json:"created_at"`
-	UpdatedAt       *time.Time                `json:"updated_at"`
+	ID            string     `json:"id"`
+	GuildID       int64      `json:"guild_id"`
+	Title         string     `json:"title"`
+	Summary       string     `json:"summary"`
+	Content       string     `json:"content,omitempty"`
+	ContentFormat string     `json:"content_format"` // 正文存储形态：markdown（历史数据）/ html（富文本）
+	AuthorUserID  *string    `json:"author_user_id,omitempty"`
+	Views         int        `json:"views"`
+	CreatedAt     *time.Time `json:"created_at"`
+	UpdatedAt     *time.Time `json:"updated_at"`
+	// PublishedAt 预约/实际发布时间（展示与排序以此为准）
+	PublishedAt     *time.Time                `json:"published_at,omitempty"`
 	Author          *GuildArticleAuthor       `json:"author"`
 	Participants    []GuildArticleParticipant `json:"participants"`
 	GuildSlug       string                    `json:"guild_slug,omitempty"`
@@ -342,10 +358,11 @@ type GuildArticle struct {
 
 // ArticleSearchItem 文章搜索结果项。
 type ArticleSearchItem struct {
-	ID        string     `json:"id"`
-	Title     string     `json:"title"`
-	GuildName string     `json:"guild_name"`
-	CreatedAt *time.Time `json:"created_at"`
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	GuildName   string     `json:"guild_name"`
+	CreatedAt   *time.Time `json:"created_at"`
+	PublishedAt *time.Time `json:"published_at,omitempty"`
 }
 
 // ---- 引用卡片（embeds）----
@@ -369,14 +386,15 @@ type EmbedUser struct {
 
 // EmbedPost 引用卡片帖子。
 type EmbedPost struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	UserID     string     `json:"user_id"`
-	UserName   string     `json:"user_name"`
-	UserAvatar string     `json:"user_avatar"`
-	Category   string     `json:"category"`
-	CreatedAt  *time.Time `json:"created_at"`
-	GuildName  string     `json:"guild_name"`
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	UserID      string     `json:"user_id"`
+	UserName    string     `json:"user_name"`
+	UserAvatar  string     `json:"user_avatar"`
+	Category    string     `json:"category"`
+	CreatedAt   *time.Time `json:"created_at"`
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	GuildName   string     `json:"guild_name"`
 }
 
 // EmbedArticle 引用卡片文章。
@@ -387,6 +405,7 @@ type EmbedArticle struct {
 	AuthorName   string     `json:"author_name"`
 	AuthorAvatar string     `json:"author_avatar"`
 	CreatedAt    *time.Time `json:"created_at"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
 	GuildName    string     `json:"guild_name"`
 }
 
@@ -402,9 +421,13 @@ type FeedItem struct {
 	CommentCount int        `json:"comment_count"`
 	CreatedAt    *time.Time `json:"created_at"`
 	UpdatedAt    *time.Time `json:"updated_at"`
-	UserID       string     `json:"user_id"`
-	UserName     string     `json:"user_name"`
-	UserAvatar   string     `json:"user_avatar"`
+	// PublishedAt 预约/实际发布时间（展示与排序以此为准）
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	// Tags 帖子标签（文章为空数组）
+	Tags       []Tag  `json:"tags,omitempty"`
+	UserID     string `json:"user_id"`
+	UserName   string `json:"user_name"`
+	UserAvatar string `json:"user_avatar"`
 	// 作者所属会馆（无会馆时为 "" / "" / false）
 	UserGuildName       string              `json:"user_guild_name"`
 	UserGuildThemeColor string              `json:"user_guild_theme_color"`

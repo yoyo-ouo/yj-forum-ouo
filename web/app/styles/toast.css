@@ -71,12 +71,12 @@
 }
 
 .toast-close:hover,
-.toast-close:focus-visible {
+html.kb-nav .toast-close:focus-visible {
     background: rgba(255, 255, 255, 0.22);
 }
 
 /* 深色底上的焦点环用白色，保证可见（不用品牌色） */
-.toast-close:focus-visible {
+html.kb-nav .toast-close:focus-visible {
     outline: 2px solid #fff;
     outline-offset: 2px;
 }

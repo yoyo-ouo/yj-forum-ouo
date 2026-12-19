@@ -7,8 +7,15 @@ import ArticleCard from "@/components/ArticleCard";
 import NewspaperCard from "@/components/NewspaperCard";
 import PostCard from "@/components/PostCard";
 import RankingsSidebar from "@/components/RankingsSidebar";
+import {
+  DEFAULT_HOME_RANK_SETTINGS,
+  HomeSettingsFab,
+  loadHomeRankSettings,
+  saveHomeRankSettings,
+  type HomeRankSettings,
+} from "@/components/FloatingActions";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
-import { articleApi, postApi, rankingsApi, type FeedItem, type Post, type RankingsData } from "@/lib/api";
+import { apiErrorMessage, articleApi, postApi, rankingsApi, type FeedItem, type Post, type RankingsData } from "@/lib/api";
 import { newspaperApi } from "@/lib/api/newspaper";
 import type { NewspaperIssueSummary } from "@/lib/api/newspaper";
 import { usePagedList } from "@/lib/use-paged-list";
@@ -26,6 +33,8 @@ type SectionState = {
   loadingMore: boolean;
   exhausted: boolean;
   count: number;
+  /** 失败时可展示的文案（由 apiErrorMessage 提取，含功能维护/不可用提示） */
+  errorText?: string;
   more: () => void;
   retry: () => void;
 };
@@ -40,6 +49,7 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
   const [loadingMore, setLoadingMore] = useState(false);
   const [exhausted, setExhausted] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [errorText, setErrorText] = useState("");
   const bufferRef = useRef<T[]>([]);
   const fetchRef = useRef(fetchBatch);
   const busyRef = useRef(false);
@@ -75,16 +85,18 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
     startedRef.current = true;
     setLoading(true);
     setFailed(false);
+    setErrorText("");
     try {
       bufferRef.current = [];
       const added = put(await fetchRef.current());
       if (!aliveRef.current) return;
       setItems(bufferRef.current.slice(0, step));
       setExhausted(added === 0);
-    } catch {
+    } catch (err) {
       if (!aliveRef.current) return;
       bufferRef.current = [];
       setItems([]);
+      setErrorText(apiErrorMessage(err, "加载失败"));
       setFailed(true);
     } finally {
       if (aliveRef.current) setLoading(false);
@@ -100,6 +112,7 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
     busyRef.current = true;
     setLoadingMore(true);
     setFailed(false);
+    setErrorText("");
     try {
       const before = bufferRef.current.length;
       const added = put(await fetchRef.current());
@@ -109,8 +122,11 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
       } else {
         setItems(bufferRef.current.slice(0, before + Math.min(added, step)));
       }
-    } catch {
-      if (aliveRef.current) setFailed(true);
+    } catch (err) {
+      if (aliveRef.current) {
+        setErrorText(apiErrorMessage(err, "加载失败"));
+        setFailed(true);
+      }
     } finally {
       busyRef.current = false;
       if (aliveRef.current) setLoadingMore(false);
@@ -128,7 +144,7 @@ function useRandomList<T extends { id: string | number }>(fetchBatch: () => Prom
     void start();
   }, [items.length, more, start]);
 
-  return { items, loading, failed, loadingMore, exhausted, count: items.length, more, retry, start };
+  return { items, loading, failed, loadingMore, exhausted, count: items.length, errorText, more, retry, start };
 }
 
 /** 分区壳：左侧标题 + 查看全部 + 卡片网格 + 加载更多 */
@@ -139,6 +155,7 @@ function FeedSection({
   moreHref,
   emptyText,
   state,
+  errorText,
   children,
 }: {
   icon: string;
@@ -147,28 +164,32 @@ function FeedSection({
   moreHref: string;
   emptyText: string;
   state: SectionState;
+  /** 覆盖错误文案（usePagedList 不携带 errorText 时由页面传入） */
+  errorText?: string;
   children: ReactNode;
 }) {
-  const { loading, failed, loadingMore, exhausted, count, more, retry } = state;
+  const { loading, failed, loadingMore, exhausted, count, errorText: stateErrorText, more, retry } = state;
+  const failureText = errorText ?? stateErrorText ?? "";
 
   return (
     <section className="home-section">
-      <div className="home-section-head">
-        <h2 className="home-section-title">
-          <i className={`fa ${icon}`} aria-hidden="true"></i>
-          <span>{title}</span>
-          <span className="home-section-desc">{desc}</span>
-        </h2>
+      {/* 首页专用标题行：左「查看全部」；右「描述 → 标题 → 图标」（列表页保持原排列） */}
+      <div className="home-section-head home-section-head--home">
         <Link className="home-section-more" href={moreHref} aria-label={`查看全部：${title}`}>
           查看全部 <i className="fa fa-angle-right" aria-hidden="true"></i>
         </Link>
+        <div className="home-section-right">
+          <span className="home-section-desc">{desc}</span>
+          <h2 className="home-section-title">{title}</h2>
+          <i className={`fa ${icon} home-section-icon`} aria-hidden="true"></i>
+        </div>
       </div>
 
       {loading ? (
         <ListLoading className="home-section-state" />
       ) : count === 0 ? (
         <div className="home-section-state">
-          <ListEmpty className="home-section-empty-text" text={failed ? "加载失败" : emptyText} />
+          <ListEmpty className="home-section-empty-text" text={failed ? failureText || "加载失败" : emptyText} />
           {failed && (
             <button type="button" className="home-load-more-btn" onClick={retry}>
               <i className="fa fa-refresh" aria-hidden="true"></i> 重试
@@ -178,6 +199,11 @@ function FeedSection({
       ) : (
         <>
           <div className="home-card-grid">{children}</div>
+          {failed && failureText && (
+            <p className="home-section-error" role="status">
+              {failureText}
+            </p>
+          )}
           <div className="home-section-actions">
             <button
               type="button"
@@ -212,7 +238,18 @@ export default function HomePage() {
   // 帖子 = 公共空间（会馆帖子单独成区，避免重复）
   const posts = useRandomList<Post>(() => postApi.random("public", POSTS_STEP).then((r) => r.posts || []), POSTS_STEP);
   const guildPosts = useRandomList<Post>(() => postApi.random("guild", GUILD_POSTS_STEP).then((r) => r.posts || []), GUILD_POSTS_STEP);
-  const issues = usePagedList<NewspaperIssueSummary>((page) => newspaperApi.list(page, ISSUES_PAGE_SIZE));
+  // 期刊列表错误文案：usePagedList 只暴露 failed，这里在 fetcher 内记录 apiErrorMessage 结果
+  const [issuesErrorText, setIssuesErrorText] = useState("");
+  const issues = usePagedList<NewspaperIssueSummary>(async (page) => {
+    try {
+      const r = await newspaperApi.list(page, ISSUES_PAGE_SIZE);
+      setIssuesErrorText("");
+      return r;
+    } catch (err) {
+      setIssuesErrorText(apiErrorMessage(err, "加载失败"));
+      throw err;
+    }
+  });
   const articles = useRandomList<FeedItem>(() => articleApi.random(ARTICLES_STEP).then((r) => r.items || []), ARTICLES_STEP);
 
   const { start: startPosts } = posts;
@@ -224,6 +261,7 @@ export default function HomePage() {
   const [rankings, setRankings] = useState<RankingsData | null>(null);
   const [rankingsLoading, setRankingsLoading] = useState(true);
   const [rankingsError, setRankingsError] = useState(false);
+  const [rankingsErrorText, setRankingsErrorText] = useState("加载失败");
   // 重试计数：+1 触发重新拉取
   const [rankingsRetry, setRankingsRetry] = useState(0);
 
@@ -232,11 +270,15 @@ export default function HomePage() {
     rankingsApi
       .home(4)
       .then((r) => {
-        if (!cancelled) setRankings(r.data);
+        if (!cancelled) {
+          setRankings(r.data);
+          setRankingsError(false);
+        }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
           setRankings(null);
+          setRankingsErrorText(apiErrorMessage(err, "加载失败"));
           setRankingsError(true);
         }
       })
@@ -251,9 +293,35 @@ export default function HomePage() {
   const retryRankings = () => {
     setRankings(null);
     setRankingsError(false);
+    setRankingsErrorText("加载失败");
     setRankingsLoading(true);
     setRankingsRetry((n) => n + 1);
   };
+
+  // 左侧榜单显示设置（localStorage: ouo:home-rankings-v1，默认全开；全关时收起侧栏）
+  const [rankSettings, setRankSettings] = useState<HomeRankSettings>(DEFAULT_HOME_RANK_SETTINGS);
+
+  useEffect(() => {
+    // 延后一个 tick 读取 localStorage，避免在 effect 内同步 setState 触发级联渲染（也避免 SSR 水合不一致）
+    const id = window.setTimeout(() => setRankSettings(loadHomeRankSettings()), 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  const updateRankSettings = useCallback((next: HomeRankSettings) => {
+    setRankSettings(next);
+    saveHomeRankSettings(next);
+  }, []);
+
+  const anyRankVisible = rankSettings.posts || rankSettings.guilds || rankSettings.issues;
+  const homeLayoutClass = [
+    "home-layout",
+    anyRankVisible ? "" : "home-layout--no-sidebar",
+    rankSettings.posts ? "" : "rank-hide-posts",
+    rankSettings.guilds ? "" : "rank-hide-guilds",
+    rankSettings.issues ? "" : "rank-hide-issues",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   useEffect(() => {
     void startPosts();
@@ -266,7 +334,7 @@ export default function HomePage() {
     <>
       {/* 首页公告：仅首页渲染，位于全局 Header 下方（跨页面布局不挂载） */}
       <AnnouncementBanner />
-      <div className="home-layout">
+      <div className={homeLayoutClass}>
         <div className="home-main">
           <h1 className="sr-only">妖精论坛</h1>
           <FeedSection
@@ -302,6 +370,7 @@ export default function HomePage() {
             moreHref="/newspaper"
             emptyText="还没有发布的期刊"
             state={issues}
+            errorText={issuesErrorText}
           >
             {issues.items.map((it) => (
               <NewspaperCard key={it.id} issue={it} />
@@ -322,10 +391,19 @@ export default function HomePage() {
           </FeedSection>
         </div>
 
-        <aside className="home-sidebar" aria-label="热门榜单">
-          <RankingsSidebar data={rankings} loading={rankingsLoading} error={rankingsError} onRetry={retryRankings} />
+        <aside className={`home-sidebar${anyRankVisible ? "" : " is-hidden"}`} aria-label="热门榜单" hidden={!anyRankVisible}>
+          <RankingsSidebar
+            data={rankings}
+            loading={rankingsLoading}
+            error={rankingsError}
+            errorText={rankingsErrorText}
+            onRetry={retryRankings}
+            visible={rankSettings}
+          />
         </aside>
       </div>
+      {/* 首页右下角显示设置悬浮按钮（仅首页） */}
+      <HomeSettingsFab settings={rankSettings} onChange={updateRankSettings} />
     </>
   );
 }

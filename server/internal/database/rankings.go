@@ -16,7 +16,7 @@ func (d *DB) RankingPosts(ctx context.Context, limit int) ([]models.RankingPost,
 		JOIN users u ON u.id = p.user_id
 		LEFT JOIN guilds g ON g.id = p.guild_id
 		WHERE p.status = 1 AND p.published_at <= NOW() AND u.is_banned = 0
-		ORDER BY p.views DESC, p.likes DESC, p.created_at DESC
+		ORDER BY p.views DESC, p.likes DESC, COALESCE(p.published_at, p.created_at) DESC, p.id DESC
 		LIMIT $1`, limit)
 	if err != nil {
 		return nil, err

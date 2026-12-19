@@ -21,6 +21,7 @@ import { ApiException, EmbedKind, mediaApi } from "@/lib/api";
 import { USER_EMBED_FIELDS } from "@/lib/embed";
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
+import SelectionToolbar from "./SelectionToolbar";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
 
 /** 图片约束（与服务端一致） */
@@ -535,6 +536,8 @@ export default function RichTextEditor({
               </div>
             )}
           </div>
+          {/* 选中文本悬浮工具栏（加粗/斜体/下划线/删除线/行内代码/链接） */}
+          <SelectionToolbar editor={editor} onLink={openLinkModal} />
         </>
       )}
 

@@ -193,8 +193,8 @@
 }
 
 /* 键盘焦点环：基础样式在 base.css，这里显式保证按钮可见品牌色焦点 */
-.post-action-btn:focus-visible,
-.post-comment-fab:focus-visible {
+html.kb-nav .post-action-btn:focus-visible,
+html.kb-nav .post-comment-fab:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
@@ -282,7 +282,8 @@
 .post-comment-fab {
     position: fixed;
     right: 24px;
-    bottom: 24px;
+    /* 让出右下角全局「返回顶部」按钮（bottom:24 + 52px 高，见 floating-actions.css） */
+    bottom: 96px;
     z-index: 95;
     display: inline-flex;
     align-items: center;
@@ -312,7 +313,7 @@
 @media (max-width: 700px) {
     .post-comment-fab {
         right: 14px;
-        bottom: 14px;
+        bottom: 80px;
         padding: 8px 14px;
         font-size: 12px;
     }

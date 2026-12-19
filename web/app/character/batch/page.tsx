@@ -10,7 +10,7 @@ import CharacterBatchCard from "@/components/character/CharacterBatchCard";
 import CharacterBatchConfirmModal from "@/components/character/CharacterBatchConfirmModal";
 import { useToast } from "@/components/Toast";
 import { useStore } from "@/lib/store";
-import { ApiException } from "@/lib/api";
+import { ApiException, apiErrorMessage } from "@/lib/api";
 import {
   batchErrorsFrom,
   characterApi,
@@ -59,7 +59,7 @@ export default function CharacterBatchPage() {
       setQuota(r.quota);
       setQuotaError("");
     } catch (e) {
-      setQuotaError(e instanceof ApiException ? e.message : "配额加载失败");
+      setQuotaError(apiErrorMessage(e, "配额加载失败"));
     }
   }, [user]);
 
@@ -75,7 +75,7 @@ export default function CharacterBatchPage() {
       })
       .catch((e) => {
         if (!alive) return;
-        setQuotaError(e instanceof ApiException ? e.message : "配额加载失败");
+        setQuotaError(apiErrorMessage(e, "配额加载失败"));
       });
     return () => {
       alive = false;
@@ -127,8 +127,9 @@ export default function CharacterBatchPage() {
       if (contentRef.current !== requested) return;
       const errs = batchErrorsFrom(e);
       setParseErrors(errs);
-      setParseMessage(e instanceof ApiException ? e.message : "解析失败");
-      toast(e instanceof ApiException ? e.message : "解析失败", "error");
+      const msg = apiErrorMessage(e, "解析失败");
+      setParseMessage(msg);
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -155,7 +156,7 @@ export default function CharacterBatchPage() {
     } catch (e) {
       const errs = batchErrorsFrom(e);
       if (errs.length > 0) setParseErrors(errs);
-      const msg = e instanceof ApiException ? e.message : "批量创建失败";
+      const msg = apiErrorMessage(e, "批量创建失败");
       setSubmitError(msg);
       toast(msg, "error");
       const code = e instanceof ApiException ? e.code : undefined;
@@ -242,7 +243,7 @@ export default function CharacterBatchPage() {
           </div>
           <p className="cb-hint">
             <i className="fa fa-info-circle" aria-hidden="true"></i>
-            草稿只有你自己能看到：到「我的主页 → 设定信息」选中角色继续完善，点「完成并公开」后才会出现在主页。
+            草稿只有你自己能看到：到「我的主页 → OC 信息」选中角色继续完善，点「完成并公开」后才会出现在主页。
           </p>
         </section>
       </div>
@@ -257,10 +258,10 @@ export default function CharacterBatchPage() {
       <header className="cb-head">
         <div>
           <Link href={`/users/${encodeURIComponent(user.id)}#user-character`} className="cb-back">
-            <i className="fa fa-arrow-left" aria-hidden="true"></i> 返回角色设定列表
+            <i className="fa fa-arrow-left" aria-hidden="true"></i> 返回 OC 列表
           </Link>
           <h1>批量添加 OC</h1>
-          <p>一次粘贴多个角色设定，服务端解析并统一创建为草稿。</p>
+          <p>一次粘贴多个 OC，服务端解析并统一创建为草稿。</p>
         </div>
         <Link href="/character/batch/rules" className="cb-btn cb-btn-ghost">
           <i className="fa fa-book" aria-hidden="true"></i> 查看批量添加规则

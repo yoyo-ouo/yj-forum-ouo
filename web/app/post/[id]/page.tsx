@@ -16,14 +16,10 @@ import CategoryBadge from "@/components/ui/CategoryBadge";
 import SpaceBadge from "@/components/ui/SpaceBadge";
 import BackButton from "@/components/ui/BackButton";
 import OpenInAppButton from "@/components/OpenInAppButton";
-import { postApi, Comment, ApiException, type Post } from "@/lib/api";
+import FeatureUnavailable from "@/components/ui/FeatureUnavailable";
+import { postApi, Comment, apiErrorMessage, type Post } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { formatTime, isScheduledPost } from "@/lib/constants";
-
-/** 提取接口错误文案：ApiException 用服务端消息，其余用兜底文案 */
-function errorText(e: unknown, fallback: string): string {
-  return e instanceof ApiException ? e.message : fallback;
-}
 
 /** 定时发布时间展示（YYYY-MM-DD HH:mm，本地时区） */
 function fmtDateTime(v?: string) {
@@ -45,6 +41,8 @@ export default function PostDetailPage() {
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
   const [err, setErr] = useState("");
+  // 操作类错误（点赞/收藏/评论/删除）：在操作按钮附近行内展示
+  const [actionError, setActionError] = useState("");
   const [loading, setLoading] = useState(true);
   const [commentsLoading, setCommentsLoading] = useState(true);
   // 评论游标翻页：hasMore + 下一页游标（本页最旧一条的 id）
@@ -69,7 +67,7 @@ export default function PostDetailPage() {
       setLiked(r.liked);
       setFavorited(r.favorited);
     } catch (e) {
-      setErr(e instanceof ApiException ? e.message : "帖子不存在");
+      setErr(apiErrorMessage(e, "帖子不存在"));
     } finally {
       setLoading(false);
     }
@@ -84,7 +82,7 @@ export default function PostDetailPage() {
       setCommentsError("");
     } catch (e) {
       // 评论拉取失败不打断正文阅读，但要显式提示失败并提供重试（不能显示成“暂无评论”）
-      setCommentsError(e instanceof ApiException ? e.message : "评论加载失败");
+      setCommentsError(apiErrorMessage(e, "评论加载失败"));
     } finally {
       setCommentsLoading(false);
     }
@@ -111,7 +109,7 @@ export default function PostDetailPage() {
       setCommentsHasMore(!!r.has_more);
       setCommentsCursor(r.next_cursor || "");
     } catch (e) {
-      toast(errorText(e, "加载更早的评论失败"), "error");
+      toast(apiErrorMessage(e, "加载更早的评论失败"), "error");
     } finally {
       setLoadingMoreComments(false);
     }
@@ -146,36 +144,45 @@ export default function PostDetailPage() {
 
   const doLike = async () => {
     if (!userId) return router.push("/auth");
+    setActionError("");
     try {
       const r = await postApi.like(id);
       setLiked(r.liked);
       setPost((p) => (p ? { ...p, likes: r.likes } : p));
     } catch (e) {
-      toast(errorText(e, "操作失败，请稍后再试"), "error");
+      const msg = apiErrorMessage(e, "操作失败，请稍后再试");
+      setActionError(msg);
+      toast(msg, "error");
     }
   };
 
   const doLikeComment = async (c: Comment) => {
     if (!userId) return router.push("/auth");
+    setActionError("");
     try {
       const r = await postApi.likeComment(c.id);
       setComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, likes: r.likes, liked_by_me: r.liked } : x)));
     } catch (e) {
-      toast(errorText(e, "操作失败，请稍后再试"), "error");
+      const msg = apiErrorMessage(e, "操作失败，请稍后再试");
+      setActionError(msg);
+      toast(msg, "error");
     }
   };
 
   const doFavorite = async () => {
     if (!userId) return router.push("/auth");
+    setActionError("");
     try {
       const r = await postApi.favorite(id);
       setFavorited(r.favorited);
     } catch (e) {
-      toast(errorText(e, "操作失败，请稍后再试"), "error");
+      const msg = apiErrorMessage(e, "操作失败，请稍后再试");
+      setActionError(msg);
+      toast(msg, "error");
     }
   };
 
-  const submitComment = async (altcha?: string) => {
+  const submitComment = async (altcha?: string, tags?: string[]) => {
     if (!userId) return router.push("/auth");
     if (submittingComment) return; // 提交中：忽略重复点击/快捷键，防重复发送
     const content = commentText.trim();
@@ -184,15 +191,18 @@ export default function PostDetailPage() {
       return;
     }
     setSubmittingComment(true);
+    setActionError("");
     try {
       // 评论存 HTML（content_format=html）；回复仅与直接对象建立 parent_id 关联
-      const r = await postApi.createComment(id, content, replyTo?.id, "html", altcha);
+      const r = await postApi.createComment(id, content, replyTo?.id, "html", altcha, tags);
       setComments((prev) => [...prev, r.comment]);
       setCommentText("");
       setReplyTo(null);
       toast(replyTo ? "回复发送成功" : "评论发送成功", "success");
     } catch (e) {
-      toast(errorText(e, "发送失败，请稍后再试"), "error");
+      const msg = apiErrorMessage(e, "发送失败，请稍后再试");
+      setActionError(msg);
+      toast(msg, "error");
     } finally {
       setSubmittingComment(false);
     }
@@ -210,6 +220,7 @@ export default function PostDetailPage() {
   const confirmDelete = async () => {
     if (!deleteTarget || deleting) return;
     setDeleting(true);
+    setActionError("");
     try {
       if (deleteTarget.kind === "comment") {
         await postApi.deleteComment(deleteTarget.id);
@@ -221,7 +232,9 @@ export default function PostDetailPage() {
       }
       setDeleteTarget(null);
     } catch (e) {
-      toast(errorText(e, "操作失败，请稍后再试"), "error");
+      const msg = apiErrorMessage(e, "操作失败，请稍后再试");
+      setActionError(msg);
+      toast(msg, "error");
     } finally {
       setDeleting(false);
     }
@@ -238,11 +251,19 @@ export default function PostDetailPage() {
     return (
       <div className="post-error" role="alert" style={{ padding: 40 }}>
         <h1 className="sr-only">帖子详情</h1>
-        {err || "帖子不存在"}
+        <FeatureUnavailable
+          message={err || "帖子不存在"}
+          onRetry={() => {
+            setErr("");
+            setLoading(true);
+            void load();
+          }}
+        />
       </div>
     );
 
   const mainCount = comments.filter((c) => !c.parent_id).length;
+  const postTags = (post.tags || []).filter((t) => t && t.name);
 
   const sharePost = async () => {
     const url = window.location.href;
@@ -278,6 +299,15 @@ export default function PostDetailPage() {
             )}
           </div>
           <h1 className="post-title">{post.title}</h1>
+          {postTags.length > 0 ? (
+            <div className="post-card-tags post-detail-tags" style={{ margin: "8px 0 4px" }}>
+              {postTags.map((t) => (
+                <span key={t.id ?? t.name} className="post-card-tag">
+                  #{t.name}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           <div className="post-author-row">
             <Link href={`/users/${post.user_id}`} className="post-author-avatar">
@@ -291,7 +321,7 @@ export default function PostDetailPage() {
                 <UserGuildChip name={post.user_guild_name} color={post.user_guild_theme_color} isLeader={post.user_is_leader} />
               </div>
               <div className="post-author-meta">
-                <span>{formatTime(post.created_at)}</span>
+                <span>{formatTime(post.published_at || post.created_at)}</span>
                 <span>·</span>
                 <span>
                   <i className="fa fa-eye" aria-hidden="true"></i>
@@ -364,6 +394,9 @@ export default function PostDetailPage() {
               showDownloadLink={false}
             />
           </div>
+          {actionError ? (
+            <FeatureUnavailable className="post-action-error" message={actionError} />
+          ) : null}
         </article>
 
         <div className="comment-section" ref={commentSectionRef}>
@@ -447,7 +480,7 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
       toast("举报成功，感谢反馈！", "success");
       onClose();
     } catch (e: unknown) {
-      toast(errorText(e, "举报失败"), "error");
+      toast(apiErrorMessage(e, "举报失败"), "error");
     } finally {
       setSubmitting(false);
     }

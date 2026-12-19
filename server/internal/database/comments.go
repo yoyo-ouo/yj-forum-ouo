@@ -10,12 +10,64 @@ import (
 	"yj-forum/server/internal/models"
 )
 
+// attachCommentTags批量挂载评论标签；无标签时写入空切片，保证 JSON 为 [] 而非 null。
+func attachCommentTags(ctx context.Context, q DBTX, comments []models.Comment) error {
+	if len(comments) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(comments))
+	for i := range comments {
+		comments[i].Tags = []models.Tag{}
+		ids = append(ids, comments[i].ID)
+	}
+	tags, err := FetchCommentTags(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for i := range comments {
+		if t := tags[comments[i].ID]; len(t) > 0 {
+			comments[i].Tags = t
+		}
+	}
+	return nil
+}
+
+// attachReplyTags 批量为回复/用户评论项（内嵌 Comment）挂载标签。
+func attachReplyTags(ctx context.Context, q DBTX, replies []models.ReplyItem) error {
+	if len(replies) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(replies))
+	for i := range replies {
+		replies[i].Tags = []models.Tag{}
+		ids = append(ids, replies[i].ID)
+	}
+	tags, err := FetchCommentTags(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for i := range replies {
+		if t := tags[replies[i].ID]; len(t) > 0 {
+			replies[i].Tags = t
+		}
+	}
+	return nil
+}
+
 // AddComment 添加评论/回复（content 由调用方净化后传入；contentFormat 标记存储形态）。
-func (d *DB) AddComment(ctx context.Context, postID, userID, content, contentFormat string, parentID *string) (*models.Comment, error) {
+// tags 为原始标签名（内部再规范化一次兜底）；标签与评论同事务写入，失败不落孤立关系。
+func (d *DB) AddComment(ctx context.Context, postID, userID, content, contentFormat string, parentID *string, tags []string) (*models.Comment, error) {
+	names, err := NormalizeTagNames(tags)
+	if err != nil {
+		return nil, err
+	}
 	id := GenID("CM")
-	err := d.Tx(ctx, func(tx pgx.Tx) error {
+	err = d.Tx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO comments (id, post_id, user_id, content, content_format, parent_id) VALUES ($1,$2,$3,$4,$5,$6)`,
 			id, postID, userID, content, contentFormat, parentID); err != nil {
+			return err
+		}
+		if err := ReplaceCommentTagsTx(ctx, tx, id, names); err != nil {
 			return err
 		}
 		return syncMediaReferencesTx(ctx, tx, "comment", id, content)
@@ -43,6 +95,14 @@ func (d *DB) GetComment(ctx context.Context, id string) (*models.Comment, error)
 		return nil, err
 	}
 	c.CreatedAt = createdAt
+	c.Tags = []models.Tag{}
+	tags, err := FetchCommentTags(ctx, d.Pool, []string{c.ID})
+	if err != nil {
+		return nil, err
+	}
+	if t := tags[c.ID]; len(t) > 0 {
+		c.Tags = t
+	}
 	return &c, nil
 }
 
@@ -119,9 +179,14 @@ func (d *DB) GetPostComments(ctx context.Context, postID string, limit int, befo
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
+	rows.Close()
 	hasMore := len(comments) > limit
 	if hasMore {
 		comments = comments[:limit]
+	}
+	// 标签随匿名基底一起挂载：列表缓存（comments:post:*）因此包含 tags。
+	if err := attachCommentTags(ctx, d.Pool, comments); err != nil {
+		return nil, false, err
 	}
 	// 反转为升序：前端沿用「升序 → reverse 展示最新在前」的既有逻辑
 	for i, j := 0, len(comments)-1; i < j; i, j = i+1, j-1 {
@@ -273,7 +338,14 @@ func (d *DB) GetRepliesToMyComments(ctx context.Context, userID string, page, pa
 		r.CreatedAt = createdAt
 		replies = append(replies, r)
 	}
-	return replies, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close()
+	if err := attachReplyTags(ctx, d.Pool, replies); err != nil {
+		return nil, 0, err
+	}
+	return replies, total, nil
 }
 
 // GetUserComments 用户发表的评论。
@@ -319,5 +391,12 @@ func (d *DB) GetUserComments(ctx context.Context, userID, viewer string, page, p
 		r.CreatedAt = createdAt
 		replies = append(replies, r)
 	}
-	return replies, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close()
+	if err := attachReplyTags(ctx, d.Pool, replies); err != nil {
+		return nil, 0, err
+	}
+	return replies, total, nil
 }

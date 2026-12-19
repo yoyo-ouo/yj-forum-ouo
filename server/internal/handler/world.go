@@ -20,6 +20,7 @@ import (
 	"yj-forum/server/internal/config"
 	"yj-forum/server/internal/database"
 	"yj-forum/server/internal/mention"
+	"yj-forum/server/internal/models"
 	"yj-forum/server/internal/sanitize"
 	"yj-forum/server/internal/sse"
 )
@@ -119,8 +120,9 @@ func (h *WorldHandler) ListMessages(c *gin.Context) {
 // ---- POST /world/messages ----
 
 type worldCreateReq struct {
-	ContentHTML string `json:"content_html"`
-	ParentID    *int64 `json:"parent_id"`
+	ContentHTML string   `json:"content_html"`
+	ParentID    *int64   `json:"parent_id"`
+	Tags        []string `json:"tags"`
 }
 
 // CreateMessage 发布消息：富文本净化、禁 data-embed、纯文本 0-2000 字（可纯图片）、最多 9 张图。
@@ -156,12 +158,17 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "最多 @5 位用户"})
 		return
 	}
+	tagNames, err := database.NormalizeTagNames(req.Tags)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+		return
+	}
 	var parentID *int64
 	if req.ParentID != nil && *req.ParentID > 0 {
 		parentID = req.ParentID
 	}
 
-	id, err := h.DB.CreateWorldMessage(c.Request.Context(), uid, content, "html", parentID)
+	id, err := h.DB.CreateWorldMessageWithTags(c.Request.Context(), uid, content, "html", parentID, tagNames)
 	switch {
 	case errors.Is(err, database.ErrWorldParentNotFound):
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "引用的消息不存在"})
@@ -176,24 +183,22 @@ func (h *WorldHandler) CreateMessage(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "发送失败"})
 		return
 	}
-	// @提及：世界频道没有独立路由，通知里带 world_message_id 供前端打开浮窗定位。
+	// 回复通知与 @提及：世界频道没有独立路由，通知里带 world_message_id 供前端打开浮窗定位。
+	// 异步执行不阻塞发布响应；同一消息里被回复者的 @ 提及会被跳过（回复优先，只收到 1 条）。
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		actorName, actorAvatar := "", ""
-		if u, uerr := h.DB.GetUserByID(ctx, uid); uerr == nil && u != nil {
-			actorName, actorAvatar = u.Name, u.Avatar
-		}
-		notifyMentions(ctx, h.DB, mentionNotifyParams{
-			ActorID: uid, ActorName: actorName, ActorAvatar: actorAvatar,
-			Kind: "world", TargetID: strconv.FormatInt(id, 10), Content: content,
-			Excerpt:      truncateRunes(sanitize.StripTagsAndTrim(content), 200),
-			DedupePrefix: "mention_world", CreatedAt: time.Now().UTC(),
+		notifyWorldMessageCreated(ctx, h.DB, worldMessageNoticeParams{
+			MessageID: id, ParentID: parentID, SenderID: uid, Content: content, CreatedAt: time.Now().UTC(),
 		})
 	}()
 
-	// 创建响应同样附带 parent 摘要（与列表/SSE 保持一致；无引用时为 null）。
-	resp := gin.H{"success": true, "id": id, "parent": nil}
+	// 创建响应同样附带 parent 摘要与 tags（与列表/SSE 保持一致；无引用时 parent 为 null，无标签时 tags 为 []）。
+	tags := []models.Tag{}
+	if savedTags, terr := h.DB.GetWorldMessageTags(c.Request.Context(), id); terr == nil && savedTags != nil {
+		tags = savedTags
+	}
+	resp := gin.H{"success": true, "id": id, "parent": nil, "tags": tags}
 	if parentID != nil {
 		if parents, perr := h.DB.GetWorldMessageParents(c.Request.Context(), []int64{*parentID}); perr == nil {
 			if p, ok := parents[*parentID]; ok {

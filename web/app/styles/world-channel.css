@@ -21,16 +21,16 @@
     color: #fff;
     cursor: pointer;
     box-shadow: -4px 6px 22px var(--color-shadow-card);
-    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .world-channel-launcher:hover {
-    transform: translateX(-3px);
     background: var(--color-secondary);
     box-shadow: -6px 8px 26px var(--color-shadow-card);
 }
 
-.world-channel-launcher:focus-visible {
+/* 键盘焦点环仅在键盘导航模态（html.kb-nav）下显示；鼠标点击不保留额外焦点边框 */
+html.kb-nav .world-channel-launcher:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 3px;
 }
@@ -284,7 +284,7 @@
     font-weight: 500;
 }
 
-.world-transport-btn:focus-visible {
+html.kb-nav .world-transport-btn:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 1px;
 }
@@ -310,7 +310,7 @@
     color: var(--color-text-accent);
 }
 
-.world-window-close:focus-visible {
+html.kb-nav .world-window-close:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
@@ -338,6 +338,13 @@
 /* 单条消息：左右布局（本人靠右） */
 .world-msg-focus {
   animation: worldMsgFocus 2.2s ease;
+}
+
+/* 当前回复目标：背景 + 左侧强调条（与原型 .msg.reply-active 一致） */
+.world-msg.reply-active {
+  border-radius: 8px;
+  background: var(--color-bg-item-hover);
+  box-shadow: inset 2px 0 0 var(--color-text-accent);
 }
 
 @keyframes worldMsgFocus {
@@ -458,16 +465,109 @@
     color: inherit !important;
 }
 
+/* 悬停回复按钮：桌面 hover 显示，移动端/无 hover 常显 */
+.world-msg-reply-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3px;
+    margin-left: 2px;
+    padding: 1px 7px;
+    border: 1px solid var(--color-border-card);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.world-msg-reply-btn i {
+    font-size: 10px;
+    color: inherit;
+}
+.world-msg:hover .world-msg-reply-btn,
+.world-msg.reply-active .world-msg-reply-btn,
+.world-msg-reply-btn:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.world-msg-reply-btn:hover {
+    border-color: var(--color-border-focus);
+    background: var(--color-bg-item-hover);
+    color: var(--color-accent-text);
+}
+
+@media (hover: none), (max-width: 700px) {
+    .world-msg-reply-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+/* 回复引用条（消息内）：优先服务端 parent 摘要，可点击定位父消息 */
 .world-msg-reply {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 11px;
+    max-width: 100%;
+    padding: 2px 8px;
+    border: none;
+    border-left: 2px solid var(--color-primary-border);
+    border-radius: 0 6px 6px 0;
+    background: var(--color-bg-item-hover);
     color: var(--color-text-tertiary);
+    font-family: inherit;
+    font-size: 11.5px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.world-msg-reply i {
-    font-size: 10px;
+.world-msg-reply:hover {
+    border-left-color: var(--color-text-accent);
+    background: var(--color-bg-item-active);
+    color: var(--color-text-secondary);
+}
+
+.world-msg-reply b {
+    flex-shrink: 0;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+}
+
+.world-msg-reply-excerpt {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 消息标签行（#name，accent 色；无标签不渲染） */
+.world-msg-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.world-msg.me .world-msg-tags {
+    justify-content: flex-end;
+}
+
+.world-msg-tag {
+    color: var(--color-accent-text);
+    white-space: nowrap;
 }
 
 .world-msg-bubble {
@@ -718,12 +818,75 @@
     flex-shrink: 0;
 }
 
+/* 输入区上方回复引用条：回复 @某人：摘要 + × 取消 */
+.world-reply-bar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--color-border-divider);
+    background: var(--color-bg-item-hover);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--color-text-secondary);
+}
+
+.world-reply-bar > i {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+}
+
+.world-reply-bar-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.world-reply-bar-text b {
+    font-weight: 500;
+    color: var(--color-text-primary);
+}
+
+.world-reply-bar-cancel {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.world-reply-bar-cancel:hover {
+    background: var(--color-bg-icon-hover);
+    color: var(--color-accent-text);
+}
+
+.world-reply-bar + .world-input-bar {
+    border-top: none;
+}
+
 /* 底部输入条 + 复用 CommentEditor 的紧凑化覆盖 */
 .world-input-bar {
     flex-shrink: 0;
     padding: 7px 12px 10px;
     border-top: 1px solid var(--color-border-divider);
     background: var(--color-bg-card);
+}
+
+/* 世界消息标签输入（compact TagInput） */
+.world-input-tags {
+    margin-top: 6px;
 }
 
 .world-input-hint {
@@ -950,7 +1113,10 @@
     .world-skeleton,
     .world-resize-handle,
     .world-resize-se::after,
-    .world-transport-btn {
+    .world-transport-btn,
+    .world-msg-reply-btn,
+    .world-msg-reply,
+    .world-reply-bar-cancel {
         animation: none;
         transition: none;
     }

@@ -7,12 +7,15 @@ export class ApiException extends Error {
   status: number;
   /** 业务错误码（如 GUILD_JOIN_PENDING_OTHER）；旧接口可能为空。 */
   code?: string;
+  /** 数字形态的业务码（如功能可用性 50301 维护中 / 50302 不可用）。 */
+  featureCode?: number;
   /** 原始响应体：页面可按需读取附加字段（如跨馆待审的 guild 摘要）。 */
   payload?: ApiResponse;
   constructor(status: number, message: string, payload?: ApiResponse) {
     super(message);
     this.status = status;
     this.code = typeof payload?.code === "string" ? payload.code : undefined;
+    this.featureCode = typeof payload?.code === "number" ? payload.code : undefined;
     this.payload = payload;
   }
 }
@@ -20,9 +23,38 @@ export class ApiException extends Error {
 export interface ApiResponse<T = unknown> {
   success: boolean;
   message?: string;
-  /** 业务错误码（向后兼容新增字段） */
-  code?: string;
+  /** 业务错误码（字符串业务码或数字功能码 50301/50302） */
+  code?: string | number;
   [key: string]: unknown;
+}
+
+/** 标签（名称不带 #）。 */
+export interface Tag {
+  id: number;
+  name: string;
+  use_count?: number;
+}
+
+/** 功能可用性业务码：维护中 / 不可用。 */
+export const FEATURE_CODE_MAINTENANCE = 50301;
+export const FEATURE_CODE_DISABLED = 50302;
+
+/** 若错误为功能可用性错误，返回对应文案；否则返回 null。 */
+export function featureErrorMessage(err: unknown): string | null {
+  if (err instanceof ApiException) {
+    if (err.featureCode === FEATURE_CODE_MAINTENANCE) return "该功能正在维护中，请稍后再试";
+    if (err.featureCode === FEATURE_CODE_DISABLED) return "该功能暂不可用";
+  }
+  return null;
+}
+
+/** 统一提取可展示给用户的接口错误文案（功能可用性码优先映射为固定文案）。 */
+export function apiErrorMessage(err: unknown, fallback = "加载失败"): string {
+  const featureText = featureErrorMessage(err);
+  if (featureText) return featureText;
+  if (err instanceof ApiException) return err.message || fallback;
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
 }
 
 export interface User {
@@ -74,6 +106,8 @@ export interface Post {
   user_guild_name?: string | null;
   user_guild_theme_color?: string | null;
   user_is_leader?: boolean;
+  // 标签（无标签为空数组）
+  tags?: Tag[];
 }
 
 // 引用选择器默认项（登录用户；帖子 Tab 未输入关键词时展示）
@@ -99,6 +133,8 @@ export interface Comment {
   user_guild_name?: string | null;
   user_guild_theme_color?: string | null;
   user_is_leader?: boolean;
+  // 标签（无标签为空数组）
+  tags?: Tag[];
 }
 
 // 评论列表项：带所属帖子标题（个人中心评论列表用）
@@ -267,6 +303,8 @@ export interface FeedItem {
   comment_count: number;
   created_at?: string;
   updated_at?: string;
+  published_at?: string;
+  tags?: Tag[];
   user_id: string;
   user_name: string;
   user_avatar: string;
@@ -302,6 +340,7 @@ export interface ArticleSearchItem {
   title: string;
   guild_name: string;
   created_at?: string;
+  published_at?: string;
 }
 
 export interface ArticleSearchResult {
@@ -332,6 +371,7 @@ export interface EmbedPostItem {
   user_avatar: string;
   category: string;
   created_at?: string;
+  published_at?: string;
   guild_name: string;
 }
 
@@ -342,6 +382,7 @@ export interface EmbedArticleItem {
   author_name: string;
   author_avatar: string;
   created_at?: string;
+  published_at?: string;
   guild_name: string;
 }
 
@@ -387,6 +428,7 @@ export interface GuildArticle {
   views: number;
   created_at?: string;
   updated_at?: string;
+  published_at?: string;
   author?: GuildLeader | null;
   participants: GuildArticleParticipant[];
   guild_slug?: string;
@@ -616,6 +658,7 @@ export interface PostDraftItem {
   guild_uuid?: string;
   guild_name?: string;
   guild_theme_color?: string;
+  tags?: string[];
 }
 
 /** 帖子草稿详情（作者本人） */
@@ -633,6 +676,8 @@ export interface PostDraftPayload {
   category: string;
   guild_uuid?: string;
   scheduled_at?: string;
+  /** 标签名（不含 #；最多 20 个） */
+  tags?: string[];
   /** 发布幂等 token：同一编辑器会话跨草稿 id 恢复时仍能找回已发布的帖子 */
   publish_token?: string;
 }
@@ -682,7 +727,7 @@ export const postApi = {
     request<{ comments: Comment[]; has_more: boolean; next_cursor: string }>(
       `/posts/${id}/comments?limit=${limit}${beforeId ? `&before_id=${encodeURIComponent(beforeId)}` : ""}`
     ),
-  createComment: (id: string, content: string, parentId?: string, contentFormat?: string, altcha?: string) =>
+  createComment: (id: string, content: string, parentId?: string, contentFormat?: string, altcha?: string, tags?: string[]) =>
     request<{ comment: Comment }>(`/posts/${id}/comments`, {
       method: "POST",
       body: JSON.stringify({
@@ -690,6 +735,7 @@ export const postApi = {
         parent_id: parentId || null,
         ...(contentFormat ? { content_format: contentFormat } : {}),
         ...(altcha ? { altcha } : {}),
+        ...(tags && tags.length > 0 ? { tags } : {}),
       }),
     }),
   deleteComment: (id: string) => request<{ success: boolean }>(`/comments/${id}`, { method: "DELETE" }),
@@ -873,6 +919,12 @@ export const guideApi = {
   getTree: () => request<{ data: { nodes: GuideNodeItem[] } }>("/guides"),
   // 节点详情（含正文 content / content_format）
   getDoc: (id: string) => request<{ data: { node: GuideNodeDetail } }>(`/guides/${encodeURIComponent(id)}`),
+};
+
+// ---- 标签（公开搜索） ----
+export const tagsApi = {
+  search: (q: string, limit = 20) =>
+    request<{ success: boolean; tags: Tag[] }>(`/tags?q=${encodeURIComponent(q)}&limit=${limit}`),
 };
 
 export { request };

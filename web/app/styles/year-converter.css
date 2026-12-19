@@ -153,8 +153,8 @@
 }
 
 /* 键盘焦点补上一圈全局口径的焦点环（:focus 的 outline:none 不得吞掉键盘可达性） */
-.yc-field input:focus-visible,
-.yc-field select:focus-visible {
+html.kb-nav .yc-field input:focus-visible,
+html.kb-nav .yc-field select:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

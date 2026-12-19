@@ -195,25 +195,37 @@
 }
 
 /* ===== 无障碍：跳到主要内容（skip link，layout.tsx 首个可聚焦元素）===== */
-/* 默认移出视口；键盘聚焦时固定显示在左上角（品牌色底 + 白字，不用白边） */
+/* 默认隐藏；键盘首次 Tab 时以轻量悬浮胶囊浮现（不贴边、不用白边、不叠外描边） */
 .skip-link {
     position: fixed;
-    top: 0;
-    left: 0;
+    top: 12px;
+    left: 12px;
     z-index: 2000;
-    padding: 10px 16px;
+    padding: 9px 18px;
+    border-radius: 999px;
     background: var(--color-primary);
     color: #fff;
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.4;
     text-decoration: none;
-    border-radius: 0 0 8px 0;
-    transform: translateY(-120%);
-    transition: transform 0.2s ease;
+    box-shadow: 0 8px 24px var(--color-shadow-card);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-12px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
 .skip-link:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
     transform: translateY(0);
+    outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skip-link {
+        transition: none;
+    }
 }
 
 /* ===== 无障碍：BackButton 由 <a href="#"> 改为 <button> ===== */

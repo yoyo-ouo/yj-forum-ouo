@@ -7,7 +7,7 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useToast } from "@/components/Toast";
 import { useStore } from "@/lib/store";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { characterApi } from "@/lib/api/character";
 import dynamic from "next/dynamic";
 
@@ -68,7 +68,7 @@ export function CharacterSheetProvider({ children }: { children: ReactNode }) {
   const createAndEdit = useCallback(async () => {
     if (creatingRef.current) return;
     if (!user) {
-      toast("登录后才能创建设定", "info");
+      toast("登录后才能创建 OC", "info");
       return;
     }
     creatingRef.current = true;
@@ -78,7 +78,7 @@ export function CharacterSheetProvider({ children }: { children: ReactNode }) {
       openEditor(r.item.id);
       bump();
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "创建失败", "error");
+      toast(apiErrorMessage(e, "创建失败"), "error");
     } finally {
       creatingRef.current = false;
       setCreating(false);

@@ -2,7 +2,7 @@
 "use client";
 
 import { apiUrl } from "@/lib/api-base";
-import { request } from "@/lib/api";
+import { request, type Tag } from "@/lib/api";
 
 /** 消息 id（后端 int64，JSON 为 number）。 */
 export type WorldMessageID = number;
@@ -11,6 +11,16 @@ export type WorldMessageID = number;
  * 世界频道消息（后端 `database.WorldMessage` 的对外形状）：
  * 发送者昵称/头像/会馆为发送时快照，历史消息不随改名或退馆变化。
  */
+/** 被回复消息的服务端摘要（父消息已删除时为 null）。 */
+export interface WorldMessageParent {
+  id: number;
+  sender_name: string;
+  sender_avatar: string;
+  content: string;
+  content_format?: string;
+  created_at?: string;
+}
+
 export interface WorldMessage {
   id: WorldMessageID;
   sender_id: string;
@@ -21,6 +31,10 @@ export interface WorldMessage {
   /** 'html'（富文本）| 'markdown'（0018 迁移导入的历史数据） */
   content_format?: string;
   parent_id?: number | null;
+  /** 被回复消息摘要（服务端下发） */
+  parent?: WorldMessageParent | null;
+  /** 消息标签（无标签为空数组） */
+  tags?: Tag[];
   /** 会馆 UUID（未入馆为空串） */
   guild_id?: string;
   guild_name?: string;
@@ -53,6 +67,8 @@ export interface WorldMessagesResponse {
 export interface WorldSendInput {
   contentHtml: string;
   parentId?: number | null;
+  /** 标签名（不含 #，最多 20 个） */
+  tags?: string[];
 }
 
 /** POST /world/messages 响应。 */
@@ -118,13 +134,14 @@ export const worldApi = {
     return request<WorldMessagesResponse>(`/world/messages?${qs.toString()}`);
   },
 
-  /** 发布消息（需登录；后端 2 秒/用户限流、纯文本 1-2000 字、最多 9 图）。 */
-  create: ({ contentHtml, parentId }: WorldSendInput) =>
+  /** 发布消息（需登录；后端 2 秒/用户限流、纯文本 1-2000 字、最多 9 图；可带 parent_id 回复与 tags 标签）。 */
+  create: ({ contentHtml, parentId, tags }: WorldSendInput) =>
     request<WorldSendResponse>("/world/messages", {
       method: "POST",
       body: JSON.stringify({
         content_html: contentHtml,
         ...(parentId && parentId > 0 ? { parent_id: parentId } : {}),
+        ...(tags && tags.length > 0 ? { tags } : {}),
       }),
     }),
 

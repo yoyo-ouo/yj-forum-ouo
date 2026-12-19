@@ -278,9 +278,11 @@
         color: var(--color-text-primary);
         padding: 7px 0;
     }
-    /* 输入框 outline 被重置，由搜索框容器提供品牌色焦点环 */
+    /* 输入框 outline 被重置：普通聚焦仅单层边框反馈，键盘导航下由容器提供外焦点环 */
     .search-layer-bar:focus-within {
         border-color: var(--color-border-focus);
+    }
+    html.kb-nav .search-layer-bar:focus-within {
         box-shadow: 0 0 0 2px var(--color-border-focus);
     }
     .search-layer-input::placeholder {
@@ -398,7 +400,8 @@
 
 /* 小屏设备竖屏显示 */
 @media (max-width: 480px) and (orientation: portrait) {
-    #header {
+    /* 用 html #header 提高特异性：elements.css（在入口中后引入）的 #header{height:70px} 否则会覆盖这里的 60px */
+    html #header {
         height: 60px;
         padding: 0 10px;
     }

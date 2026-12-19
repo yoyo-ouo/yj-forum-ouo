@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Comment } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
+import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { UserAvatar, UserName } from "./ui/UserAvatar";
 import { UserGuildChip } from "./ui/UserGuildChip";
 import Markdown from "./Markdown";
@@ -54,6 +55,15 @@ function CommentItem({
         <div className="comment-text">
           {c.content_format === "html" ? <RichContent content={c.content} /> : <Markdown content={c.content} />}
         </div>
+        {c.tags && c.tags.length > 0 && (
+          <div className="comment-tags">
+            {c.tags.map((t) => (
+              <span key={t.id} className="comment-tag">
+                #{t.name}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="comment-footer">
           <button
             type="button"
@@ -146,7 +156,8 @@ export default function CommentSection({
   replyTo: { id: string; name: string } | null;
   setReplyTo: (v: { id: string; name: string } | null) => void;
   onChangeReplyText: (html: string) => void;
-  onSubmit: (altcha?: string) => void;
+  /** 提交评论：altcha 为可选人机验证 payload；tags 为本次评论携带的标签（无标签为空数组） */
+  onSubmit: (altcha?: string, tags?: string[]) => void;
   onDelete: (id: string) => void;
   onLike: (c: Comment) => void;
   /** 提交中：禁用发送按钮，防双击重复 */
@@ -166,6 +177,40 @@ export default function CommentSection({
   onRetry?: () => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // 评论标签：随评论一起提交（最多 20 个，独立于正文）
+  const [tags, setTags] = useState<string[]>([]);
+  const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
+  // 合规弹窗等待中：防止重复提交
+  const confirmingRef = useRef(false);
+  const prevSubmittingRef = useRef(submitting);
+
+  // 提交成功（父级清空输入并结束 submitting）后清空标签；发送失败则保留
+  useEffect(() => {
+    const was = prevSubmittingRef.current;
+    prevSubmittingRef.current = submitting;
+    if (was && !submitting && !replyText.trim() && tags.length > 0) {
+      setTags([]);
+    }
+  }, [submitting, replyText, tags.length]);
+
+  /** 编辑器提交入口：先做合规确认（含链接/图片/媒体时弹窗），确认后再交给父级发送 */
+  const handleEditorSubmit = (altcha?: string) => {
+    if (confirmingRef.current || submitting) return;
+    confirmingRef.current = true;
+    void (async () => {
+      try {
+        const ok = await confirmCompliance(replyText);
+        if (!ok) {
+          // 等待弹窗卸载与焦点归还后再聚焦编辑器
+          window.setTimeout(() => editorRef.current?.focus(), 0);
+          return;
+        }
+        onSubmit(altcha, tags);
+      } finally {
+        confirmingRef.current = false;
+      }
+    })();
+  };
 
   const { mainComments, replyMap, parentMap } = useMemo(() => {
     const parentMap: Record<string, Comment> = {};
@@ -225,12 +270,15 @@ export default function CommentSection({
           <CommentEditor
             value={replyText}
             onChange={onChangeReplyText}
-            onSubmit={onSubmit}
+            onSubmit={handleEditorSubmit}
             placeholder={replyTo ? `回复 ${replyTo.name}…` : "写下你的评论…"}
             editorRef={editorRef}
             submitting={submitting}
             allowMentions
             captcha
+            showTags
+            tags={tags}
+            onTagsChange={setTags}
           />
         </div>
       ) : (
@@ -329,6 +377,8 @@ export default function CommentSection({
           </>
         )}
       </div>
+      {/* 内容合规确认弹窗（评论含链接/图片/媒体时发送前弹出） */}
+      {complianceModal}
     </>
   );
 }

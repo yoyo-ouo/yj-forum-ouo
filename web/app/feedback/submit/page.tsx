@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
-import { ApiException, miscApi } from "@/lib/api";
+import { apiErrorMessage, miscApi } from "@/lib/api";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 
 /** 提交反馈：游客也可提交，成功后引导去反馈中心查看 */
@@ -63,7 +63,7 @@ export default function FeedbackSubmitPage() {
       altchaRef.current?.reset();
       setDone(true);
     } catch (e) {
-      const msg = e instanceof ApiException ? e.message : "提交失败，请稍后重试";
+      const msg = apiErrorMessage(e, "提交失败，请稍后重试");
       setSubmitError(msg);
       toast(msg, "error");
     } finally {

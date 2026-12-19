@@ -780,15 +780,15 @@
     border-radius: 8px;
 }
 
-.user-profile-stats .stat-item-clickable:focus-visible,
-.user-name-clickable:focus-visible,
-.user-meta-clickable:focus-visible {
+html.kb-nav .user-profile-stats .stat-item-clickable:focus-visible,
+html.kb-nav .user-name-clickable:focus-visible,
+html.kb-nav .user-meta-clickable:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
 
 /* 昵称位于 overflow:hidden 的 h1 内，焦点环改为向内收避免被裁剪 */
-.user-profile-info h1 button#user-profile-name:focus-visible {
+html.kb-nav .user-profile-info h1 button#user-profile-name:focus-visible {
     outline-offset: -2px;
 }
 
@@ -804,7 +804,7 @@ a.post-item {
     text-decoration: none;
 }
 
-a.post-item:focus-visible {
+html.kb-nav a.post-item:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
     border-color: var(--color-border-focus);
@@ -821,7 +821,7 @@ a.post-item:focus-visible {
     color: var(--color-accent-text);
 }
 
-.post-item-title-link:focus-visible {
+html.kb-nav .post-item-title-link:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
     border-radius: 4px;

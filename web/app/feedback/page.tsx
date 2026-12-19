@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
-import { feedbackApi, FeedbackDetail, FeedbackListItem, FeedbackLog, FeedbackStat } from "@/lib/api";
+import { apiErrorMessage, feedbackApi, FeedbackDetail, FeedbackListItem, FeedbackLog, FeedbackStat } from "@/lib/api";
 import { formatTime, timeAgo } from "@/lib/constants";
 
 // 反馈状态：0 未处理 / 1 处理中 / 2 已处理 / 3 关闭（颜色与后端四态一一对应）
@@ -44,11 +44,13 @@ export default function FeedbackPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
+  const [errorText, setErrorText] = useState("");
   const [detailOpen, setDetailOpen] = useState(false);
   const [detail, setDetail] = useState<FeedbackDetail | null>(null);
   const [logs, setLogs] = useState<FeedbackLog[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState(false);
+  const [detailErrorText, setDetailErrorText] = useState("");
   // 请求序号：筛选切换 / 详情切换时丢弃过期响应
   const listSeqRef = useRef(0);
   const detailSeqRef = useRef(0);
@@ -62,6 +64,7 @@ export default function FeedbackPage() {
     } else {
       setLoading(true);
       setError(false);
+      setErrorText("");
     }
     try {
       const r = await feedbackApi.list(status, page, PAGE_SIZE);
@@ -71,7 +74,7 @@ export default function FeedbackPage() {
       setTotal(r.data.total || 0);
       setHasMore(!!r.data.has_more);
       setError(false);
-    } catch {
+    } catch (e) {
       if (seq !== listSeqRef.current) return;
       if (!append) {
         // 首屏/切换筛选失败：错误态 + 重试，而不是伪装成空列表
@@ -79,6 +82,7 @@ export default function FeedbackPage() {
         setTotal(0);
         setHasMore(false);
         setError(true);
+        setErrorText(apiErrorMessage(e, "加载失败，请重试"));
       }
     } finally {
       if (seq === listSeqRef.current) {
@@ -126,16 +130,18 @@ export default function FeedbackPage() {
     setDetail(null);
     setLogs([]);
     setDetailError(false);
+    setDetailErrorText("");
     setDetailLoading(true);
     try {
       const r = await feedbackApi.detail(id);
       if (seq !== detailSeqRef.current) return;
       setDetail(r.data.report);
       setLogs(r.data.logs || []);
-    } catch {
+    } catch (e) {
       if (seq !== detailSeqRef.current) return;
       setDetail(null);
       setDetailError(true);
+      setDetailErrorText(apiErrorMessage(e, "反馈详情加载失败，请重试"));
     } finally {
       if (seq === detailSeqRef.current) setDetailLoading(false);
     }
@@ -206,7 +212,7 @@ export default function FeedbackPage() {
       ) : error ? (
         <div className="feedback-state feedback-error" role="alert">
           <p className="feedback-state-text">
-            <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 加载失败，请重试
+            <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {errorText || "加载失败，请重试"}
           </p>
           <button type="button" className="feedback-retry-btn" onClick={retryList}>
             重试
@@ -253,7 +259,7 @@ export default function FeedbackPage() {
             </h3>
             <div className="feedback-state feedback-error" role="alert">
               <p className="feedback-state-text">
-                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> 反馈详情加载失败，请重试
+                <i className="fa fa-exclamation-circle" aria-hidden="true"></i> {detailErrorText || "反馈详情加载失败，请重试"}
               </p>
               <button type="button" className="feedback-retry-btn" onClick={retryDetail}>
                 重试

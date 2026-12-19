@@ -12,7 +12,8 @@
     --color-text-accent-muted: #84A8B9;
 
     --color-bg-body: #D8E6E4;
-    --color-bg-header: rgba(232, 238, 237, 0.75);
+    /* 不透明等效色：原 rgba(232, 238, 237, 0.75) 叠在 #D8E6E4 上的结果 */
+    --color-bg-header: #E4ECEB;
     --color-bg-footer: #4A6B68;
     --color-bg-search: rgba(255, 255, 255, 0.6);
     --color-bg-search-hover: rgba(255, 255, 255, 0.85);
@@ -69,7 +70,8 @@
     --color-text-accent-muted: #84A8B9;
 
     --color-bg-body: #325a64;
-    --color-bg-header: rgba(46, 70, 89, 0.75);
+    /* 不透明等效色：原 rgba(46, 70, 89, 0.75) 叠在 #325a64 上的结果 */
+    --color-bg-header: #2F4B5C;
     --color-bg-footer: #2E4659;
     --color-bg-search: rgba(26, 36, 35, 0.6);
     --color-bg-search-hover: rgba(26, 36, 35, 0.8);
@@ -117,7 +119,8 @@
     --color-text-accent-muted: #C79A8C;
 
     --color-bg-body: #F3E0D8;
-    --color-bg-header: rgba(255, 244, 238, 0.85);
+    /* 不透明等效色：原 rgba(255, 244, 238, 0.85) 叠在 #F3E0D8 上的结果 */
+    --color-bg-header: #FDF1EB;
     --color-bg-footer: #9E2828;
     --color-bg-search: rgba(255, 255, 255, 0.6);
     --color-bg-search-hover: rgba(255, 255, 255, 0.85);
@@ -175,7 +178,8 @@
     --color-text-accent-muted: #C89B90;
 
     --color-bg-body: #2A1618;
-    --color-bg-header: rgba(62, 27, 29, 0.85);
+    /* 不透明等效色：原 rgba(62, 27, 29, 0.85) 叠在 #2A1618 上的结果 */
+    --color-bg-header: #3B1A1C;
     --color-bg-footer: #5E1F20;
     --color-bg-search: rgba(42, 22, 24, 0.65);
     --color-bg-search-hover: rgba(42, 22, 24, 0.82);

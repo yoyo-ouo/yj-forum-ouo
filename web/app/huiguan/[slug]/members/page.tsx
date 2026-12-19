@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BackButton from "@/components/ui/BackButton";
 import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { guildApi, GuildDetail, GuildMember } from "@/lib/api";
+import { apiErrorMessage, guildApi, GuildDetail, GuildMember } from "@/lib/api";
 import { contrastText, themeColor, themeInk, themeTint } from "@/lib/constants";
 
 /** 会馆成员名单：馆长特写卡 + 成员网格（分页加载） */
@@ -14,10 +14,11 @@ export default function GuildMembersPage() {
   const { slug } = useParams<{ slug: string }>();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效
   const [guildData, setGuildData] = useState<{ slug: string; guild: GuildDetail | null } | null>(null);
-  const [listData, setListData] = useState<{ slug: string; members: GuildMember[]; hasMore: boolean; failed: boolean } | null>(null);
+  const [listData, setListData] = useState<{ slug: string; members: GuildMember[]; hasMore: boolean; failed: boolean; error: string } | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   // 会馆详情加载失败（记录 slug，切换会馆后旧失败态自动失效）
   const [detailFailedSlug, setDetailFailedSlug] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState("");
   const [detailRetryKey, setDetailRetryKey] = useState(0);
   const pageRef = useRef(1);
 
@@ -30,12 +31,14 @@ export default function GuildMembersPage() {
         if (alive) {
           setGuildData({ slug, guild: r.guild });
           setDetailFailedSlug(null);
+          setDetailError("");
         }
       })
-      .catch(() => {
+      .catch((e) => {
         if (alive) {
           setGuildData({ slug, guild: null });
           setDetailFailedSlug(slug);
+          setDetailError(apiErrorMessage(e, "会馆信息加载失败"));
         }
       });
     return () => {
@@ -45,6 +48,7 @@ export default function GuildMembersPage() {
 
   const retryDetail = () => {
     setDetailFailedSlug(null);
+    setDetailError("");
     setDetailRetryKey((k) => k + 1);
   };
 
@@ -53,21 +57,22 @@ export default function GuildMembersPage() {
       try {
         const r = await guildApi.members(slug, pageNo, 24);
         setListData((prev) => {
-          const base = prev && prev.slug === slug ? prev : { slug, members: [] as GuildMember[], hasMore: false, failed: false };
+          const base = prev && prev.slug === slug ? prev : { slug, members: [] as GuildMember[], hasMore: false, failed: false, error: "" };
           return {
             slug,
             members: append ? [...base.members, ...(r.members || [])] : r.members || [],
             hasMore: !!r.has_more,
             failed: false,
+            error: "",
           };
         });
-      } catch {
+      } catch (e) {
         if (append) {
           // 加载更多失败：保留已加载成员并回退页码，用户可再次点击加载更多
           pageRef.current = Math.max(1, pageRef.current - 1);
         } else {
           // 首屏失败：错误态 + 重试，而不是伪装成空名单
-          setListData({ slug, members: [], hasMore: false, failed: true });
+          setListData({ slug, members: [], hasMore: false, failed: true, error: apiErrorMessage(e, "加载失败，请重试") });
         }
       } finally {
         setLoadingMore(false);
@@ -100,6 +105,7 @@ export default function GuildMembersPage() {
   const members = listData && listData.slug === slug ? listData.members : [];
   const hasMore = !!(listData && listData.slug === slug && listData.hasMore);
   const failed = !!(listData && listData.slug === slug && listData.failed);
+  const listError = listData && listData.slug === slug ? listData.error : "";
   const loading = !listData || listData.slug !== slug;
   const detailFailed = detailFailedSlug === slug;
   // 馆长特写已单独展示，网格中跳过
@@ -124,7 +130,7 @@ export default function GuildMembersPage() {
       {detailFailed && (
         <div className="guild-inline-error" role="alert">
           <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-          <span>会馆信息加载失败</span>
+          <span>{detailError || "会馆信息加载失败"}</span>
           <button type="button" className="guild-retry-btn" onClick={retryDetail}>
             重试
           </button>
@@ -168,7 +174,7 @@ export default function GuildMembersPage() {
         ) : failed ? (
           <div className="guild-feed-error" role="alert">
             <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-            <span>加载失败，请重试</span>
+            <span>{listError || "加载失败，请重试"}</span>
             <button type="button" className="guild-retry-btn" onClick={retryMembers}>
               重试
             </button>
@@ -183,9 +189,9 @@ export default function GuildMembersPage() {
                   key={`char-${m.character_id}`}
                   className="guild-member-card guild-member-card-character"
                   href={`/character/${m.character_id}`}
-                  title={`${m.name} 的设定角色`}
+                  title={`${m.name} 的 OC`}
                 >
-                  <span className="guild-member-char-badge">设定角色</span>
+                  <span className="guild-member-char-badge">OC</span>
                   <div className="guild-member-avatar">
                     {m.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -195,7 +201,7 @@ export default function GuildMembersPage() {
                     )}
                   </div>
                   <div className="guild-member-name Username">{m.name}</div>
-                  <p className="guild-member-intro">{m.character_title || m.intro || "这是一个设定角色"}</p>
+                  <p className="guild-member-intro">{m.character_title || m.intro || "这是一个 OC"}</p>
                 </Link>
               ) : (
                 <Link key={m.id} className="guild-member-card" href={`/users/${m.id}`}>

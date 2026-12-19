@@ -249,9 +249,30 @@
     transition: border-color 0.18s ease, color 0.18s ease;
 }
 
-.msg-refresh-btn:hover {
+.msg-refresh-btn:hover:not(:disabled) {
     border-color: var(--color-border-focus);
     color: var(--color-accent-text);
+}
+
+.msg-refresh-btn:disabled {
+    opacity: 0.7;
+    cursor: default;
+}
+
+/* 刷新中：按钮高亮 + 图标旋转（清空列表 → 骨架 → 回写首屏） */
+.msg-refresh-btn.is-loading {
+    border-color: var(--color-border-focus);
+    color: var(--color-accent-text);
+}
+
+.msg-refresh-btn.is-loading i {
+    animation: msgSpin 0.7s linear infinite;
+}
+
+@keyframes msgSpin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .msg-stream-note {
@@ -487,6 +508,12 @@
     background: var(--color-bg-item-active);
     color: var(--color-accent-text) !important;
     font-weight: 600;
+}
+
+/* 世界频道来源标识（提及/回复通知） */
+.msg-kind-world {
+    background: var(--color-bg-item-active);
+    color: var(--color-accent-text) !important;
 }
 
 .msg-item-body.msg-rich {
@@ -958,17 +985,27 @@
     text-decoration: none;
 }
 
-/* ---- 键盘焦点 ---- */
-
-.msg-type-item:focus-visible,
-.msg-item:focus-visible,
-.msg-refresh-btn:focus-visible,
-.msg-load-more button:focus-visible,
-.msg-chat-more button:focus-visible,
-.msg-retry-btn:focus-visible,
-.msg-gate-btn:focus-visible {
+/* ---- 焦点反馈 ---- */
+/* 鼠标点击不保留额外焦点态（hover / active 已足够）；键盘焦点环仅在键盘模态（html.kb-nav）下显示 */
+html.kb-nav .msg-type-item:focus-visible,
+html.kb-nav .msg-item:focus-visible,
+html.kb-nav .msg-refresh-btn:focus-visible,
+html.kb-nav .msg-load-more button:focus-visible,
+html.kb-nav .msg-chat-more button:focus-visible,
+html.kb-nav .msg-retry-btn:focus-visible,
+html.kb-nav .msg-gate-btn:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: -2px;
+}
+
+.msg-gate-btn:hover {
+    filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .msg-refresh-btn.is-loading i {
+        animation: none;
+    }
 }
 
 @keyframes msgPulse {

@@ -201,7 +201,11 @@ export function notificationToFeedItem(item: StreamNotificationItem): FeedItem |
   }
 
   if (item.type === "mention") {
-    const kind = item.kind === "world" ? "world" : "comment";
+    // kind 保留 world / world_reply（两者均归「提及」分类），其余按评论 @ 处理
+    const kind: MentionMessage["kind"] =
+      item.kind === "world" || item.kind === "world_reply" ? item.kind : "comment";
+    const worldMessageId =
+      item.world_message_id || (kind === "comment" ? "" : item.target_id || "");
     return mentionToFeedItem({
       id: item.id,
       actor_id: item.actor_id || "",
@@ -213,7 +217,7 @@ export function notificationToFeedItem(item: StreamNotificationItem): FeedItem |
       post_id: item.post_id || "",
       post_title: item.post_title || "",
       comment_id: item.comment_id || "",
-      world_message_id: item.world_message_id || "",
+      world_message_id: worldMessageId,
       excerpt: item.excerpt || item.comment_excerpt || "",
       created_at: createdAt,
     });

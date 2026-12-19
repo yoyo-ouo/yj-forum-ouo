@@ -2,10 +2,10 @@
 /* 仅首页渲染，位于 Header 与 .home-layout 之间；宽度与首页容器对齐 */
 
 .announcement-wrap {
-    /* 与首页内容同宽（首页 .home-layout 限制为 1200px） */
+    /* 与首页内容同宽（首页 .home-layout 限制为 1200px）；贴顶贴内容：上下 padding 归零 */
     max-width: 1200px;
     margin: 0 auto;
-    padding: 12px 28px 0;
+    padding: 0 28px;
     box-sizing: border-box;
 }
 
@@ -61,14 +61,14 @@
 }
 
 .announcement-close:hover,
-.announcement-close:focus-visible {
+html.kb-nav .announcement-close:focus-visible {
     background: var(--color-bg-icon);
     color: var(--color-text-primary);
 }
 
 @media (max-width: 768px) {
     .announcement-wrap {
-        padding: 10px 14px 0;
+        padding: 0 14px;
     }
 
     .announcement-banner {
@@ -84,7 +84,7 @@
 
 @media (max-width: 360px) {
     .announcement-wrap {
-        padding: 8px 10px 0;
+        padding: 0 10px;
     }
 
     .announcement-banner {

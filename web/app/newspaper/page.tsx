@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import NewspaperCard from "@/components/NewspaperCard";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { newspaperApi, type NewspaperIssueSummary } from "@/lib/api/newspaper";
 
 const PAGE_SIZE = 12;
@@ -28,7 +28,7 @@ export default function NewspaperPage() {
       setHasMore(!!r.has_more);
       setPage(nextPage);
     } catch (err) {
-      setError(err instanceof ApiException ? err.message : "论坛报加载失败");
+      setError(apiErrorMessage(err, "论坛报加载失败"));
     } finally {
       setLoading(false);
       setLoadingMore(false);

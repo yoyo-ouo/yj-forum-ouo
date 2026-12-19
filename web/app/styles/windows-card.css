@@ -89,3 +89,9 @@
     }
 }
 
+
+/* 全屏确认弹窗容器只承接焦点，不绘制整块焦点环 */
+#WindowsCardWithCenterSreen:focus,
+#WindowsCardWithCenterSreen:focus-visible {
+    outline: none;
+}

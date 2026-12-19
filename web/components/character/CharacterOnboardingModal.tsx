@@ -30,9 +30,9 @@ export default function CharacterOnboardingModal({ open, onClose, onCreate }: Ch
       <div className="cs-onboard-icon" aria-hidden="true">
         <i className="fa fa-id-card-o" aria-hidden="true"></i>
       </div>
-      <h3 className="cs-onboard-title" id={titleId}>给你的角色留一张设定卡</h3>
+      <h3 className="cs-onboard-title" id={titleId}>给你的角色留一张 OC 卡</h3>
       <p className="cs-onboard-text" id={descId}>
-        设定记录会把角色的名字、能力、体态、语录这些整理成一张卡，展示在你的个人主页上——别人可以点赞，
+        OC 信息会把角色的名字、能力、体态、语录这些整理成一张卡，展示在你的个人主页上——别人可以点赞，
         也能在发帖、评论、文章里直接引用。
       </p>
       <ul className="cs-onboard-list">

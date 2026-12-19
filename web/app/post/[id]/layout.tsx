@@ -18,6 +18,7 @@ interface PostDetailResp {
     content?: string;
     summary?: string;
     created_at?: string;
+    published_at?: string;
     updated_at?: string;
     user_name?: string;
     user_avatar?: string;
@@ -55,7 +56,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     description,
     path: `/post/${encodeURIComponent(id)}`,
     type: "article",
-    publishedTime: post.created_at,
+    publishedTime: post.published_at || post.created_at,
     authors: post.user_name ? [post.user_name] : undefined,
   });
 }
@@ -75,7 +76,7 @@ export default async function PostDetailLayout({ children, params }: { children:
             "@type": "DiscussionForumPosting",
             headline: post.title,
             url: absoluteUrl(`/post/${post.id}`),
-            datePublished: post.created_at,
+            datePublished: post.published_at || post.created_at,
             dateModified: post.updated_at,
             author: post.user_name
               ? {

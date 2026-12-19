@@ -1287,12 +1287,11 @@
 .cs-input:focus,
 .cs-select:focus {
     border-color: var(--color-border-focus);
-    box-shadow: 0 0 0 3px rgba(106, 140, 137, 0.14);
 }
 
 /* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
-.cs-input:focus-visible,
-.cs-select:focus-visible {
+html.kb-nav .cs-input:focus-visible,
+html.kb-nav .cs-select:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

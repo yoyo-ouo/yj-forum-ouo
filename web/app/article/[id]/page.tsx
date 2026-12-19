@@ -7,7 +7,7 @@ import GlobalLoading from "@/components/GlobalLoading";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { guildApi, GuildArticle } from "@/lib/api";
+import { apiErrorMessage, guildApi, GuildArticle } from "@/lib/api";
 import { contrastText, formatTime, themeColor, themeInk } from "@/lib/constants";
 
 type TocItem = { id: string; text: string; level: number };
@@ -16,7 +16,8 @@ type TocItem = { id: string; text: string; level: number };
 export default function ArticlePage() {
   const { id } = useParams<{ id: string }>();
   // 按 id 记录加载结果：切换文章时旧数据自动失效（等 loading，无需在 effect 内重置）
-  const [data, setData] = useState<{ id: string; article: GuildArticle | null; failed: boolean } | null>(null);
+  const [data, setData] = useState<{ id: string; article: GuildArticle | null; failed: boolean; error?: string } | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
   const [toc, setToc] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -26,18 +27,19 @@ export default function ArticlePage() {
     guildApi
       .article(id)
       .then((r) => {
-        if (alive) setData({ id, article: r.article, failed: false });
+        if (alive) setData({ id, article: r.article, failed: false, error: "" });
       })
-      .catch(() => {
-        if (alive) setData({ id, article: null, failed: true });
+      .catch((e) => {
+        if (alive) setData({ id, article: null, failed: true, error: apiErrorMessage(e, "文章不存在") });
       });
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, retryKey]);
 
   const article = data && data.id === id ? data.article : null;
   const failed = !!(data && data.id === id && data.failed);
+  const errorText = data && data.id === id ? data.error || "" : "";
 
   // 从渲染后的正文中提取 h2/h3（补全唯一 id）作为章节列表
   useEffect(() => {
@@ -89,10 +91,22 @@ export default function ArticlePage() {
       <div className="article-page">
         <div className="guild-empty" role="alert">
           <i className="fa fa-book" aria-hidden="true"></i>
-          <p className="guild-empty-title">文章不存在</p>
-          <Link className="guild-empty-link" href="/forum">
-            前往论坛广场 <i className="fa fa-arrow-right" aria-hidden="true"></i>
-          </Link>
+          <p className="guild-empty-title">{errorText || "文章不存在"}</p>
+          <div className="guild-error-actions">
+            <button
+              type="button"
+              className="guild-retry-btn"
+              onClick={() => {
+                setData(null);
+                setRetryKey((k) => k + 1);
+              }}
+            >
+              重试
+            </button>
+            <Link className="guild-empty-link" href="/forum">
+              前往论坛广场 <i className="fa fa-arrow-right" aria-hidden="true"></i>
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -144,7 +158,7 @@ export default function ArticlePage() {
               </span>
             )}
             <span className="article-meta-item">
-              <i className="fa fa-clock-o" aria-hidden="true"></i> 创建 {formatTime(article.created_at)}
+              <i className="fa fa-clock-o" aria-hidden="true"></i> 发布 {formatTime(article.published_at || article.created_at)}
             </span>
             <span className="article-meta-item">
               <i className="fa fa-refresh" aria-hidden="true"></i> 更新 {formatTime(article.updated_at)}

@@ -9,7 +9,7 @@ import Link from "next/link";
 
 const FENCE = "```";
 
-export const AI_PROMPT = String.raw`你是一名角色设定整理助手。请把我提供的 OC（原创角色）资料，整理成「妖精论坛批量添加 OC」规定的纯文本格式。
+export const AI_PROMPT = String.raw`你是一名 OC 整理助手。请把我提供的 OC（原创角色）资料，整理成「妖精论坛批量添加 OC」规定的纯文本格式。
 
 【分析指南】
 1. 先通读资料，确认有几个角色；一个角色一行，不要合并，也不要跨行续写。

@@ -21,7 +21,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import CommentEditor from "@/components/editor/CommentEditor";
+import CommentEditor, { type CommentEditorHandle } from "@/components/editor/CommentEditor";
+import TagInput from "@/components/editor/TagInput";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import { UserAvatar, UserName } from "@/components/ui/UserAvatar";
@@ -43,6 +44,7 @@ import {
 import { formatTime, timeAgo } from "@/lib/constants";
 import { useStore } from "@/lib/store";
 import { createSSEConnection, type SSEConnection } from "@/lib/sse";
+import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 
 /** 移动端断点：与 Header 抽屉一致 */
 const MOBILE_MEDIA_QUERY = "(max-width: 700px)";
@@ -214,20 +216,103 @@ function compareMessages(a: WorldMessage, b: WorldMessage): number {
   return a.id - b.id;
 }
 
-/** 单条消息：左右布局 + 头像/名称/身份标签 + 富文本（历史 markdown 走 Markdown） */
+/** 当前回复目标（点击消息「回复」按钮设置） */
+interface ReplyTarget {
+  id: number;
+  senderName: string;
+  excerpt: string;
+}
+
+/** 被回复消息展示信息（优先服务端摘要，缺失时回退本地已知发送者） */
+interface ParentRef {
+  id: number;
+  name: string;
+  excerpt: string;
+}
+
+function decodeBasicEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
+/** 富文本/markdown → 纯文本（用于引用摘要） */
+function plainTextFromContent(content: string, format?: string): string {
+  if (!content) return "";
+  let text = content;
+  if (!format || format === "html") {
+    text = decodeBasicEntities(
+      text
+        .replace(/<br\s*\/?>/gi, " ")
+        .replace(/<\/(p|div|li|blockquote|h[1-6])>/gi, " ")
+        .replace(/<[^>]*>/g, "")
+    );
+  } else {
+    text = decodeBasicEntities(
+      text
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/[`*_>#~]+/g, " ")
+    );
+  }
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** 生成引用摘要（按码点截断，纯图片消息给占位文案） */
+function excerptOf(content: string, format?: string, max = 28): string {
+  const text = plainTextFromContent(content, format);
+  if (!text) return /<img\b/i.test(content) ? "[图片]" : "";
+  const chars = Array.from(text);
+  return chars.length > max ? `${chars.slice(0, max).join("")}…` : text;
+}
+
+function parentRefOf(message: WorldMessage, localParentName?: string): ParentRef | null {
+  if (message.parent) {
+    return {
+      id: message.parent.id,
+      name: message.parent.sender_name || "匿名",
+      excerpt: excerptOf(message.parent.content, message.parent.content_format),
+    };
+  }
+  if (message.parent_id && localParentName) {
+    return { id: message.parent_id, name: localParentName, excerpt: "" };
+  }
+  return null;
+}
+
+/** 单条消息：左右布局 + 头像/名称/身份标签 + 回复引用 + 标签行 + 富文本（历史 markdown 走 Markdown） */
 const WorldMessageItem = memo(function WorldMessageItem({
   message,
   isMe,
   parentName,
+  isReplyTarget,
+  onReply,
+  onLocateParent,
 }: {
   message: WorldMessage;
   isMe: boolean;
+  /** 本地回退：服务端未下发 parent 时用已加载消息查到的发送者昵称 */
   parentName?: string;
+  /** 是否为当前回复目标（高亮） */
+  isReplyTarget: boolean;
+  /** 点击「回复」（父级须传稳定引用，避免 memo 失效） */
+  onReply: (id: number) => void;
+  /** 点击引用条定位父消息（父级须传稳定引用） */
+  onLocateParent: (id: number) => void;
 }) {
   const isHtml = !message.content_format || message.content_format === "html";
   const senderName = message.sender_name || "匿名";
+  const parentRef = parentRefOf(message, parentName);
+  const tags = message.tags ?? [];
   return (
-    <article className={`world-msg${isMe ? " me" : ""}`} data-message-id={message.id}>
+    <article
+      className={`world-msg${isMe ? " me" : ""}${isReplyTarget ? " reply-active" : ""}`}
+      data-message-id={message.id}
+    >
       <Link
         className="world-msg-avatar"
         href={`/users/${encodeURIComponent(message.sender_id)}`}
@@ -250,11 +335,26 @@ const WorldMessageItem = memo(function WorldMessageItem({
           <time className="world-msg-time" title={formatTime(message.created_at)} dateTime={message.created_at || undefined}>
             {timeAgo(message.created_at)}
           </time>
+          <button
+            type="button"
+            className="world-msg-reply-btn"
+            aria-label={`回复 ${senderName}`}
+            title={`回复 ${senderName}`}
+            onClick={() => onReply(message.id)}
+          >
+            <i className="fa fa-reply" aria-hidden="true"></i> 回复
+          </button>
         </div>
-        {parentName && (
-          <div className="world-msg-reply">
-            <i className="fa fa-reply" aria-hidden="true"></i> 回复 {parentName}
-          </div>
+        {parentRef && (
+          <button
+            type="button"
+            className="world-msg-reply"
+            title="定位到被回复的消息"
+            onClick={() => onLocateParent(parentRef.id)}
+          >
+            <b>回复 @{parentRef.name}：</b>
+            {parentRef.excerpt && <span className="world-msg-reply-excerpt">{parentRef.excerpt}</span>}
+          </button>
         )}
         <div className="world-msg-bubble">
           {isHtml ? (
@@ -263,6 +363,15 @@ const WorldMessageItem = memo(function WorldMessageItem({
             <Markdown content={message.content} className="world-msg-content" />
           )}
         </div>
+        {tags.length > 0 && (
+          <div className="world-msg-tags">
+            {tags.map((tag, index) => (
+              <span className="world-msg-tag" key={tag.id || `${tag.name}-${index}`}>
+                #{tag.name}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -303,6 +412,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const isClient = useIsClient();
   const { user, userId } = useStore();
   const { toast } = useToast();
+  const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
 
   const [messages, setMessages] = useState<WorldMessage[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -324,10 +434,16 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const [resizing, setResizing] = useState(false);
   /** aria-live 播报门控：首屏/加载更早的历史消息不播报，仅新增消息播报 */
   const [liveAnnounce, setLiveAnnounce] = useState(false);
+  /** 当前回复目标（输入区上方引用条 + 目标消息高亮） */
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  /** 世界消息标签（TagInput 维护，随发送提交） */
+  const [tags, setTags] = useState<string[]>([]);
 
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<CommentEditorHandle | null>(null);
+  const inputBarRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<WorldMessage[]>([]);
   const lastIdRef = useRef(0);
   const hasMoreRef = useRef(false);
@@ -628,8 +744,13 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     sendingRef.current = true;
     setSending(true);
     try {
-      await worldApi.create({ contentHtml: html });
+      // 合规确认（含链接/图片时弹窗）：用户点「再想想」则中止发送
+      const approved = await confirmCompliance(html);
+      if (!approved) return;
+      await worldApi.create({ contentHtml: html, parentId: replyTarget?.id ?? null, tags });
       setDraft("");
+      setReplyTarget(null);
+      setTags([]);
       cooldownUntilRef.current = Date.now() + WORLD_SEND_COOLDOWN_MS;
       await refreshAfter();
       requestAnimationFrame(() => scrollToBottom("smooth"));
@@ -644,7 +765,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       sendingRef.current = false;
       setSending(false);
     }
-  }, [draft, refreshAfter, scrollToBottom, toast, user]);
+  }, [confirmCompliance, draft, refreshAfter, replyTarget, scrollToBottom, tags, toast, user]);
 
   // 提及跳转：列表就绪后滚动到目标消息并短暂高亮；仅当 focusId 首次出现/变化时定位一次
   useEffect(() => {
@@ -665,6 +786,13 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     return () => window.clearTimeout(timer);
   }, [open, focusId, messages]);
 
+  // 被回复的消息已从消息列表消失（被删除或刷新后不存在）时清除回复态
+  useEffect(() => {
+    if (loading || !replyTarget) return;
+    if (messages.some((m) => m.id === replyTarget.id)) return;
+    queueMicrotask(() => setReplyTarget(null));
+  }, [loading, messages, replyTarget]);
+
   // 打开：加载首屏（桌面/移动端一致）
   useEffect(() => {
     if (!open || !isClient) return;
@@ -681,6 +809,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       if (event.key !== "Escape") return;
       const dialog = dialogRef.current;
       if (!dialog) return;
+      // 标签输入候选展开时，ESC 交给 TagInput 自己收起候选；候选未展开时仍正常关闭窗口
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest(".tag-input") && dialog.querySelector(".tag-input-dropdown")) return;
       // 编辑器内的链接弹窗/引用选择器优先处理 ESC
       if (dialog.querySelector(".donate-modal, .quote-picker-modal")) return;
       // 桌面非模态：焦点在别的弹窗/控件上时不抢 ESC（避免吞掉其他 Modal 的关闭）
@@ -752,6 +883,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     queueMicrotask(() => {
       setResizing(false);
       setDragging(false);
+      setReplyTarget(null);
     });
   }, [open, stopPolling]);
 
@@ -910,6 +1042,41 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     for (const message of messages) map.set(message.id, message.sender_name || "匿名");
     return map;
   }, [messages]);
+
+  /** 点击「回复」：设置引用目标、高亮目标消息并聚焦输入区 */
+  const handleReply = useCallback((id: number) => {
+    const message = messagesRef.current.find((m) => m.id === id);
+    if (!message) return;
+    setReplyTarget({
+      id,
+      senderName: message.sender_name || "匿名",
+      excerpt: excerptOf(message.content, message.content_format),
+    });
+    // 用 setTimeout 而不是 rAF：后台标签页/无焦点窗口会暂停 rAF，导致编辑器聚焦不生效
+    window.setTimeout(() => {
+      editorRef.current?.focus();
+      inputBarRef.current?.scrollIntoView({ block: "nearest" });
+    }, 0);
+  }, []);
+
+  const cancelReply = useCallback(() => {
+    setReplyTarget(null);
+  }, []);
+
+  /** 点击引用条：滚动定位父消息并短暂高亮（父消息不在当前加载范围时提示） */
+  const handleLocateMessage = useCallback(
+    (id: number) => {
+      const el = scrollRef.current?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+      if (!el) {
+        toast("被回复的消息不在当前加载范围内", "info");
+        return;
+      }
+      el.scrollIntoView({ block: "center", behavior: "smooth" });
+      el.classList.add("world-msg-focus");
+      window.setTimeout(() => el.classList.remove("world-msg-focus"), 2200);
+    },
+    [toast]
+  );
 
   const handleMessagesScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -1219,6 +1386,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
                     message={message}
                     isMe={Boolean(userId) && message.sender_id === userId}
                     parentName={message.parent_id ? parentNames.get(message.parent_id) : undefined}
+                    isReplyTarget={replyTarget?.id === message.id}
+                    onReply={handleReply}
+                    onLocateParent={handleLocateMessage}
                   />
                 ))}
               </>
@@ -1242,7 +1412,26 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
           </div>
         )}
 
-        <div className="world-input-bar">
+        {replyTarget && (
+          <div className="world-reply-bar" role="status">
+            <i className="fa fa-reply" aria-hidden="true"></i>
+            <span className="world-reply-bar-text">
+              回复 <b>@{replyTarget.senderName}</b>
+              {replyTarget.excerpt ? `：${replyTarget.excerpt}` : ""}
+            </span>
+            <button
+              type="button"
+              className="world-reply-bar-cancel"
+              onClick={cancelReply}
+              aria-label="取消回复"
+              title="取消回复"
+            >
+              <i className="fa fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+        )}
+
+        <div className="world-input-bar" ref={inputBarRef}>
           <div className="world-input-hint">
             <span className="world-input-channel">
               <i className="fa fa-globe" aria-hidden="true"></i> 世界频道
@@ -1260,6 +1449,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
           <CommentEditor
             value={draft}
             onChange={setDraft}
+            editorRef={editorRef}
             onSubmit={() => void handleSubmit()}
             placeholder={user ? "在世界频道说点什么…" : "登录后即可参与世界频道…"}
             submitting={sending}
@@ -1269,6 +1459,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
             allowQuotePicker={false}
             allowMentions
           />
+          <div className="world-input-tags">
+            <TagInput value={tags} onChange={setTags} max={20} placeholder="添加标签，回车确认" compact dropUp />
+          </div>
         </div>
 
         {!isMobile && (
@@ -1291,6 +1484,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
           </>
         )}
       </section>
+      {complianceModal}
     </>,
     document.body
   );

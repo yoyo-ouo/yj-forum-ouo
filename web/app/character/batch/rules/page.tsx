@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 // 批量添加规则：静态说明页，内容必须与服务端解析器（character_batch_parse.go）一致。
 export const metadata: Metadata = pageMetadata({
   title: "批量添加规则",
-  description: "角色批量添加的文本格式、完整英文属性标识符、字段限制、转义规则、错误处理与用户角色配额说明。",
+  description: "OC 批量添加的文本格式、完整英文属性标识符、字段限制、转义规则、错误处理与用户角色配额说明。",
   path: "/character/batch/rules",
   index: false,
 });
@@ -172,7 +172,7 @@ export default function CharacterBatchRulesPage() {
 
         <h2>10. 配额与草稿</h2>
         <ul>
-          <li>每位用户最多拥有 <strong>60 个角色设定</strong>（草稿、已公开、已下架都计入）。</li>
+          <li>每位用户最多拥有 <strong>60 个 OC</strong>（草稿、已公开、已下架都计入）。</li>
           <li>剩余配额 = 60 − 当前角色数量；本次准备创建的数量必须小于或等于剩余配额，否则整个批次无法继续。</li>
           <li>预览阶段会检查一次配额；正式提交时会在数据库事务内再次检查，并发请求也不会突破 60 个上限。</li>
           <li>所有批量创建的角色都是<strong>草稿</strong>，不会自动发布，也不会自动加入会馆。</li>

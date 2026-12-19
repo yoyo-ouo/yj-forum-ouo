@@ -43,13 +43,14 @@ export interface CommentMessage {
   created_at: string;
 }
 
-/** 提及消息：评论或世界频道中的 @。 */
+/** 提及消息：评论或世界频道中的 @，以及世界频道的回复（kind=world_reply，归「提及」分类）。 */
 export interface MentionMessage {
   id: number;
   actor_id: string;
   actor_name: string;
   actor_avatar: string;
-  kind: "comment" | "world";
+  /** comment：评论 @；world：世界频道 @；world_reply：回复了我的世界频道消息 */
+  kind: "comment" | "world" | "world_reply";
   target_type: string;
   target_id: string;
   post_id: string;
@@ -166,6 +167,7 @@ export interface StreamNotificationItem {
   excerpt?: string;
   comment_excerpt?: string;
   parent_id?: string;
+  /** mention 通知细分：comment / world / world_reply */
   kind?: string;
   world_message_id?: string;
   title?: string;

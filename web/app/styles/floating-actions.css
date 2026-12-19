@@ -1,0 +1,199 @@
+/* ======================== 右下角悬浮按钮（首页显示设置 + 全局返回顶部） ======================== */
+/* 层级低于顶栏（100）与世界频道入口（96）；与 .post-comment-fab（post 详情）/ .guide-tree-toggle（指南移动）留安全间距 */
+
+.fab-btn {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-primary);
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+    /* Apple 连续曲率 squircle：30% 圆角 + corner-shape（不支持时回退为普通圆角矩形） */
+    border-radius: 30%;
+    corner-shape: squircle;
+    box-shadow: 0 6px 18px var(--color-shadow-card);
+    transition: background 0.15s ease, opacity 0.2s ease, transform 0.15s ease, visibility 0.2s ease;
+}
+
+.fab-btn i {
+    color: #fff !important;
+    font-size: 18px;
+    line-height: 1;
+}
+
+.fab-btn:hover {
+    background: var(--color-secondary);
+}
+
+.fab-btn:active {
+    transform: scale(0.96);
+}
+
+/* ---------- 全局返回顶部按钮（layout.tsx 挂载） ---------- */
+.back-top-btn {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 94;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.back-top-btn.is-visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+/* 首页还有设置按钮（底部 24px、高 52px）：返回顶部按钮让位到其上方 */
+.back-top-btn.is-home {
+    bottom: 88px;
+}
+
+/* 首页底部额外留白：避免右下角悬浮设置/返回顶部按钮遮住最后一条内容 */
+.home-layout {
+    padding-bottom: 88px;
+}
+
+@media (max-width: 768px) {
+    .home-layout {
+        padding-bottom: 78px;
+    }
+}
+
+/* ---------- 首页显示设置按钮（app/page.tsx 仅首页渲染） ---------- */
+.home-settings-fab {
+    position: fixed;
+    right: 20px;
+    bottom: 24px;
+    z-index: 95;
+}
+
+.home-settings-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
+    width: 230px;
+    padding: 12px 14px;
+    background: var(--color-bg-dropdown);
+    border: 1px solid var(--color-border-card);
+    border-radius: 14px;
+    box-shadow: 0 12px 30px var(--color-shadow-dropdown);
+    z-index: 2;
+}
+
+.home-settings-panel[hidden] {
+    display: none;
+}
+
+/* 返回顶部按钮可见时，设置面板抬到它上方，避免遮挡 */
+html:has(.back-top-btn.is-visible) .home-settings-panel {
+    bottom: calc(100% + 72px);
+}
+
+.home-settings-title {
+    margin: 0 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.home-setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--color-text-primary);
+    cursor: pointer;
+}
+
+.home-setting-switch {
+    position: relative;
+    flex: none;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+}
+
+.home-setting-switch input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.home-setting-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--color-border-checkbox);
+    transition: background 0.15s ease;
+    pointer-events: none;
+}
+
+.home-setting-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-text-light);
+    transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.home-setting-switch input:checked + .home-setting-track {
+    background: var(--color-secondary);
+}
+
+.home-setting-switch input:checked + .home-setting-track::after {
+    transform: translateX(16px);
+    background: #fff;
+}
+
+/* 复选框本体透明，键盘导航时把焦点环画在轨道上 */
+html.kb-nav .home-setting-switch input:focus-visible + .home-setting-track {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+@media (max-width: 700px) {
+    .fab-btn {
+        width: 46px;
+        height: 46px;
+        font-size: 16px;
+    }
+    .fab-btn i {
+        font-size: 16px;
+    }
+    .back-top-btn {
+        right: 14px;
+        bottom: 16px;
+    }
+    .back-top-btn.is-home {
+        bottom: 72px;
+    }
+    .home-settings-fab {
+        right: 14px;
+        bottom: 16px;
+    }
+    .home-settings-panel {
+        width: 214px;
+    }
+    html:has(.back-top-btn.is-visible) .home-settings-panel {
+        bottom: calc(100% + 64px);
+    }
+}

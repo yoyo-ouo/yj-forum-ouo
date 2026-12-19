@@ -188,11 +188,11 @@ func normalizeCharacterPayload(in *models.CharacterSheetPayload, strict bool) st
 func characterErrStatus(err error) (int, string) {
 	switch {
 	case errors.Is(err, database.ErrCharacterSheetNotFound):
-		return http.StatusNotFound, "设定不存在"
+		return http.StatusNotFound, "OC 不存在"
 	case errors.Is(err, database.ErrCharacterSheetNotOwner):
-		return http.StatusForbidden, "无权操作该设定"
+		return http.StatusForbidden, "无权操作该 OC"
 	case errors.Is(err, database.ErrCharacterSheetSelfLike):
-		return http.StatusBadRequest, "不能给自己的设定点赞"
+		return http.StatusBadRequest, "不能给自己的 OC 点赞"
 	case errors.Is(err, database.ErrCharacterSheetLimit):
 		return http.StatusBadRequest, fmt.Sprintf("角色数量已达上限（%d 个）", database.CharacterMaxPerUser)
 	}
@@ -254,7 +254,7 @@ func (h *CharacterSheetsHandler) Detail(c *gin.Context) {
 		return
 	}
 	if s.Status != 1 && !s.Mine {
-		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "设定不存在"})
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "OC 不存在"})
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"success": true, "item": s})
@@ -334,7 +334,7 @@ func (h *CharacterSheetsHandler) DiscardDraft(c *gin.Context) {
 		return
 	}
 	if !s.Mine {
-		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "无权操作该设定"})
+		c.JSON(http.StatusForbidden, gin.H{"success": false, "message": "无权操作该 OC"})
 		return
 	}
 	if s.Status == 0 {

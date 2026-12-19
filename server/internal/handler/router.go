@@ -36,6 +36,7 @@ type apiHandlers struct {
 	messagesH              *MessageHandler
 	worldH                 *WorldHandler
 	rankingsH              *RankingsHandler
+	tagsH                  *TagsHandler
 	emailChangeVerifyLimit gin.HandlerFunc
 }
 
@@ -103,6 +104,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	messagesH := &MessageHandler{DB: db, Sessions: sessions}
 	worldH := &WorldHandler{DB: db, Cfg: cfg, Hub: hub, Sessions: sessions}
 	rankingsH := &RankingsHandler{DB: db, Cache: cacheSet}
+	tagsH := &TagsHandler{DB: db}
 	captchaH := NewCaptchaHandler(altchaSvc)
 	releaseSvc := releases.NewService(
 		cfg.GitHubToken,
@@ -119,11 +121,14 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 		newspaperH: newspaperH,
 		captchaH:   captchaH, siteFeatureH: siteFeatureH, messagesH: messagesH, worldH: worldH,
 		rankingsH: rankingsH,
+		tagsH:     tagsH,
 		// 邮箱换绑两步验证共用同一 IP 频控桶（两侧使用同一实例才能共享计数）
 		emailChangeVerifyLimit: middleware.RateLimit("email_change_verify", 15, 5*time.Minute),
 	}
 
 	apiV2 := r.Group("/ov2/api")
+	// 功能可用性中间件：按 METHOD + FullPath 返回 50301/50302（配置存 site_configs.feature_availability）
+	apiV2.Use(middleware.FeatureAvailability(db))
 	registerAPIRoutes(apiV2, h)
 
 	// 旧头像静态资源（非 API）：历史 /avatar/<uuid>.webp 仍可直接访问，
@@ -151,8 +156,9 @@ func registerAPIRoutes(api *gin.RouterGroup, h apiHandlers) {
 		c.JSON(200, gin.H{"ok": true, "service": "yj-forum"})
 	})
 
-	// ---- 首页榜单 ----
+	// ---- 首页榜单 / 标签 ----
 	api.GET("/rankings", rankingsH.Home)
+	api.GET("/tags", middleware.RateLimit("tags_search", 120, time.Minute), h.tagsH.Search)
 
 	// ---- 认证 ----
 	api.POST("/auth/register", authH.Register)

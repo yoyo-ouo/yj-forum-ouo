@@ -450,11 +450,10 @@
 
 .cb-textarea:focus {
     border-color: var(--color-primary-border);
-    box-shadow: 0 0 0 3px rgba(106, 140, 137, 0.16);
 }
 
 /* 键盘焦点：补品牌色焦点环（上方 outline:none 会盖掉全局 :focus-visible） */
-.cb-textarea:focus-visible {
+html.kb-nav .cb-textarea:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }
@@ -1202,10 +1201,6 @@
 .night-mode .cb-modal-error,
 .night-mode .cb-modal-summary b.is-bad {
     color: #e89a92;
-}
-
-.night-mode .cb-textarea:focus {
-    box-shadow: 0 0 0 3px rgba(132, 168, 185, 0.22);
 }
 
 /* ---------- 响应式 ---------- */

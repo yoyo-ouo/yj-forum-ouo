@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import GlobalLoading from "@/components/GlobalLoading";
 import RichContent from "@/components/ui/RichContent";
-import { guildApi, GuildIntroPageData } from "@/lib/api";
+import { apiErrorMessage, guildApi, GuildIntroPageData } from "@/lib/api";
 import { contrastText, formatUserTime, guildForeground, isLightHex, themeColor, themeInk, themeTint } from "@/lib/constants";
 import { mediaUrl } from "@/lib/media";
 
@@ -13,7 +13,7 @@ import { mediaUrl } from "@/lib/media";
 export default function GuildIntroPage() {
   const { slug } = useParams<{ slug: string }>();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效
-  const [data, setData] = useState<{ slug: string; page: GuildIntroPageData | null; failed: boolean } | null>(null);
+  const [data, setData] = useState<{ slug: string; page: GuildIntroPageData | null; failed: boolean; error?: string } | null>(null);
   // 失败后的重试计数（变化时重新拉取）
   const [retryKey, setRetryKey] = useState(0);
 
@@ -22,10 +22,10 @@ export default function GuildIntroPage() {
     guildApi
       .intro(slug)
       .then((r) => {
-        if (alive) setData({ slug, page: r, failed: false });
+        if (alive) setData({ slug, page: r, failed: false, error: "" });
       })
-      .catch(() => {
-        if (alive) setData({ slug, page: null, failed: true });
+      .catch((e) => {
+        if (alive) setData({ slug, page: null, failed: true, error: apiErrorMessage(e, "加载失败，请重试") });
       });
     return () => {
       alive = false;
@@ -34,6 +34,7 @@ export default function GuildIntroPage() {
 
   const page = data && data.slug === slug ? data.page : null;
   const failed = !!(data && data.slug === slug && data.failed);
+  const errorText = data && data.slug === slug ? data.error || "" : "";
 
   // 加载中（含切换会馆时旧数据失效）；GlobalLoading 自带 role="status"
   if (!data || data.slug !== slug) {
@@ -52,7 +53,7 @@ export default function GuildIntroPage() {
         <h1 className="sr-only">会馆介绍</h1>
         <div className="guild-empty guild-error" role="alert">
           <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-          <p className="guild-empty-title">加载失败，请重试</p>
+          <p className="guild-empty-title">{errorText || "加载失败，请重试"}</p>
           <p className="guild-empty-desc">会馆介绍暂时无法加载</p>
           <div className="guild-error-actions">
             <button

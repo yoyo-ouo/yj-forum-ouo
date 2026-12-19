@@ -454,9 +454,9 @@
   color: var(--color-text-primary);
   outline: 0;
 }
-.np-input:focus { border-color: var(--color-border-focus); box-shadow: 0 0 0 3px var(--color-shadow-search-focus); }
+.np-input:focus { border-color: var(--color-border-focus); }
 /* 键盘焦点：补品牌色焦点环（上方 outline:0 会盖掉全局 :focus-visible） */
-.np-input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+html.kb-nav .np-input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 .np-cats { display: flex; flex-wrap: wrap; gap: 8px; }
 .np-cat {
   border: 1px solid var(--color-border);

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import PostCard from "@/components/PostCard";
 import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
-import { feedApi, guildApi, FeedItem, GuildCategory, GuildListItem } from "@/lib/api";
+import { apiErrorMessage, feedApi, guildApi, FeedItem, GuildCategory, GuildListItem } from "@/lib/api";
 import { POST_CATEGORIES } from "@/lib/constants";
 import { feedItemToPost } from "@/lib/feed";
 
@@ -22,13 +22,16 @@ export default function ForumPage() {
   const [guildId, setGuildId] = useState<number | null>(null);
   const [guildName, setGuildName] = useState("");
   const [guildCategories, setGuildCategories] = useState<GuildCategory[]>([]);
+  const [guildCategoryError, setGuildCategoryError] = useState("");
   const [guilds, setGuilds] = useState<GuildListItem[]>([]);
+  const [guildListError, setGuildListError] = useState("");
   const [category, setCategory] = useState("");
   const [dropOpen, setDropOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState(false);
+  const [errorText, setErrorText] = useState("");
   const pageRef = useRef(1);
   const dropRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -48,8 +51,14 @@ export default function ForumPage() {
   useEffect(() => {
     guildApi
       .list()
-      .then((r) => setGuilds([...(r.guilds || [])].sort((a, b) => a.id - b.id)))
-      .catch(() => setGuilds([]));
+      .then((r) => {
+        setGuilds([...(r.guilds || [])].sort((a, b) => a.id - b.id));
+        setGuildListError("");
+      })
+      .catch((e) => {
+        setGuilds([]);
+        setGuildListError(apiErrorMessage(e, "会馆列表加载失败"));
+      });
   }, []);
 
   // 点击空白关闭会馆下拉
@@ -81,13 +90,16 @@ export default function ForumPage() {
     async (pageNo: number, append: boolean) => {
       // 请求代次：快速切换空间/会馆时丢弃过期响应
       const reqId = ++reqRef.current;
-      if (!append) setError(false);
+      if (!append) {
+        setError(false);
+        setErrorText("");
+      }
       try {
         const r = await feedApi.list(space, space === "guild" ? guildId || 0 : 0, category, pageNo, 20);
         if (reqId !== reqRef.current) return;
         setItems((prev) => (append ? [...prev, ...(r.items || [])] : r.items || []));
         setHasMore(!!r.has_more);
-      } catch {
+      } catch (e) {
         if (reqId !== reqRef.current) return;
         if (append) {
           // 追加失败：保留已加载的条目，退回页码方便重试时不跳页
@@ -95,6 +107,7 @@ export default function ForumPage() {
         } else {
           setItems([]);
           setError(true);
+          setErrorText(apiErrorMessage(e, "加载失败，请重试"));
         }
       } finally {
         if (reqId === reqRef.current) {
@@ -146,11 +159,13 @@ export default function ForumPage() {
     toggleRef.current?.focus();
     setLoading(true);
     window.history.replaceState(null, "", "/forum?space=guild");
+    setGuildCategoryError("");
     try {
       const r = await guildApi.detail(g.slug);
       setGuildCategories(r.guild.categories || []);
-    } catch {
+    } catch (e) {
       setGuildCategories([]);
+      setGuildCategoryError(apiErrorMessage(e, "会馆分类加载失败"));
     }
   };
 
@@ -210,7 +225,7 @@ export default function ForumPage() {
                 <div className="forum-guild-dropdown" id="forum-guild-menu" role="group" aria-label="选择会馆" ref={menuRef}>
                   <div className="forum-guild-dropdown-title">选择会馆</div>
                   {guilds.length === 0 ? (
-                    <div className="forum-guild-dropdown-empty">暂无会馆</div>
+                    <div className="forum-guild-dropdown-empty">{guildListError || "暂无会馆"}</div>
                   ) : (
                     guilds.map((g) => (
                       <button
@@ -230,6 +245,12 @@ export default function ForumPage() {
               )}
             </div>
           </div>
+
+          {space === "guild" && guildCategoryError && chips.length <= 1 ? (
+            <div className="forum-filter-row forum-category-row">
+              <span className="forum-filter-label" role="status">{guildCategoryError}</span>
+            </div>
+          ) : null}
 
           {space !== "all" && chips.length > 1 && (
             <div className="forum-filter-row forum-category-row">
@@ -257,7 +278,7 @@ export default function ForumPage() {
           {loading ? (
             <ListLoading />
           ) : error ? (
-            <ListError text="加载失败，请重试" onRetry={retry} />
+            <ListError text={errorText || "加载失败，请重试"} onRetry={retry} />
           ) : items.length === 0 ? (
             <ListEmpty text="暂无内容" />
           ) : (

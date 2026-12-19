@@ -2,6 +2,8 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -44,6 +46,33 @@ func scanPostListItem(row interface{ Scan(...any) error }) (models.PostListItem,
 
 // postSummaryExpr 帖子摘要投影：html 正文先剥离标签再截断，历史 markdown 保持原样。
 const postSummaryExpr = `CASE WHEN p.content_format = 'html' THEN LEFT(regexp_replace(p.content, '<[^>]+>', '', 'g'), 200) ELSE LEFT(p.content, 200) END`
+
+// attachPostTags 批量挂载帖子标签；无标签时写入空切片，保证 JSON 为 [] 而非 null。
+func attachPostTags(ctx context.Context, q DBTX, posts []models.PostListItem) error {
+	if len(posts) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(posts))
+	for i := range posts {
+		posts[i].Tags = []models.Tag{}
+		ids = append(ids, posts[i].ID)
+	}
+	tags, err := FetchPostTags(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for i := range posts {
+		if t := tags[posts[i].ID]; len(t) > 0 {
+			posts[i].Tags = t
+		}
+	}
+	return nil
+}
+
+// postTagsByPool 按帖子 id 批量读取标签（使用连接池，非事务）。
+func (d *DB) postTagsByPool(ctx context.Context, postIDs []string) (map[string][]models.Tag, error) {
+	return FetchPostTags(ctx, d.Pool, postIDs)
+}
 
 // GetPostList 分页帖子列表（对齐 legacy get_post_list）。
 func (d *DB) GetPostList(ctx context.Context, page, pageSize int, category string) ([]models.PostListItem, error) {
@@ -89,23 +118,31 @@ func (d *DB) getPostListFiltered(ctx context.Context, page, pageSize int, catego
 		base += " AND p.category = $" + itoa(len(args)+1)
 		args = append(args, category)
 	}
-	base += " ORDER BY p.created_at DESC LIMIT $" + itoa(len(args)+1) + " OFFSET $" + itoa(len(args)+2)
+	// 发布时间口径：COALESCE(published_at, created_at)；同刻按 id 倒序稳定排序。
+	base += " ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT $" + itoa(len(args)+1) + " OFFSET $" + itoa(len(args)+2)
 	args = append(args, pageSize, offset)
 
 	rows, err := d.Query(ctx, base, args...)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var posts []models.PostListItem
+	posts := []models.PostListItem{}
 	for rows.Next() {
 		p, err := scanPostListItem(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		posts = append(posts, p)
 	}
-	return posts, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := attachPostTags(ctx, d.Pool, posts); err != nil {
+		return nil, err
+	}
+	return posts, nil
 }
 
 // ---- 引用选择器默认项 ----
@@ -128,16 +165,23 @@ func (d *DB) queryPostListItems(ctx context.Context, sqlQ string, args ...any) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	posts := []models.PostListItem{}
 	for rows.Next() {
 		p, err := scanPostListItem(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		posts = append(posts, p)
 	}
-	return posts, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := attachPostTags(ctx, d.Pool, posts); err != nil {
+		return nil, err
+	}
+	return posts, nil
 }
 
 // GetPickerDefaultPosts 引用选择器默认项：我关注的帖子与我收藏的帖子（各至多 20 条）。
@@ -146,14 +190,14 @@ func (d *DB) GetPickerDefaultPosts(ctx context.Context, userID string) ([]models
 	following, err := d.queryPostListItems(ctx, pickerPostCols+`
 		WHERE p.status = 1 AND u.is_banned = 0 AND p.published_at <= NOW()
 		AND p.user_id IN (SELECT following_id FROM user_follows WHERE follower_id = $1)
-		ORDER BY p.created_at DESC LIMIT 20`, userID)
+		ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT 20`, userID)
 	if err != nil {
 		return nil, nil, err
 	}
 	favorites, err := d.queryPostListItems(ctx, pickerPostCols+`
 		JOIN post_favorites f ON f.post_id = p.id
 		WHERE f.user_id = $1 AND p.status = 1 AND u.is_banned = 0 AND p.published_at <= NOW()
-		ORDER BY f.created_at DESC LIMIT 20`, userID)
+		ORDER BY f.created_at DESC, p.id DESC LIMIT 20`, userID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -194,16 +238,23 @@ func (d *DB) GetRandomPostsByGuild(ctx context.Context, guildID int64, limit int
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var posts []models.PostListItem
+	posts := []models.PostListItem{}
 	for rows.Next() {
 		p, err := scanPostListItem(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		posts = append(posts, p)
 	}
-	return posts, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := attachPostTags(ctx, d.Pool, posts); err != nil {
+		return nil, err
+	}
+	return posts, nil
 }
 
 // getRandomPosts 随机帖子查询的公共实现；scopeWhere 为追加的空间过滤条件（空串表示不限）。
@@ -224,16 +275,23 @@ func (d *DB) getRandomPosts(ctx context.Context, limit int, scopeWhere string) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var posts []models.PostListItem
+	posts := []models.PostListItem{}
 	for rows.Next() {
 		p, err := scanPostListItem(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		posts = append(posts, p)
 	}
-	return posts, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := attachPostTags(ctx, d.Pool, posts); err != nil {
+		return nil, err
+	}
+	return posts, nil
 }
 
 // GetPost 帖子详情（JOIN 用户与所属会馆）。
@@ -261,6 +319,14 @@ func (d *DB) GetPost(ctx context.Context, postID string) (*models.Post, error) {
 	p.UpdatedAt = updatedAt
 	p.PublishedAt = publishedAt
 	p.GuildID, p.GuildName, p.GuildThemeColor = guildCols(guildID, guildName, guildTheme)
+	p.Tags = []models.Tag{}
+	tags, err := d.postTagsByPool(ctx, []string{p.ID})
+	if err != nil {
+		return nil, err
+	}
+	if t := tags[p.ID]; len(t) > 0 {
+		p.Tags = t
+	}
 	return &p, nil
 }
 
@@ -310,22 +376,108 @@ func (d *DB) ClaimPendingPublishPosts(ctx context.Context) ([]PendingPublishPost
 // publishedAt 为 nil 表示立即发布（published_at=NOW() 且 publish_notified=TRUE）；
 // 非 nil 为定时发布时间，写入后 publish_notified=FALSE，由定时任务到点补发粉丝通知。
 func (d *DB) SendPost(ctx context.Context, userID, title, content, category string, guildID *int64, publishedAt *time.Time) (string, error) {
+	return d.SendPostWithOptions(ctx, userID, title, content, category, guildID, publishedAt, nil, "")
+}
+
+// directPublishDraftID 直接发帖（POST /posts）携带 publish_token 时的幂等键 draft_id。
+// 常规为 direct:<token>，以 direct: 前缀与真实草稿 id（PD*）区分；
+// token 过长（结果 >64 字符）时改用用户+token 的 sha256 摘要截断，保证 ≤64 字符。
+func directPublishDraftID(userID, token string) string {
+	id := "direct:" + token
+	if len(id) <= 64 {
+		return id
+	}
+	sum := sha256.Sum256([]byte(userID + "\x00" + token))
+	return "direct:" + hex.EncodeToString(sum[:])[:56]
+}
+
+// SendPostWithOptions 发帖（带可选标签与发布幂等 token）。
+// publishToken 非空时：同 (user_id, publish_token) 已对应未删除帖子则直接返回原 post_id（幂等）；
+// 并发通过事务级 advisory lock 串行化，旧映射对应帖子已软删时先清理再写入，避免撞唯一索引。
+func (d *DB) SendPostWithOptions(ctx context.Context, userID, title, content, category string, guildID *int64, publishedAt *time.Time, tags []string, publishToken string) (string, error) {
 	if category == "" {
 		category = "general"
 	}
-	postID := GenID("PS")
+	names, err := NormalizeTagNames(tags)
+	if err != nil {
+		return "", err
+	}
 	notified := publishedAt == nil // 立即帖创建即视为已通知；定时帖待补偿任务置 TRUE
 	clean := sanitize.SanitizeRichContent(content)
-	err := d.Tx(ctx, func(tx pgx.Tx) error {
+
+	insertPost := func(tx pgx.Tx, postID string) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO posts (id, user_id, title, content, content_format, category, guild_id, published_at, publish_notified)
 			VALUES ($1,$2,$3,$4,'html',$5,$6,COALESCE($7, NOW()),$8)`,
 			postID, userID, title, clean, category, guildID, publishedAt, notified); err != nil {
 			return err
 		}
+		if err := ReplacePostTagsTx(ctx, tx, postID, names); err != nil {
+			return err
+		}
 		return syncMediaReferencesTx(ctx, tx, "post", postID, clean)
+	}
+
+	if publishToken == "" {
+		postID := GenID("PS")
+		if err := d.Tx(ctx, func(tx pgx.Tx) error { return insertPost(tx, postID) }); err != nil {
+			return "", err
+		}
+		return postID, nil
+	}
+
+	// 幂等快路径：token 已对应未删除帖子，直接返回。
+	if existing, ok, err := d.publishKeyPostIDByToken(ctx, userID, publishToken); err != nil {
+		return "", err
+	} else if ok {
+		return existing, nil
+	}
+
+	postID := GenID("PS")
+	existingPostID := ""
+	err = d.Tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('post_publish:'||$1, 0))`,
+			userID+":"+publishToken); err != nil {
+			return err
+		}
+		if id, ok, kerr := publishKeyPostIDByTokenTx(ctx, tx, userID, publishToken); kerr != nil {
+			return kerr
+		} else if ok {
+			existingPostID = id
+			return nil
+		}
+		// 同 token 的旧映射对应帖子已软删：先删除旧映射，避免撞 idx_post_publish_keys_user_token。
+		if err := deleteStalePublishKeyTx(ctx, tx, userID, publishToken); err != nil {
+			return err
+		}
+		// 不同用户可能使用相同 token（唯一索引按 user_id 作用域）：串行化后若 draft_id 已被他人占用，
+		// 改用带用户摘要的键，避免撞 post_publish_keys 主键（幂等查询按 publish_token，不依赖 draft_id）。
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('post_publish_direct:'||$1, 0))`, publishToken); err != nil {
+			return err
+		}
+		draftKey := directPublishDraftID(userID, publishToken)
+		var keyOwner string
+		kerr := tx.QueryRow(ctx, `SELECT user_id FROM post_publish_keys WHERE draft_id = $1`, draftKey).Scan(&keyOwner)
+		if kerr != nil && !errors.Is(kerr, pgx.ErrNoRows) {
+			return kerr
+		}
+		if kerr == nil && keyOwner != userID {
+			sum := sha256.Sum256([]byte(userID + "\x00" + publishToken))
+			draftKey = "direct:" + hex.EncodeToString(sum[:])[:56]
+		}
+		if err := insertPost(tx, postID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO post_publish_keys (draft_id, post_id, user_id, publish_token) VALUES ($1,$2,$3,$4)`,
+			draftKey, postID, userID, publishToken); err != nil {
+			return err
+		}
+		return nil
 	})
 	if err != nil {
 		return "", err
+	}
+	if existingPostID != "" {
+		return existingPostID, nil
 	}
 	return postID, nil
 }
@@ -353,7 +505,7 @@ func (d *DB) GetUserPosts(ctx context.Context, userID, viewer string, page, page
 		FROM posts p JOIN users u ON u.id = p.user_id LEFT JOIN guilds g ON g.id = p.guild_id
 		LEFT JOIN guild_members ugm ON ugm.user_id = p.user_id
 		LEFT JOIN guilds ug ON ug.id = ugm.guild_id
-		`+where+` ORDER BY p.created_at DESC LIMIT $2 OFFSET $3`,
+		`+where+` ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT $2 OFFSET $3`,
 		userID, pageSize+1, offset)
 	if err != nil {
 		return nil, false, err
@@ -403,6 +555,10 @@ func (d *DB) DeletePost(ctx context.Context, postID, userID string) (bool, error
 			return nil
 		}
 		deleted = true
+		// 清理发布幂等映射：软删后同一 token 重新发帖不应再找回已删除的帖子，也不应撞唯一索引。
+		if _, err := tx.Exec(ctx, `DELETE FROM post_publish_keys WHERE post_id = $1`, postID); err != nil {
+			return err
+		}
 		return softDeleteUnreferencedMediaTx(ctx, tx, "post", postID)
 	})
 	return deleted, err

@@ -1,6 +1,6 @@
 "use client";
 
-// 角色设定独立页：只读完整立绘卡 + 点赞 + 返回所有者主页。
+// OC 独立页：只读完整立绘卡 + 点赞 + 返回所有者主页。
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import CharacterSheetCard from "@/components/character/CharacterSheetCard";
 import BackButton from "@/components/ui/BackButton";
 import { useToast } from "@/components/Toast";
 import { useStore } from "@/lib/store";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { characterApi, characterSheetForDisplay, type CharacterSheet } from "@/lib/api/character";
 
 export default function CharacterPage() {
@@ -37,7 +37,7 @@ export default function CharacterPage() {
       })
       .catch((e) => {
         if (!alive) return;
-        setError(e instanceof ApiException ? e.message : "加载失败");
+        setError(apiErrorMessage(e, "OC 加载失败"));
         setSettled({ id, key: reloadKey });
       });
     return () => {
@@ -60,14 +60,14 @@ export default function CharacterPage() {
       const r = await characterApi.like(sheet.id);
       setSheet({ ...sheet, liked: r.liked, like_count: r.likes });
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
   return (
     <div className="cs-page">
       {/* 页面级 h1（头部站名已改为非标题元素） */}
-      <h1 className="sr-only">{sheet?.name ? `${sheet.name} 的角色设定` : "角色设定"}</h1>
+      <h1 className="sr-only">{sheet?.name ? `${sheet.name} 的 OC` : "OC"}</h1>
       <BackButton />
       <div className="cs-page-inner">
         {loading ? (

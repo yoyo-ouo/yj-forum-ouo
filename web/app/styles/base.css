@@ -88,8 +88,9 @@ html,body{
     outline: none;
 }
 
-/* 全局键盘焦点环：伪类特异性高于 elements.css 的元素选择器 outline:0 */
-:focus-visible {
+/* 全局键盘焦点环：仅在键盘导航模态（html.kb-nav，由 layout.tsx 内联脚本维护）下显示；
+   伪类特异性高于 elements.css 的元素选择器 outline:0，鼠标/触屏聚焦不出现焦点环 */
+html.kb-nav :focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

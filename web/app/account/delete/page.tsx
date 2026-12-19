@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { userApi, ApiException } from "@/lib/api";
+import { userApi, apiErrorMessage } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { useToast } from "@/components/Toast";
 import { useCenterCard } from "@/components/CenterCard";
@@ -34,7 +34,7 @@ function DeleteConfirmCard({
       await userApi.deleteAccount({ mode, password, confirmName });
       onSuccess();
     } catch (e) {
-      setError(e instanceof ApiException ? e.message : "注销失败，请稍后再试");
+      setError(apiErrorMessage(e, "注销失败，请稍后再试"));
       setBusy(false);
     }
   };

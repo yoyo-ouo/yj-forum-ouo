@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { lockBodyScroll, unlockBodyScroll } from "@/components/ui/Modal";
 import RichContent from "@/components/ui/RichContent";
 import { newspaperApi, type NewspaperIssue, type NewspaperIssueItem } from "@/lib/api/newspaper";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { prefersReducedMotion } from "@/lib/motion";
 
 function fmtDate(raw?: string | null): string {
@@ -154,7 +154,7 @@ export default function NewspaperIssuePage() {
         setIssue(r.issue);
         document.title = `妖精论坛 - 第 ${String(r.issue.issue_no).padStart(3, "0")} 期 · ${r.issue.title}`;
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiException ? err.message : "期刊加载失败");
+        if (!cancelled) setError(apiErrorMessage(err, "期刊加载失败"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -222,7 +222,7 @@ export default function NewspaperIssuePage() {
 
       <article className="np-paper">
         <header className="np-paper-head">
-          <div className="no">第 {String(issue.issue_no).padStart(3, "0")} 期 · {fmtDate(issue.published_at)}</div>
+          <div className="no">第 {String(issue.issue_no).padStart(3, "0")} 期 · {fmtDate(issue.published_at || issue.created_at)}</div>
           <h1>{issue.title}</h1>
           {issue.summary && <p style={{ margin: "0 auto", maxWidth: 640, fontSize: 13, lineHeight: 1.9, color: "var(--color-text-secondary)" }}>{issue.summary}</p>}
           <div className="np-paper-meta" style={{ marginTop: 12 }}>

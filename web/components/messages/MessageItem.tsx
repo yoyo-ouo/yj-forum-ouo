@@ -84,17 +84,18 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
 
   if (item.kind === "mention") {
     const m = item.mention;
-    const isWorld = m.kind === "world";
+    const isWorldMention = m.kind === "world";
+    const isWorldReply = m.kind === "world_reply";
+    // 世界频道 @（world）与世界频道回复（world_reply）都归「提及」分类，点击均打开世界频道并定位消息
+    const isWorld = isWorldMention || isWorldReply;
     const href = !isWorld && m.post_id ? postHref(m.post_id, m.comment_id) : "";
-    const action = isWorld ? "在世界频道 @ 了你" : "在评论中 @ 了你";
+    const action = isWorldReply ? "回复了你" : isWorldMention ? "在世界频道艾特你" : "在评论中 @ 了你";
+    const worldMessageId = isWorld ? Number(m.world_message_id) || Number(m.target_id) || undefined : undefined;
+    const detail = m.post_title || m.excerpt || "";
     const open = () => {
       if (isWorld) {
         if (typeof window !== "undefined") {
-          window.dispatchEvent(
-            new CustomEvent("ouo:open-world", {
-              detail: { messageId: Number(m.world_message_id) || undefined },
-            })
-          );
+          window.dispatchEvent(new CustomEvent("ouo:open-world", { detail: { messageId: worldMessageId } }));
         }
         return;
       }
@@ -104,7 +105,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
       <button
         type="button"
         className={`msg-item${unread ? " is-unread" : ""} is-link`}
-        aria-label={`${unread ? "未读，" : ""}${showKind ? "提及，" : ""}${m.actor_name || "匿名"} ${action}${m.post_title ? `：${m.post_title}` : ""}`}
+        aria-label={`${unread ? "未读，" : ""}${showKind ? "提及，" : ""}${m.actor_name || "匿名"} ${action}${detail ? `：${detail}` : ""}`}
         onClick={open}
       >
         <span className="msg-item-avatar">
@@ -115,6 +116,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
             <span className="msg-item-name">{m.actor_name || "匿名"}</span>
             {showKind && <span className="msg-kind">{KIND_LABEL.mention}</span>}
             <span className="msg-item-action">{action}</span>
+            {isWorld && <span className="msg-kind msg-kind-world">世界频道</span>}
             <span className="msg-item-time">{timeAgo(item.created_at)}</span>
             {unread && <span className="msg-item-dot" aria-hidden="true" />}
           </span>
@@ -139,7 +141,7 @@ export default function MessageItem({ item, unread = false, showKind = false }: 
     ? item.like.target_type === "post"
       ? "赞了你的帖子"
       : item.like.target_type === "character"
-        ? "赞了你的设定"
+        ? "赞了你的 OC"
         : "赞了你的评论"
     : item.comment.parent_id
       ? "回复了你的评论"

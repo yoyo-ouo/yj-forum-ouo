@@ -9,7 +9,7 @@ import FloatingWindow from "@/components/ui/FloatingWindow";
 import RichTextEditor from "@/components/editor/RichTextEditor";
 import ImageEditModal from "./ImageEditModal";
 import { useToast } from "@/components/Toast";
-import { ApiException, guildApi, mediaApi, type GuildListItem } from "@/lib/api";
+import { apiErrorMessage, guildApi, mediaApi, type GuildListItem } from "@/lib/api";
 import {
   CHARACTER_BUILD_PRESETS,
   CHARACTER_CATEGORIES,
@@ -60,7 +60,7 @@ function validateLocal(form: CharacterPayload): string {
   return "";
 }
 
-/** 设定编辑器。 */
+/** OC 编辑器。 */
 export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: CharacterSheetEditorProps) {
   const { toast } = useToast();
   const [sheet, setSheet] = useState<CharacterSheet | null>(null);
@@ -109,7 +109,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       })
       .catch((e) => {
         if (!alive) return;
-        setLoadError(e instanceof ApiException ? e.message : "加载失败");
+        setLoadError(apiErrorMessage(e, "OC 加载失败"));
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -144,7 +144,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       setSaveError("");
     } catch (e) {
       setSaveState("error");
-      setSaveError(e instanceof ApiException ? e.message : "自动保存失败");
+      setSaveError(apiErrorMessage(e, "自动保存失败"));
     } finally {
       savingRef.current = false;
       if (pendingRef.current && !suppressedRef.current) {
@@ -240,7 +240,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       onSaved();
       onClose();
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "发布失败", "error");
+      toast(apiErrorMessage(e, "发布失败"), "error");
     } finally {
       setPublishing(false);
     }
@@ -263,7 +263,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       onSaved();
       onClose();
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
@@ -284,7 +284,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       onSaved();
       onClose();
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "删除失败", "error");
+      toast(apiErrorMessage(e, "删除失败"), "error");
     }
   };
 
@@ -316,7 +316,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       setPendingImage(null);
       toast(kind === "avatar" ? "头像已更新" : "图片已添加", "success");
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "上传失败", "error");
+      toast(apiErrorMessage(e, "上传失败"), "error");
     } finally {
       setUploading(null);
     }
@@ -363,7 +363,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
     <FloatingWindow
       open
       onClose={() => void handleClose()}
-      title={<>编辑设定{form.name ? ` · ${form.name}` : ""}</>}
+      title={<>编辑 OC{form.name ? ` · ${form.name}` : ""}</>}
       headerExtra={<span className={`cs-status cs-status-${sheet?.status ?? 0}`}>{statusLabel}</span>}
       storageKeyPrefix="ouo:character-editor"
       defaultWidth={760}
@@ -748,7 +748,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                       </option>
                     ))}
                   </select>
-                  <small className="cs-hint">绑定后，这个角色会以「设定角色」的身份出现在该会馆的成员列表与人数统计里。</small>
+                  <small className="cs-hint">绑定后，这个 OC 会以「OC 角色」的身份出现在该会馆的成员列表与人数统计里。</small>
                 </label>
               ) : null}
               {form.guild.mode === "custom" ? (

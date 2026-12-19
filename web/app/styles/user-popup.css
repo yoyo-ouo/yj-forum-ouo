@@ -83,7 +83,7 @@
     border-color: var(--color-border-focus);
 }
 
-.profile-edit-input:focus-visible {
+html.kb-nav .profile-edit-input:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 1px;
 }
@@ -485,22 +485,22 @@
     border-color: var(--color-border-focus);
 }
 
-.profile-birthday-picker .bp-year:focus-visible,
-.profile-birthday-picker .bp-month:focus-visible,
-.profile-birthday-picker .bp-day:focus-visible {
+html.kb-nav .profile-birthday-picker .bp-year:focus-visible,
+html.kb-nav .profile-birthday-picker .bp-month:focus-visible,
+html.kb-nav .profile-birthday-picker .bp-day:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 1px;
 }
 
-.profile-detail-edit-btn:focus-visible,
-.profile-avatar-switch-btn:focus-visible,
-.profile-avatar-upload-area:focus-visible,
-.profile-gender-opt:focus-visible,
-.profile-birthday-picker .bp-arrow:focus-visible,
-.profile-cal-btn:focus-visible,
-.profile-cal-nav:focus-visible,
-.profile-cal-day:focus-visible,
-.profile-action-btn:focus-visible {
+html.kb-nav .profile-detail-edit-btn:focus-visible,
+html.kb-nav .profile-avatar-switch-btn:focus-visible,
+html.kb-nav .profile-avatar-upload-area:focus-visible,
+html.kb-nav .profile-gender-opt:focus-visible,
+html.kb-nav .profile-birthday-picker .bp-arrow:focus-visible,
+html.kb-nav .profile-cal-btn:focus-visible,
+html.kb-nav .profile-cal-nav:focus-visible,
+html.kb-nav .profile-cal-day:focus-visible,
+html.kb-nav .profile-action-btn:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

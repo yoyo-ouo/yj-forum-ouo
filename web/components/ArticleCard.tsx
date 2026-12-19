@@ -18,7 +18,8 @@ export default function ArticleCard({
   const isHome = variant === "home";
   const summary = (item.summary || "").replace(/<[^>]+>/g, "").substring(0, 180);
   const authorName = item.author?.name || item.user_name;
-  const timeText = timeAgo(item.updated_at || item.created_at);
+  // 文章以预约/实际发布时间为准（无 published_at 时回退更新时间/创建时间）
+  const timeText = timeAgo(item.published_at || item.updated_at || item.created_at);
 
   return (
     <Link className="post-card article-card" href={`/article/${item.id}`}>

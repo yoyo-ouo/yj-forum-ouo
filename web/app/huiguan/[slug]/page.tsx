@@ -13,7 +13,7 @@ import GuildJoinRequestModal from "@/components/ui/GuildJoinRequestModal";
 import { ListEmpty, LoadMoreButton } from "@/components/ui/ListState";
 import Modal from "@/components/ui/Modal";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { ApiException, guildApi, FeedItem, GuildDetail, GuildMyState } from "@/lib/api";
+import { ApiException, apiErrorMessage, guildApi, FeedItem, GuildDetail, GuildMyState } from "@/lib/api";
 import { contrastText, formatUserTime, guildForeground, isLightHex, themeColor, themeInk, themeTint, timeAgo } from "@/lib/constants";
 import { feedItemToPost } from "@/lib/feed";
 import { useCarousel } from "@/lib/useCarousel";
@@ -24,12 +24,16 @@ export default function GuildDetailPage() {
   const router = useRouter();
   const { toast } = useToast();
   // 按 slug 记录加载结果：切换会馆时旧数据自动失效（无需在 effect 内重置）
-  const [data, setData] = useState<{ slug: string; guild: GuildDetail | null; myState: GuildMyState | null; failed: boolean } | null>(null);
+  const [data, setData] = useState<{ slug: string; guild: GuildDetail | null; myState: GuildMyState | null; failed: boolean; error?: string } | null>(null);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [feedError, setFeedError] = useState(false);
+  const [feedErrorText, setFeedErrorText] = useState("");
+  // 操作类错误（加入/退出/撤回）：在操作区域行内展示
+  const [joinError, setJoinError] = useState("");
+  const [leaveError, setLeaveError] = useState("");
   const [category, setCategory] = useState("");
   const [busy, setBusy] = useState(false);
   const [bioOpen, setBioOpen] = useState(false);
@@ -58,10 +62,10 @@ export default function GuildDetailPage() {
     guildApi
       .detail(slug)
       .then((r) => {
-        if (alive) setData({ slug, guild: r.guild, myState: r.my_state ?? null, failed: false });
+        if (alive) setData({ slug, guild: r.guild, myState: r.my_state ?? null, failed: false, error: "" });
       })
-      .catch(() => {
-        if (alive) setData({ slug, guild: null, myState: null, failed: true });
+      .catch((e) => {
+        if (alive) setData({ slug, guild: null, myState: null, failed: true, error: apiErrorMessage(e, "会馆加载失败，请重试") });
       });
     return () => {
       alive = false;
@@ -71,6 +75,7 @@ export default function GuildDetailPage() {
   const guild = data && data.slug === slug ? data.guild : null;
   const myState = data && data.slug === slug ? data.myState : null;
   const failed = !!(data && data.slug === slug && data.failed);
+  const detailError = data && data.slug === slug ? data.error || "" : "";
 
   // 局部更新（加入/退出后刷新展示）
   const patchData = (patch: Partial<{ guild: GuildDetail | null; myState: GuildMyState | null }>) => {
@@ -90,17 +95,21 @@ export default function GuildDetailPage() {
   // 内容混合流（帖子 + 文章，后端按时间倒序）
   const loadFeed = useCallback(
     async (cat: string, page: number, append: boolean) => {
-      if (!append) setFeedError(false);
+      if (!append) {
+        setFeedError(false);
+        setFeedErrorText("");
+      }
       try {
         const r = await guildApi.feed(slug, page, 20, cat);
         setItems((prev) => (append ? [...prev, ...(r.items || [])] : r.items || []));
         setHasMore(!!r.has_more);
-      } catch {
+      } catch (e) {
         if (!append) {
           // 首屏/切换分类失败：展示错误态与重试，而不是伪装成空列表
           setItems([]);
           setHasMore(false);
           setFeedError(true);
+          setFeedErrorText(apiErrorMessage(e, "加载失败，请重试"));
         } else {
           // 加载更多失败：回退页码并保留已加载内容，用户可再次点击加载更多
           pageRef.current = Math.max(1, pageRef.current - 1);
@@ -172,6 +181,7 @@ export default function GuildDetailPage() {
 
   const doJoin = async (reason: string) => {
     setBusy(true);
+    setJoinError("");
     try {
       await guildApi.join(slug, reason.trim());
       await refreshDetail();
@@ -180,15 +190,17 @@ export default function GuildDetailPage() {
       setApplyReason("");
       toast("申请已提交，等待馆长审核", "success");
     } catch (e) {
-      const msg = e instanceof ApiException ? e.message : "申请失败";
+      const msg = apiErrorMessage(e, "申请失败");
       const code = e instanceof ApiException ? e.code : undefined;
       if (code === "GUILD_JOIN_PENDING_THIS" || code === "GUILD_JOIN_PENDING_OTHER") {
         // 已有待审（本馆或他馆）：关闭弹窗并按服务端最新状态刷新，避免陈旧 UI
         setApplyOpen(false);
         await refreshDetail();
+        setJoinError(msg);
         toast(msg, "warning");
       } else {
         // 其他错误：保留弹窗与已填内容，方便修改后重试
+        setJoinError(msg);
         toast(msg, "error");
       }
     } finally {
@@ -200,12 +212,15 @@ export default function GuildDetailPage() {
   const doCancelElsewhere = async () => {
     if (!pendingElsewhere) return;
     setBusy(true);
+    setJoinError("");
     try {
       await guildApi.cancelJoin(pendingElsewhere.guild.slug);
       await refreshDetail();
       toast("申请已撤回，可以重新选择会馆", "success");
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      const msg = apiErrorMessage(e, "操作失败");
+      setJoinError(msg);
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -213,13 +228,16 @@ export default function GuildDetailPage() {
 
   const doCancelJoin = async () => {
     setBusy(true);
+    setJoinError("");
     try {
       await guildApi.cancelJoin(slug);
       await refreshDetail();
       setRequestOpen(false);
       toast("申请已撤回", "success");
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      const msg = apiErrorMessage(e, "操作失败");
+      setJoinError(msg);
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -228,6 +246,7 @@ export default function GuildDetailPage() {
   // 退出会馆：先二次确认再调接口（取消则不动作）
   const doLeave = async () => {
     setBusy(true);
+    setLeaveError("");
     try {
       await guildApi.leave(slug);
       if (myState) patchData({ myState: { ...myState, is_member: false, is_leader: false } });
@@ -236,7 +255,9 @@ export default function GuildDetailPage() {
       toast("已退出会馆", "success");
     } catch (e) {
       // 馆长需先卸任等由后端返回 message
-      toast(e instanceof ApiException ? e.message : "退出失败", "error");
+      const msg = apiErrorMessage(e, "退出失败");
+      setLeaveError(msg);
+      toast(msg, "error");
     } finally {
       setBusy(false);
     }
@@ -261,7 +282,7 @@ export default function GuildDetailPage() {
         <h1 className="sr-only">会馆</h1>
         <div className="guild-empty guild-error" role="alert">
           <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-          <p className="guild-empty-title">会馆加载失败，请重试</p>
+          <p className="guild-empty-title">{detailError || "会馆加载失败，请重试"}</p>
           <p className="guild-empty-desc">会馆可能不存在，或网络暂时不可用。</p>
           <div className="guild-error-actions">
             <button type="button" className="guild-retry-btn" onClick={retryDetail}>
@@ -344,7 +365,7 @@ export default function GuildDetailPage() {
               <span className="guild-joined-badge">
                 <i className="fa fa-check" aria-hidden="true"></i> 已加入
               </span>
-              <button type="button" className="guild-leave-btn" disabled={busy} onClick={() => setConfirmLeave(true)}>
+              <button type="button" className="guild-leave-btn" disabled={busy} onClick={() => { setLeaveError(""); setConfirmLeave(true); }}>
                 {busy ? "处理中..." : "退出会馆"}
               </button>
             </>
@@ -393,6 +414,9 @@ export default function GuildDetailPage() {
               <i className="fa fa-plus" aria-hidden="true"></i> 申请加入
             </button>
           )}
+          {joinError ? (
+            <p className="guild-pending-other-note" role="alert">{joinError}</p>
+          ) : null}
         </div>
       </div>
 
@@ -537,7 +561,7 @@ export default function GuildDetailPage() {
         ) : feedError ? (
           <div className="guild-feed-error" role="alert">
             <i className="fa fa-exclamation-circle" aria-hidden="true"></i>
-            <span>加载失败，请重试</span>
+            <span>{feedErrorText || "加载失败，请重试"}</span>
             <button type="button" className="guild-retry-btn" onClick={retryFeed}>
               重试
             </button>
@@ -602,6 +626,9 @@ export default function GuildDetailPage() {
             <i className="fa fa-sign-out" aria-hidden="true"></i> 退出会馆
           </h3>
           <p className="guild-confirm-text">确定要退出「{guild.name}」吗？退出后将失去会馆成员身份，可重新申请加入。</p>
+          {leaveError ? (
+            <p className="guild-pending-other-note" role="alert">{leaveError}</p>
+          ) : null}
           <div className="report-actions">
             <button type="button" className="report-cancel" disabled={busy} onClick={() => setConfirmLeave(false)}>
               取消

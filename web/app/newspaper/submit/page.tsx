@@ -10,6 +10,7 @@ import { ApiException } from "@/lib/api";
 import { DEFAULT_NEWSPAPER_CATEGORIES, newspaperApi } from "@/lib/api/newspaper";
 import { refreshSiteConfig, type SiteConfig } from "@/lib/site-config";
 import { useStore } from "@/lib/store";
+import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 
 const DRAFT_KEY_PREFIX = "ouo:newspaper-draft-v1";
 
@@ -86,6 +87,8 @@ export default function NewspaperSubmitPage() {
   const router = useRouter();
   const altchaRef = useRef<AltchaWidgetHandle>(null);
   const draftCategoryRef = useRef("随笔");
+  const confirmingRef = useRef(false);
+  const { confirm: confirmCompliance, modal: complianceModal } = useComplianceConfirm();
   const userId = user?.id ?? "";
 
   const [title, setTitle] = useState("");
@@ -221,7 +224,7 @@ export default function NewspaperSubmitPage() {
   }, [categories, category, editingId]);
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || confirmingRef.current) return;
     if (!user) {
       toast("请先登录后投稿", "warning");
       router.push("/auth?next=/newspaper/submit");
@@ -238,6 +241,20 @@ export default function NewspaperSubmitPage() {
     }
     if (counts.plain > 20000) {
       toast("正文不能超过 20000 字", "error");
+      return;
+    }
+    // 合规确认：含链接/图片/媒体时弹窗确认；选「再想想」则不提交（焦点回编辑器）
+    confirmingRef.current = true;
+    let ok = false;
+    try {
+      ok = await confirmCompliance(content);
+    } finally {
+      confirmingRef.current = false;
+    }
+    if (!ok) {
+      window.setTimeout(() => {
+        document.querySelector<HTMLElement>(".np-page .rich-editor-body")?.focus();
+      }, 0);
       return;
     }
     setSubmitting(true);
@@ -392,6 +409,8 @@ export default function NewspaperSubmitPage() {
       <div style={{ display: "none" }} aria-hidden="true">
         <AltchaWidget ref={altchaRef} onError={(msg) => toast(msg, "warning")} />
       </div>
+      {/* 内容合规确认弹窗（含链接/图片/媒体时提交前弹出） */}
+      {complianceModal}
     </div>
   );
 }

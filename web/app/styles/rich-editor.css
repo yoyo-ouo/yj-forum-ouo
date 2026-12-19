@@ -152,8 +152,8 @@
 }
 
 /* 正文编辑区去掉了 outline（由外层 .rich-editor-content:focus-within 变色提示），
-   键盘聚焦时补显式品牌色焦点环（内嵌区域用负偏移，避免超出外层边框） */
-.rich-editor-body:focus-visible {
+   键盘导航模态（html.kb-nav）下补显式品牌色焦点环（内嵌区域用负偏移，避免超出外层边框） */
+html.kb-nav .rich-editor-body:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: -2px;
 }
@@ -186,56 +186,121 @@
     font-weight: 600;
 }
 
+/* ===== 编辑态排版与发布态（rich-content.css）对齐 =====
+   elements.css 全局把 em 置 normal、ul/li 置 list-style:none，编辑区需显式恢复，
+   否则「斜体 / 列表符号 / 引用」只在发布后才可见。 */
+.rich-editor-body em {
+    font-style: italic;
+}
+
+.rich-editor-body strong,
+.rich-editor-body b {
+    font-weight: 600;
+}
+
+.rich-editor-body u {
+    text-decoration: underline;
+}
+
+.rich-editor-body s,
+.rich-editor-body strike,
+.rich-editor-body del {
+    text-decoration: line-through;
+}
+
 /* 行内代码 / 代码块 / 分割线 */
 .rich-editor-body code {
-    padding: 1px 6px;
-    border-radius: 6px;
-    background: var(--color-bg-item-hover);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+    background: var(--color-bg-icon);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.9em;
+    font-size: 0.92em;
 }
 
 .rich-editor-body pre {
-    margin: 8px 0;
-    padding: 10px 14px;
+    margin: 0.85em 0;
+    padding: 12px 14px;
     border-radius: 10px;
-    background: var(--color-bg-item-hover);
+    background: var(--color-bg-item);
+    font-size: 0.92em;
+    line-height: 1.65;
     overflow-x: auto;
 }
 
 .rich-editor-body pre code {
     padding: 0;
-    background: transparent;
-    font-size: 13px;
-    line-height: 1.6;
+    background: none;
+    font-size: inherit;
+    white-space: pre;
 }
 
 .rich-editor-body hr {
-    margin: 14px 0;
+    margin: 1.25em 0;
     border: none;
     border-top: 1px solid var(--color-border-divider);
 }
 
-.rich-editor-body ul,
+/* 列表：恢复项目符号（覆盖 elements.css 的全局 list-style:none），嵌套层级与发布态一致 */
+.rich-editor-body ul {
+    margin: 0.65em 0;
+    padding-left: 1.6em;
+    list-style: disc;
+}
+
 .rich-editor-body ol {
-    margin: 6px 0 10px;
-    padding-left: 22px;
+    margin: 0.65em 0;
+    padding-left: 1.6em;
+    list-style: decimal;
 }
 
 .rich-editor-body li {
-    margin: 2px 0;
+    margin: 0.28em 0;
+    list-style: inherit;
 }
 
+.rich-editor-body ul ul {
+    list-style: circle;
+}
+
+.rich-editor-body ul ul ul {
+    list-style: square;
+}
+
+.rich-editor-body ol ol {
+    list-style: lower-alpha;
+}
+
+.rich-editor-body li > ul,
+.rich-editor-body li > ol {
+    margin: 0.25em 0;
+}
+
+/* 引用块（与 .rich-content blockquote 一致） */
 .rich-editor-body blockquote {
-    margin: 8px 0;
-    padding-left: 12px;
-    border-left: 3px solid var(--color-primary-border);
+    margin: 0.85em 0;
+    padding: 0.55em 0.95em;
+    border-left: 3px solid var(--color-border-primary);
+    border-radius: 0 8px 8px 0;
+    background: var(--color-bg-item);
     color: var(--color-text-secondary);
+}
+
+.rich-editor-body blockquote > :first-child {
+    margin-top: 0;
+}
+
+.rich-editor-body blockquote > :last-child {
+    margin-bottom: 0;
 }
 
 .rich-editor-body a {
     color: var(--color-accent-text);
+    text-decoration: none;
     word-break: break-all;
+}
+
+.rich-editor-body a:hover {
+    text-decoration: underline;
 }
 
 .rich-editor-body img {
@@ -330,3 +395,244 @@
 .embed-node-selected .quote-card {
     background: var(--color-bg-item-hover);
 }
+
+/* ======================== 选中文本悬浮工具栏（SelectionToolbar） ======================== */
+/* 由 TipTap BubbleMenu 以 fixed 策略定位并挂到编辑器父容器；z-index 高于吸附工具条（90），
+   低于弹窗（donate-modal 900），可盖在编辑区/顶栏之上 */
+.selection-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 10px;
+    background: var(--color-bg-dropdown);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px var(--color-shadow-dropdown);
+    z-index: 120;
+}
+
+.selection-toolbar .editor-tool {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+}
+
+.selection-toolbar .editor-sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    align-self: center;
+}
+
+/* ======================== 标签输入（TagInput） ======================== */
+.tag-input {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+}
+
+.tag-input-control {
+    position: relative;
+}
+
+.tag-input-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: var(--color-bg-input);
+    border: 1px solid var(--color-border-primary);
+    border-radius: 10px;
+    cursor: text;
+    transition: border-color 0.2s ease;
+}
+
+.tag-input-box:focus-within {
+    border-color: var(--color-border-focus);
+}
+
+.tag-input-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 4px 2px 10px;
+    border-radius: 999px;
+    background: var(--color-bg-item-hover);
+    color: var(--color-accent-text);
+    font-size: 12.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.tag-input-chip-remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-text-tertiary);
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.tag-input-chip-remove:hover {
+    background: var(--color-bg-item-active);
+    color: var(--color-text-primary);
+}
+
+.tag-input-field {
+    flex: 1;
+    min-width: 140px;
+    padding: 2px 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 13.5px;
+    font-family: inherit;
+}
+
+.tag-input-field::placeholder {
+    color: var(--color-text-tertiary);
+}
+
+html.kb-nav .tag-input-field:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+.tag-input-dropdown {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 130;
+    max-height: 220px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 10px;
+    background: var(--color-bg-dropdown);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 28px var(--color-shadow-dropdown);
+}
+
+.tag-input-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--color-border-divider);
+    color: var(--color-text-tertiary);
+    font-size: 11.5px;
+}
+
+.tag-input-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 13px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tag-input-option:hover,
+.tag-input-option.active {
+    background: var(--color-bg-item-hover);
+}
+
+.tag-input-option-name {
+    color: var(--color-accent-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tag-input-option-meta {
+    flex-shrink: 0;
+    color: var(--color-text-tertiary);
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+.tag-input-empty {
+    padding: 10px 8px;
+    color: var(--color-text-tertiary);
+    font-size: 12.5px;
+}
+
+.tag-input-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--color-text-tertiary);
+    font-size: 11.5px;
+    line-height: 1.5;
+}
+
+.tag-input-msg {
+    color: #B91C1C;
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+}
+
+.night-mode .tag-input-msg {
+    color: #FCA5A5;
+}
+
+/* 紧凑形态（评论 / 世界频道 / 私信输入区） */
+.tag-input.is-compact .tag-input-box {
+    min-height: 36px;
+    padding: 5px 8px;
+    gap: 4px;
+    border-radius: 10px;
+}
+
+.tag-input.is-compact .tag-input-field {
+    min-width: 120px;
+    font-size: 12.5px;
+}
+
+.tag-input.is-compact .tag-input-chip {
+    padding: 1px 3px 1px 8px;
+    font-size: 11.5px;
+}
+
+.tag-input.is-compact .tag-input-chip-remove {
+    width: 16px;
+    height: 16px;
+    font-size: 12px;
+}
+
+.tag-input.is-compact .tag-input-meta {
+    display: none;
+}
+
+.tag-input.is-drop-up .tag-input-dropdown {
+    top: auto;
+    bottom: calc(100% + 4px);
+}
+
+/* 评论/世界频道：紧凑标签输入放在编辑器底部，去掉多余说明行后更轻量 */

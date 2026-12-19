@@ -219,7 +219,7 @@
 }
 
 /* 输入框聚焦：保留全局 :focus-visible 焦点环 */
-.account-field input:focus-visible {
+html.kb-nav .account-field input:focus-visible {
     outline: 2px solid var(--color-border-focus);
     outline-offset: 2px;
 }

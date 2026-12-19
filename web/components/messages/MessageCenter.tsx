@@ -62,7 +62,12 @@ export default function MessageCenter() {
   const [incoming, setIncoming] = useState<FeedItem[]>([]);
   const [liveUnreadKeys, setLiveUnreadKeys] = useState<Set<string>>(() => new Set());
   const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
+  /** 静默刷新信号（15s 降级轮询）：保留旧列表合并，不闪烁 */
   const [refreshToken, setRefreshToken] = useState(0);
+  /** 硬刷新信号（手动刷新按钮，私信 Tab 使用）：清空列表 + loading 后重拉首屏 */
+  const [hardRefreshToken, setHardRefreshToken] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshingRef = useRef(false);
 
   const loadSummary = useCallback(async () => {
     if (!ready) return;
@@ -151,6 +156,31 @@ export default function MessageCenter() {
   }, []);
 
   const feed = useMessageFeed(activeType, feedEnabled, incoming, handleRead, refreshToken);
+  const refreshHardFeed = feed.refreshHard;
+
+  /** 手动刷新：按钮进入 loading，拉未读数 + 硬刷新当前正文（列表直接 await，私信等 ChatPanel 回调复位） */
+  const handleManualRefresh = useCallback(async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    if (activeType === "chat") {
+      await loadSummary();
+      setHardRefreshToken((n) => n + 1);
+      // 由 ChatPanel 完成硬刷新后调用 handleChatHardRefreshDone 复位按钮
+      return;
+    }
+    try {
+      await Promise.all([loadSummary(), refreshHardFeed()]);
+    } finally {
+      refreshingRef.current = false;
+      setRefreshing(false);
+    }
+  }, [activeType, loadSummary, refreshHardFeed]);
+
+  const handleChatHardRefreshDone = useCallback(() => {
+    refreshingRef.current = false;
+    setRefreshing(false);
+  }, []);
 
   const selectType = useCallback((type: MessageType) => {
     setActiveType(type);
@@ -214,7 +244,15 @@ export default function MessageCenter() {
               <h2 className="msg-detail-title">{meta.title}</h2>
               <span className="msg-detail-sub">{meta.subtitle}</span>
             </div>
-            <button type="button" className="msg-refresh-btn" onClick={refresh} title="刷新" aria-label="刷新消息">
+            <button
+              type="button"
+              className={`msg-refresh-btn${refreshing ? " is-loading" : ""}`}
+              onClick={() => void handleManualRefresh()}
+              disabled={refreshing}
+              aria-busy={refreshing}
+              title={refreshing ? "正在刷新…" : "刷新消息"}
+              aria-label={refreshing ? "正在刷新消息" : "刷新消息"}
+            >
               <i className="fa fa-refresh" aria-hidden="true"></i>
             </button>
           </header>
@@ -239,6 +277,8 @@ export default function MessageCenter() {
                 visible
                 liveMessages={liveMessages}
                 refreshToken={refreshToken}
+                hardRefreshToken={hardRefreshToken}
+                onHardRefreshDone={handleChatHardRefreshDone}
                 onRead={handleChatRead}
               />
             ) : (

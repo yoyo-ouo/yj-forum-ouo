@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useToast } from "@/components/Toast";
 import { useStore } from "@/lib/store";
 import { useIsMobile } from "@/lib/use-mobile";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { characterApi, characterSheetForDisplay, type CharacterSheet } from "@/lib/api/character";
 import { CHARACTER_LIMITS } from "@/lib/character-constants";
 import CharacterOnboardingModal from "./CharacterOnboardingModal";
@@ -53,7 +53,7 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
       .catch((e) => {
         if (!alive) return;
         setSheets([]);
-        setLoadError(e instanceof ApiException ? e.message : "设定加载失败");
+        setLoadError(apiErrorMessage(e, "OC 加载失败"));
       });
     return () => {
       alive = false;
@@ -110,7 +110,7 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
           : prev
       );
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
@@ -137,7 +137,7 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
     <section className="cs-section" id="user-character">
       <div className="cs-section-head">
         <h3>
-          <i className="fa fa-id-card-o" aria-hidden="true"></i> 设定信息
+          <i className="fa fa-id-card-o" aria-hidden="true"></i> OC 信息
         </h3>
         {sheets && sheets.length > 0 ? (
           <span className="cs-section-count">
@@ -159,14 +159,14 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
       {loadError ? (
         <p className="cs-section-hint is-error" role="alert">{loadError}</p>
       ) : sheets === null ? (
-        <p className="cs-section-hint" role="status">设定加载中…</p>
+        <p className="cs-section-hint" role="status">OC 加载中…</p>
       ) : sheets.length === 0 ? (
         <div className="cs-section-empty">
-          <p>还没有设定记录。写下第一个角色的名字，他就在这里有了落脚的地方。</p>
+          <p>还没有 OC 信息。写下第一个 OC 的名字，他就在这里有了落脚的地方。</p>
           {isSelf ? (
             <div className="cs-section-empty-actions">
               <button type="button" className="cs-btn cs-btn-primary" onClick={() => void createAndEdit()} disabled={creating}>
-                <i className="fa fa-plus" aria-hidden="true"></i> 创建设定
+                <i className="fa fa-plus" aria-hidden="true"></i> 创建 OC
               </button>
               <Link className="cs-btn cs-btn-ghost" href="/character/batch">
                 <i className="fa fa-files-o" aria-hidden="true"></i> 批量添加多个角色
@@ -198,7 +198,7 @@ export default function CharacterSheetSection({ userId, isSelf, hidden = false }
                 </p>
               ) : null}
               {!isMobile && active.status === 1 ? (
-                <p className="cs-section-hint cs-section-hint-desktop">点「显示更多」会用悬浮窗展示完整设定，可拖拽、可调整大小。</p>
+                <p className="cs-section-hint cs-section-hint-desktop">点「显示更多」会用悬浮窗展示完整 OC，可拖拽、可调整大小。</p>
               ) : null}
             </div>
           ) : null}

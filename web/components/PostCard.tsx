@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Post } from "@/lib/api";
-import { timeAgo } from "@/lib/constants";
+import { formatTime, isScheduledPost, timeAgo } from "@/lib/constants";
 import CategoryBadge from "./ui/CategoryBadge";
 import SpaceBadge from "./ui/SpaceBadge";
 import { UserAvatar, UserName } from "./ui/UserAvatar";
@@ -25,8 +25,20 @@ export default function PostCard({
   const summary = (post.summary || "").replace(/<[^>]+>/g, "").substring(0, 180);
   const isDraft = !!post.is_draft;
   const href = isDraft ? `/post/create?draft=${encodeURIComponent(post.id)}` : `/post/${post.id}`;
-  const timeText = isDraft ? `编辑于 ${timeAgo(post.updated_at || post.created_at)}` : timeAgo(post.created_at);
+  // 已发布帖子的时间以「预约/实际发布时间」为准（定时帖到点后显示预约时间而非创建时间）
+  const timeText = isDraft
+    ? `编辑于 ${timeAgo(post.updated_at || post.created_at)}`
+    : isScheduledPost(post.published_at, post.created_at)
+      ? formatTime(post.published_at)
+      : timeAgo(post.published_at || post.created_at);
   const titleText = post.title.trim() || (isDraft ? "无标题草稿" : "");
+  // 标签（名称不带 #）：草稿不展示；全部显示允许换行
+  const tags = isDraft ? [] : (post.tags || []).filter((t) => t && t.name);
+  const tagNodes = tags.map((t) => (
+    <span key={t.id ?? t.name} className="post-card-tag">
+      #{t.name}
+    </span>
+  ));
 
   return (
     <Link className={`post-card${isDraft ? " post-card-draft" : ""}`} href={href}>
@@ -81,6 +93,8 @@ export default function PostCard({
           {summary || (isDraft ? "（还没有写正文）" : "")}
           {summary.length >= 180 ? "..." : ""}
         </p>
+        {/* 移动端（≤640px）标签独立一行：位于摘要之下、footer 统计行之上 */}
+        {tags.length > 0 && <span className="post-card-tags post-card-tags-mobile">{tagNodes}</span>}
         <div className="post-card-footer">
           {isDraft ? (
             <span className="post-card-stats post-card-draft-hint">
@@ -100,6 +114,8 @@ export default function PostCard({
                 <i className="fa fa-comment" aria-hidden="true"></i>
                 <span className="sr-only">评论</span> {post.comment_count ?? 0}
               </span>
+              {/* 桌面端标签：在 footer 内、时间左侧（时间保持最右） */}
+              {tags.length > 0 && <span className="post-card-tags post-card-tags-inline">{tagNodes}</span>}
               {isHome && showTime && <span className="post-card-time">{timeText}</span>}
             </>
           )}

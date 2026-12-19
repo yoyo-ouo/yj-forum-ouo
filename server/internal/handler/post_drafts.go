@@ -19,12 +19,13 @@ import (
 const maxPostDraftTitleRunes = 100
 
 type postDraftReq struct {
-	Title        string `json:"title"`
-	Content      string `json:"content"`
-	Category     string `json:"category"`
-	GuildUUID    string `json:"guild_uuid"`
-	ScheduledAt  string `json:"scheduled_at"`
-	PublishToken string `json:"publish_token"`
+	Title        string   `json:"title"`
+	Content      string   `json:"content"`
+	Category     string   `json:"category"`
+	GuildUUID    string   `json:"guild_uuid"`
+	ScheduledAt  string   `json:"scheduled_at"`
+	PublishToken string   `json:"publish_token"`
+	Tags         []string `json:"tags"`
 }
 
 // normalizeDraftTitle 草稿标题（允许空；非空时去首尾空白且不超过 100 字符）。
@@ -61,6 +62,8 @@ func draftFail(c *gin.Context, err error) {
 		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "草稿不存在或已被删除"})
 	case errors.Is(err, database.ErrPostDraftLimit):
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "草稿数量已达上限（50），请先删除部分草稿"})
+	case isTagValidationErr(err):
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
 	default:
 		log.Printf("[POST_DRAFT] 操作失败: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "操作失败"})
@@ -155,6 +158,16 @@ func (h *PostsHandler) SaveDraft(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
+	// 标签：请求显式提供（含空数组）时以本次为准；未提供（nil）时保留草稿原有标签。
+	var tags []string
+	if req.Tags != nil {
+		var tagMsg string
+		tags, tagMsg = normalizePostTags(req.Tags)
+		if tagMsg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": tagMsg})
+			return
+		}
+	}
 	category, guildID, status, msg := h.resolvePostTarget(c.Request.Context(), uid, req.Category, req.GuildUUID, nil)
 	if status != 0 {
 		c.JSON(status, gin.H{"success": false, "message": msg})
@@ -167,6 +180,7 @@ func (h *PostsHandler) SaveDraft(c *gin.Context) {
 		GuildID:      guildID,
 		ScheduledAt:  scheduledAt,
 		PublishToken: publishToken,
+		Tags:         tags,
 	})
 	if err != nil {
 		draftFail(c, err)
@@ -209,6 +223,15 @@ func (h *PostsHandler) PublishDraft(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
 		return
 	}
+	// 标签：请求显式提供（含空数组）时以本次为准；未提供（nil）时由数据库回退草稿暂存标签。
+	var tags []string
+	if req.Tags != nil {
+		tags, msg = normalizePostTags(req.Tags)
+		if msg != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+			return
+		}
+	}
 	category, guildID, status, msg := h.resolvePostTarget(c.Request.Context(), uid, req.Category, req.GuildUUID, nil)
 	if status != 0 {
 		c.JSON(status, gin.H{"success": false, "message": msg})
@@ -221,6 +244,7 @@ func (h *PostsHandler) PublishDraft(c *gin.Context) {
 		GuildID:      guildID,
 		PublishedAt:  publishedAt,
 		PublishToken: publishToken,
+		Tags:         tags,
 	})
 	if err != nil {
 		draftFail(c, err)

@@ -6,6 +6,77 @@ import (
 	"time"
 )
 
+// TestListNotificationsAfterStreamItems 通知增量查询：按 id 升序、字段映射到 SSE 条目（含数字 payload 转字符串）、游标过滤。
+func TestListNotificationsAfterStreamItems(t *testing.T) {
+	db := testDB(t)
+	uid := newTestUser(t, db)
+	actor := newTestUser(t, db)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	t.Cleanup(func() { _, _ = db.Exec(context.Background(), `DELETE FROM notifications WHERE user_id = $1`, uid) })
+
+	id1, _, err := db.CreateNotification(ctx, NotificationInput{
+		UserID: uid, Type: NotificationMention, ActorID: actor, TargetType: "world", TargetID: "321",
+		Payload:   map[string]any{"kind": "world_reply", "actor_name": "演员", "excerpt": "回复摘要", "world_message_id": 321, "parent_id": 300},
+		DedupeKey: "test_stream_wr:" + uid,
+	})
+	if err != nil {
+		t.Fatalf("create world_reply notification: %v", err)
+	}
+	id2, _, err := db.CreateNotification(ctx, NotificationInput{
+		UserID: uid, Type: NotificationSystem,
+		Payload:   map[string]any{"title": "标题", "body_html": "<p>x</p>", "link": "/x"},
+		DedupeKey: "test_stream_sys:" + uid,
+	})
+	if err != nil {
+		t.Fatalf("create system notification: %v", err)
+	}
+	id3, _, err := db.CreateNotification(ctx, NotificationInput{
+		UserID: uid, Type: NotificationMention, ActorID: actor, TargetType: "comment", TargetID: "C1",
+		ContextPostID: "P1", ContextCommentID: "C1",
+		Payload:   map[string]any{"kind": "comment", "excerpt": "评论摘要", "post_title": "帖子标题", "comment_id": "C1"},
+		DedupeKey: "test_stream_cm:" + uid,
+	})
+	if err != nil {
+		t.Fatalf("create comment mention notification: %v", err)
+	}
+
+	items, err := db.ListNotificationsAfter(ctx, uid, 0, 50)
+	if err != nil {
+		t.Fatalf("ListNotificationsAfter: %v", err)
+	}
+	if len(items) != 3 {
+		t.Fatalf("len = %d, want 3: %+v", len(items), items)
+	}
+	if items[0].ID != id1 || items[1].ID != id2 || items[2].ID != id3 {
+		t.Fatalf("应按 id 升序: %+v", items)
+	}
+	if items[0].Kind != "world_reply" || items[0].WorldMessageID != "321" || items[0].ParentID != "300" || items[0].Excerpt != "回复摘要" {
+		t.Fatalf("world_reply 映射异常: %+v", items[0])
+	}
+	if items[0].ActorID != actor || items[0].Type != NotificationMention {
+		t.Fatalf("world_reply actor/type 异常: %+v", items[0])
+	}
+	if items[1].Title != "标题" || items[1].BodyHTML != "<p>x</p>" || items[1].Link != "/x" {
+		t.Fatalf("system 映射异常: %+v", items[1])
+	}
+	if items[2].Kind != "comment" || items[2].CommentID != "C1" || items[2].PostID != "P1" || items[2].PostTitle != "帖子标题" || items[2].Excerpt != "评论摘要" {
+		t.Fatalf("comment mention 映射异常: %+v", items[2])
+	}
+	if items[0].CreatedAt == "" {
+		t.Fatal("created_at 不应为空")
+	}
+
+	latest, err := db.LatestNotificationID(ctx, uid)
+	if err != nil || latest != id3 {
+		t.Fatalf("LatestNotificationID = %d (err=%v), want %d", latest, err, id3)
+	}
+	after, err := db.ListNotificationsAfter(ctx, uid, id3, 50)
+	if err != nil || len(after) != 0 {
+		t.Fatalf("after 游标增量应为空: len=%d err=%v", len(after), err)
+	}
+}
+
 func TestListSystemAndBroadcastPagination(t *testing.T) {
 	db := testDB(t)
 	uid := newTestUser(t, db)

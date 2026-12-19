@@ -407,17 +407,17 @@ func (d *DB) GetArticle(ctx context.Context, articleID string) (*models.GuildArt
 	var a models.GuildArticle
 	var authorID, authorName, authorAvatar *string
 	var guildSlug, guildName, guildTheme *string
-	var createdAt, updatedAt *time.Time
+	var createdAt, updatedAt, publishedAt *time.Time
 	err := d.QueryRow(ctx, `SELECT a.id, a.guild_id, a.title, a.summary, a.content, a.content_format, a.author_user_id, a.views,
 		a.created_at, a.updated_at,
 		author.id, author.name, author.avatar,
-		g.slug, g.name, g.theme_color
+		g.slug, g.name, g.theme_color, a.published_at
 		FROM guild_articles a
 		LEFT JOIN users author ON author.id = a.author_user_id
 		LEFT JOIN guilds g ON g.id = a.guild_id
 		WHERE a.id = $1 AND a.published_at <= NOW()`, articleID).
 		Scan(&a.ID, &a.GuildID, &a.Title, &a.Summary, &a.Content, &a.ContentFormat, &a.AuthorUserID, &a.Views,
-			&createdAt, &updatedAt, &authorID, &authorName, &authorAvatar, &guildSlug, &guildName, &guildTheme)
+			&createdAt, &updatedAt, &authorID, &authorName, &authorAvatar, &guildSlug, &guildName, &guildTheme, &publishedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -426,6 +426,7 @@ func (d *DB) GetArticle(ctx context.Context, articleID string) (*models.GuildArt
 	}
 	a.CreatedAt = createdAt
 	a.UpdatedAt = updatedAt
+	a.PublishedAt = publishedAt
 	if authorID != nil {
 		a.Author = &models.GuildArticleAuthor{ID: *authorID, Name: strVal(authorName), Avatar: strVal(authorAvatar)}
 	}
@@ -467,10 +468,10 @@ func (d *DB) SearchArticles(ctx context.Context, keyword string, page, pageSize 
 		WHERE (title ILIKE $1 OR summary ILIKE $1) AND published_at <= NOW()`, like).Scan(&total); err != nil {
 		return nil, 0, false, err
 	}
-	rows, err := d.Query(ctx, `SELECT a.id, a.title, COALESCE(g.name, ''), a.created_at
+	rows, err := d.Query(ctx, `SELECT a.id, a.title, COALESCE(g.name, ''), a.created_at, COALESCE(a.published_at, a.created_at) AS published_at
 		FROM guild_articles a LEFT JOIN guilds g ON g.id = a.guild_id
 		WHERE (a.title ILIKE $1 OR a.summary ILIKE $1) AND a.published_at <= NOW()
-		ORDER BY a.created_at DESC, a.id DESC LIMIT $2 OFFSET $3`,
+		ORDER BY COALESCE(a.published_at, a.created_at) DESC, a.id DESC LIMIT $2 OFFSET $3`,
 		like, pageSize+1, offset)
 	if err != nil {
 		return nil, 0, false, err
@@ -479,11 +480,12 @@ func (d *DB) SearchArticles(ctx context.Context, keyword string, page, pageSize 
 	items := []models.ArticleSearchItem{}
 	for rows.Next() {
 		var it models.ArticleSearchItem
-		var createdAt *time.Time
-		if err := rows.Scan(&it.ID, &it.Title, &it.GuildName, &createdAt); err != nil {
+		var createdAt, publishedAt *time.Time
+		if err := rows.Scan(&it.ID, &it.Title, &it.GuildName, &createdAt, &publishedAt); err != nil {
 			return nil, 0, false, err
 		}
 		it.CreatedAt = createdAt
+		it.PublishedAt = publishedAt
 		items = append(items, it)
 	}
 	if err := rows.Err(); err != nil {
@@ -499,8 +501,9 @@ func (d *DB) SearchArticles(ctx context.Context, keyword string, page, pageSize 
 // ---- 信息流 ----
 
 // feedPostSelect 帖子信息流投影（与 feedArticleSelect 列一一对应）。
+// published_at 为展示/排序统一口径 COALESCE(published_at, created_at)。
 const feedPostSelect = `SELECT 'post' AS type, p.id, p.title, ` + postSummaryExpr + ` AS summary, p.category,
-	p.likes, p.views, p.created_at, p.updated_at,
+	p.likes, p.views, p.created_at, p.updated_at, COALESCE(p.published_at, p.created_at) AS published_at,
 	p.user_id, u.name, u.avatar,
 	p.guild_id, g.name, g.theme_color,
 	COALESCE(ug.name, ''), COALESCE(ug.theme_color, ''), COALESCE(ug.leader_user_id = p.user_id, false),
@@ -513,7 +516,7 @@ const feedPostSelect = `SELECT 'post' AS type, p.id, p.title, ` + postSummaryExp
 
 // feedArticleSelect 文章信息流投影（author 为作者摘要，user_id/user_name 兼容帖子字段）。
 const feedArticleSelect = `SELECT 'article' AS type, a.id, a.title, a.summary, '' AS category,
-	0 AS likes, a.views, a.created_at, a.updated_at,
+	0 AS likes, a.views, a.created_at, a.updated_at, COALESCE(a.published_at, a.created_at) AS published_at,
 	COALESCE(a.author_user_id, ''), COALESCE(au.name, ''), COALESCE(au.avatar, ''),
 	a.guild_id, g.name, g.theme_color,
 	COALESCE(ug.name, ''), COALESCE(ug.theme_color, ''), COALESCE(ug.leader_user_id = a.author_user_id, false),
@@ -524,9 +527,37 @@ const feedArticleSelect = `SELECT 'article' AS type, a.id, a.title, a.summary, '
 	LEFT JOIN guild_members ugm ON ugm.user_id = a.author_user_id
 	LEFT JOIN guilds ug ON ug.id = ugm.guild_id`
 
+// attachFeedPostTags 为信息流中的帖子条目挂载标签（文章无标签；无标签写空切片）。
+func attachFeedPostTags(ctx context.Context, q DBTX, items []models.FeedItem) error {
+	ids := make([]string, 0, len(items))
+	for i := range items {
+		if items[i].Type == "post" {
+			ids = append(ids, items[i].ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	tags, err := FetchPostTags(ctx, q, ids)
+	if err != nil {
+		return err
+	}
+	for i := range items {
+		if items[i].Type != "post" {
+			continue
+		}
+		if t := tags[items[i].ID]; len(t) > 0 {
+			items[i].Tags = t
+		} else {
+			items[i].Tags = []models.Tag{}
+		}
+	}
+	return nil
+}
+
 // queryFeed 执行信息流查询：postWhere 为帖子过滤条件，articleWhere 为空串时不含文章。
-// 两个分支各自按 created_at 倒序截断 page*pageSize+1 条（+1 用于探测 has_more）后再 UNION ALL，
-// 避免对全表排序；外层按 created_at/id 倒序取当页，返回字段与 has_more 语义保持不变。
+// 两个分支各自按发布时间（COALESCE(published_at, created_at)）倒序截断 page*pageSize+1 条（+1 用于探测 has_more）后再 UNION ALL，
+// 避免对全表排序；外层按 published_at/id 倒序取当页，返回字段与 has_more 语义保持不变。
 func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articleWhere string, page, pageSize int) ([]models.FeedItem, bool, error) {
 	if page < 1 {
 		page = 1
@@ -539,20 +570,23 @@ func (d *DB) queryFeed(ctx context.Context, postWhere string, args []any, articl
 	args = append(args, branchLimit, pageSize+1, offset)
 	branchLimitParam := "$" + itoa(len(args)-2)
 	sqlText := "SELECT * FROM ((" + feedPostSelect + " WHERE " + postWhere +
-		" ORDER BY p.created_at DESC, p.id DESC LIMIT " + branchLimitParam + ")"
+		" ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT " + branchLimitParam + ")"
 	if articleWhere != "" {
 		sqlText += " UNION ALL (" + feedArticleSelect + " WHERE " + articleWhere +
-			" ORDER BY a.created_at DESC, a.id DESC LIMIT " + branchLimitParam + ")"
+			" ORDER BY COALESCE(a.published_at, a.created_at) DESC, a.id DESC LIMIT " + branchLimitParam + ")"
 	}
-	sqlText += ") t ORDER BY t.created_at DESC, t.id DESC LIMIT $" + itoa(len(args)-1) + " OFFSET $" + itoa(len(args))
+	sqlText += ") t ORDER BY t.published_at DESC, t.id DESC LIMIT $" + itoa(len(args)-1) + " OFFSET $" + itoa(len(args))
 
 	rows, err := d.Query(ctx, sqlText, args...)
 	if err != nil {
 		return nil, false, err
 	}
-	defer rows.Close()
 	items, err := scanFeedRows(rows)
+	rows.Close()
 	if err != nil {
+		return nil, false, err
+	}
+	if err := attachFeedPostTags(ctx, d.Pool, items); err != nil {
 		return nil, false, err
 	}
 	hasMore := len(items) > pageSize
@@ -567,10 +601,10 @@ func scanFeedRows(rows pgx.Rows) ([]models.FeedItem, error) {
 	items := []models.FeedItem{}
 	for rows.Next() {
 		var it models.FeedItem
-		var createdAt, updatedAt *time.Time
+		var createdAt, updatedAt, publishedAt *time.Time
 		var authorID, authorName, authorAvatar *string
 		if err := rows.Scan(&it.Type, &it.ID, &it.Title, &it.Summary, &it.Category, &it.Likes, &it.Views,
-			&createdAt, &updatedAt, &it.UserID, &it.UserName, &it.UserAvatar,
+			&createdAt, &updatedAt, &publishedAt, &it.UserID, &it.UserName, &it.UserAvatar,
 			&it.GuildID, &it.GuildName, &it.GuildThemeColor,
 			&it.UserGuildName, &it.UserGuildThemeColor, &it.UserIsLeader,
 			&authorID, &authorName, &authorAvatar, &it.CommentCount, &it.ParticipantsCount); err != nil {
@@ -578,6 +612,7 @@ func scanFeedRows(rows pgx.Rows) ([]models.FeedItem, error) {
 		}
 		it.CreatedAt = createdAt
 		it.UpdatedAt = updatedAt
+		it.PublishedAt = publishedAt
 		if authorID != nil {
 			it.Author = &models.GuildArticleAuthor{ID: *authorID, Name: strVal(authorName), Avatar: strVal(authorAvatar)}
 		}
@@ -599,7 +634,7 @@ func (d *DB) ListArticles(ctx context.Context, page, pageSize int) ([]models.Fee
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	rows, err := d.Query(ctx, feedArticleSelect+" WHERE a.published_at <= NOW() ORDER BY a.published_at DESC, a.created_at DESC, a.id DESC LIMIT $1 OFFSET $2",
+	rows, err := d.Query(ctx, feedArticleSelect+" WHERE a.published_at <= NOW() ORDER BY a.published_at DESC, a.id DESC LIMIT $1 OFFSET $2",
 		pageSize+1, (page-1)*pageSize)
 	if err != nil {
 		return nil, false, err

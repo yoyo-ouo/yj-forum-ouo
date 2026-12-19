@@ -388,37 +388,48 @@ func (d *DB) SearchPosts(ctx context.Context, keyword string, page, pageSize int
 		where += " AND (p.title ILIKE $" + itoa(len(args)) + " OR p.content ILIKE $" + itoa(len(args)) + ")"
 	}
 	_ = d.QueryRow(ctx, "SELECT COUNT(*) FROM posts p "+where, args...).Scan(&total)
-	// 相关性: title 100, content 50, 简化: 标题命中优先
+	// 相关性: title 100, content 50, 简化: 标题命中优先；时间按发布时间（COALESCE(published_at, created_at)）倒序
 	rows, err := d.Query(ctx, `SELECT p.id, p.user_id, p.title, `+postSummaryExpr+`, p.category, p.likes, p.views,
 		p.created_at, u.name, u.avatar,
 		(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id AND c.status = 1) AS comment_count,
 		p.guild_id, g.name, g.theme_color,
-		COALESCE(ug.name, ''), COALESCE(ug.theme_color, ''), COALESCE(ug.leader_user_id = p.user_id, false)
+		COALESCE(ug.name, ''), COALESCE(ug.theme_color, ''), COALESCE(ug.leader_user_id = p.user_id, false),
+		p.published_at
 		FROM posts p JOIN users u ON p.user_id = u.id LEFT JOIN guilds g ON g.id = p.guild_id
 		LEFT JOIN guild_members ugm ON ugm.user_id = p.user_id
-		LEFT JOIN guilds ug ON ug.id = ugm.guild_id `+where+` ORDER BY p.created_at DESC LIMIT $`+itoa(len(args)+1)+` OFFSET $`+itoa(len(args)+2),
+		LEFT JOIN guilds ug ON ug.id = ugm.guild_id `+where+` ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC LIMIT $`+itoa(len(args)+1)+` OFFSET $`+itoa(len(args)+2),
 		append(args, pageSize, offset)...)
 	if err != nil {
 		return nil, 0, false, err
 	}
-	defer rows.Close()
-	var posts []models.PostListItem
+	posts := []models.PostListItem{}
 	for rows.Next() {
 		var p models.PostListItem
-		var createdAt *time.Time
+		var createdAt, publishedAt *time.Time
 		var guildID *int64
 		var guildName, guildTheme *string
 		if err := rows.Scan(&p.ID, &p.UserID, &p.Title, &p.Summary, &p.Category, &p.Likes, &p.Views, &createdAt, &p.UserName, &p.UserAvatar, &p.CommentCount,
 			&guildID, &guildName, &guildTheme,
-			&p.UserGuildName, &p.UserGuildThemeColor, &p.UserIsLeader); err != nil {
+			&p.UserGuildName, &p.UserGuildThemeColor, &p.UserIsLeader,
+			&publishedAt); err != nil {
+			rows.Close()
 			return nil, 0, false, err
 		}
 		p.CreatedAt = createdAt
+		p.PublishedAt = formatPublishedAt(publishedAt)
 		p.GuildID, p.GuildName, p.GuildThemeColor = guildCols(guildID, guildName, guildTheme)
 		posts = append(posts, p)
 	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, 0, false, err
+	}
+	rows.Close()
+	if err := attachPostTags(ctx, d.Pool, posts); err != nil {
+		return nil, 0, false, err
+	}
 	hasMore := offset+len(posts) < total
-	return posts, total, hasMore, rows.Err()
+	return posts, total, hasMore, nil
 }
 
 // SearchUsers 用户搜索。
@@ -434,7 +445,7 @@ func (d *DB) SearchUsers(ctx context.Context, keyword string, page, pageSize int
 	if len(terms) == 0 {
 		return []models.UserBrief{}, 0, false, nil
 	}
-	where := "WHERE deleted_at IS NULL"
+	where := "WHERE deleted_at IS NULL AND COALESCE(is_banned, 0) = 0"
 	args := []any{}
 	for _, t := range terms {
 		args = append(args, "%"+t+"%")

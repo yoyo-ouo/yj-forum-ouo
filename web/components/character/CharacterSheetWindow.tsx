@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import FloatingWindow from "@/components/ui/FloatingWindow";
 import { useToast } from "@/components/Toast";
-import { ApiException } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/api";
 import { characterApi, characterSheetForDisplay, type CharacterSheet } from "@/lib/api/character";
 import CharacterSheetCard from "./CharacterSheetCard";
 
@@ -30,7 +30,7 @@ export default function CharacterSheetWindow({ sheetId, onClose, onLikeChange }:
         if (alive) setSheet(characterSheetForDisplay(r.item));
       })
       .catch((e) => {
-        if (alive) setError(e instanceof ApiException ? e.message : "加载失败");
+        if (alive) setError(apiErrorMessage(e, "OC 加载失败"));
       });
     return () => {
       alive = false;
@@ -44,7 +44,7 @@ export default function CharacterSheetWindow({ sheetId, onClose, onLikeChange }:
       setSheet({ ...sheet, liked: r.liked, like_count: r.likes });
       onLikeChange?.(r.liked, r.likes);
     } catch (e) {
-      toast(e instanceof ApiException ? e.message : "操作失败", "error");
+      toast(apiErrorMessage(e, "操作失败"), "error");
     }
   };
 
@@ -52,12 +52,12 @@ export default function CharacterSheetWindow({ sheetId, onClose, onLikeChange }:
     <FloatingWindow
       open
       onClose={onClose}
-      title={<>{sheet?.name || "角色设定"}</>}
+      title={<>{sheet?.name || "OC"}</>}
       headerExtra={
         sheet ? (
           <span className="cs-window-head-extra">
             {sheet.status === 1 ? <span className="cs-status cs-status-1">已公开</span> : null}
-            <Link href={`/character/${sheet.id}`} className="cs-window-action" title="在新页面打开完整设定">
+            <Link href={`/character/${sheet.id}`} className="cs-window-action" title="在新页面打开完整 OC">
               <i className="fa fa-external-link" aria-hidden="true"></i>
               <span>单独打开</span>
             </Link>
@@ -71,7 +71,7 @@ export default function CharacterSheetWindow({ sheetId, onClose, onLikeChange }:
       minHeight={420}
       placement="right"
       titleId="cs-viewer-title"
-      closeAriaLabel="关闭设定"
+      closeAriaLabel="关闭 OC"
       classes={{
         root: "cs-window",
         header: "cs-window-header",

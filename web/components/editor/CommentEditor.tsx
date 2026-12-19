@@ -17,6 +17,8 @@ import { ApiException, EmbedKind, mediaApi } from "@/lib/api";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import EmbedNode from "./Embed";
 import QuotePickerModal from "./QuotePickerModal";
+import SelectionToolbar from "./SelectionToolbar";
+import TagInput from "./TagInput";
 import { MAX_IMAGE_WIDTH, MIN_IMAGE_WIDTH, ResizableImage } from "./resizableImage";
 import { createMentionExtension } from "./mention/mention";
 
@@ -156,6 +158,9 @@ export default function CommentEditor({
   allowQuotePicker = true,
   allowMentions = false,
   captcha = false,
+  showTags = false,
+  tags,
+  onTagsChange,
 }: {
   value: string;
   onChange: (html: string) => void;
@@ -177,11 +182,18 @@ export default function CommentEditor({
   allowMentions?: boolean;
   /** 是否在发送时自动完成 ALTCHA 人机验证（评论启用；世界频道/私信不启用） */
   captcha?: boolean;
+  /** 是否在编辑器底部显示标签输入（评论启用；世界频道由 WorldChannelModal 自行放置 TagInput） */
+  showTags?: boolean;
+  /** 已选标签（受控，配合 showTags / onTagsChange 使用） */
+  tags?: string[];
+  /** 标签变化回调（受控） */
+  onTagsChange?: (tags: string[]) => void;
 }) {
   const { toast } = useToast();
   const { userId } = useStore();
   const emojiPanelId = useId();
   const linkTitleId = useId();
+  const tagsInputId = useId();
   const [showEmoji, setShowEmoji] = useState(false);
   const [emojiCat, setEmojiCat] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -612,7 +624,22 @@ export default function CommentEditor({
         </div>
       )}
 
+      {editor && <SelectionToolbar editor={editor} onLink={openLinkModal} />}
+
       <EditorContent editor={editor} className="comment-editor-content" />
+
+      {showTags && tags && onTagsChange && (
+        <div className="comment-editor-tags">
+          <TagInput
+            id={tagsInputId}
+            compact
+            value={tags}
+            onChange={onTagsChange}
+            max={20}
+            placeholder="添加标签（最多 20 个，回车确认）"
+          />
+        </div>
+      )}
 
       <div className="comment-editor-actions">
         <span className="comment-editor-hint">Ctrl/⌘+Enter 发送</span>

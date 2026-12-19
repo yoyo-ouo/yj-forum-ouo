@@ -1,19 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import PostCard from "@/components/PostCard";
 import { ListEmpty, ListLoading } from "@/components/ui/ListState";
-import { postApi, type Post } from "@/lib/api";
+import { apiErrorMessage, postApi, type Post } from "@/lib/api";
 import { usePagedList } from "@/lib/use-paged-list";
 
 const PAGE_SIZE = 12;
 
 /** 全部帖子：GET /posts（全站帖子集合，含会馆帖；与首页列表同风格） */
 export default function AllPostsPage() {
-  const list = usePagedList<Post>((page) =>
-    postApi.list(page, PAGE_SIZE).then((r) => ({ items: r.posts, has_more: r.has_more }))
-  );
+  const [errorText, setErrorText] = useState("");
+  const list = usePagedList<Post>(async (page) => {
+    try {
+      const r = await postApi.list(page, PAGE_SIZE);
+      setErrorText("");
+      return { items: r.posts, has_more: r.has_more };
+    } catch (err) {
+      setErrorText(apiErrorMessage(err, "加载失败，请重试"));
+      throw err;
+    }
+  });
   const { start } = list;
 
   useEffect(() => {
@@ -40,7 +48,7 @@ export default function AllPostsPage() {
           <div className="home-section-state">
             <ListEmpty
               className="home-section-empty-text"
-              text={list.failed ? "加载失败，请重试" : "暂无帖子"}
+              text={list.failed ? errorText || "加载失败，请重试" : "暂无帖子"}
             />
             {list.failed && (
               <button type="button" className="home-load-more-btn" onClick={list.retry}>

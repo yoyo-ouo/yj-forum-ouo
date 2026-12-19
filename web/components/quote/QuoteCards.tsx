@@ -51,7 +51,7 @@ function CardShell({
   );
 }
 
-/** 角色设定引用卡片：头像 + 角色名/称号 + 所属用户 + 能力标签 */
+/** OC 引用卡片：头像 + 角色名/称号 + 所属用户 + 能力标签 */
 export function CharacterQuoteCard({
   character,
   variant = "card",
@@ -87,7 +87,7 @@ export function CharacterQuoteCard({
         </span>
         {variant === "card" ? (
           <span className="quote-card-char-owner">
-            <i className="fa fa-user-o" aria-hidden="true"></i> {character.owner_name || "未知用户"} 的设定
+            <i className="fa fa-user-o" aria-hidden="true"></i> {character.owner_name || "未知用户"} 的 OC
           </span>
         ) : null}
         {variant === "card" && character.abilities.length > 0 ? (
@@ -173,7 +173,7 @@ export function PostQuoteCard({
         )}
         {variant === "card" && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(post.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(post.published_at || post.created_at)}
           </span>
         )}
       </span>
@@ -215,7 +215,7 @@ export function ArticleQuoteCard({
         )}
         {variant === "card" && (
           <span className="quote-card-meta-item">
-            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(article.created_at)}
+            <i className="fa fa-clock-o" aria-hidden="true"></i> {timeAgo(article.published_at || article.created_at)}
           </span>
         )}
       </span>

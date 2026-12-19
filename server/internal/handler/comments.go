@@ -114,10 +114,11 @@ func cloneComments(v any) []models.Comment {
 // ---- POST /ov2/api/posts/:id/comments ----
 
 type createCommentReq struct {
-	Content  string  `json:"content" binding:"required"`
-	ParentID *string `json:"parent_id"`
-	Altcha   string  `json:"altcha"`
-	Grant    string  `json:"grant"`
+	Content  string   `json:"content" binding:"required"`
+	ParentID *string  `json:"parent_id"`
+	Altcha   string   `json:"altcha"`
+	Grant    string   `json:"grant"`
+	Tags     []string `json:"tags"`
 }
 
 // CreateComment 评论/回复（富文本，与发帖共用净化白名单）。
@@ -177,8 +178,18 @@ func (h *PostsHandler) CreateComment(c *gin.Context) {
 			return
 		}
 	}
-	comment, err := h.DB.AddComment(c.Request.Context(), postID, uid, content, "html", parentID)
+	// 评论标签（可选，最多 20 个）
+	tags, msg := normalizePostTags(req.Tags)
+	if msg != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": msg})
+		return
+	}
+	comment, err := h.DB.AddComment(c.Request.Context(), postID, uid, content, "html", parentID, tags)
 	if err != nil {
+		if isTagValidationErr(err) {
+			c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": err.Error()})
+			return
+		}
 		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "评论失败"})
 		return
 	}

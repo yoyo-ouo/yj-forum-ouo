@@ -17,14 +17,12 @@ export interface MessageUnread {
 export default function ConsoleModal({
   open,
   onClose,
-  onDonate,
   onEasterEgg,
   onOpenWorld,
   unread,
 }: {
   open: boolean;
   onClose: () => void;
-  onDonate: () => void;
   onEasterEgg: () => void;
   onOpenWorld: () => void;
   unread?: MessageUnread;
@@ -48,10 +46,6 @@ export default function ConsoleModal({
       </h3>
       <p className="console-subtitle">更多功能与偏好设置</p>
       <div className="console-grid">
-        <button className="console-tile" type="button" onClick={() => { onClose(); onDonate(); }}>
-          <i className="fa fa-heart" aria-hidden="true"></i>
-          <span>赞赏</span>
-        </button>
         <button className="console-tile" type="button" onClick={() => go("/feedback/submit")}>
           <i className="fa fa-bug" aria-hidden="true"></i>
           <span>提交反馈</span>

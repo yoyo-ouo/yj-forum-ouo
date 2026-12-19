@@ -10,6 +10,7 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -37,9 +38,11 @@ type PostDraftInput struct {
 	GuildID      *int64
 	ScheduledAt  *time.Time
 	PublishToken string
+	Tags         []string
 }
 
 // PostDraftPublishInput 发布草稿的最终字段。
+// Tags 为 nil 时使用草稿里暂存的标签；非 nil（含空切片）时以本次提交为准。
 type PostDraftPublishInput struct {
 	Title        string
 	Content      string
@@ -47,6 +50,35 @@ type PostDraftPublishInput struct {
 	GuildID      *int64
 	PublishedAt  *time.Time
 	PublishToken string
+	Tags         []string
+}
+
+// marshalDraftTags 规范化并序列化草稿标签（存 post_drafts.tags JSONB）；无标签存 []。
+func marshalDraftTags(names []string) (string, error) {
+	normalized, err := NormalizeTagNames(names)
+	if err != nil {
+		return "", err
+	}
+	raw, err := json.Marshal(normalized)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+// decodeDraftTags 解析 post_drafts.tags 文本；保证返回非 nil 切片。
+func decodeDraftTags(raw string) ([]string, error) {
+	out := []string{}
+	if raw == "" {
+		return out, nil
+	}
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []string{}
+	}
+	return out, nil
 }
 
 // CreatePostDraft 新建空草稿（仅在有实际内容时由前端调用）。
@@ -69,15 +101,26 @@ func (d *DB) CreatePostDraft(ctx context.Context, userID string) (string, error)
 // 草稿允许空标题/空正文（用户边写边存），发布时再做严格校验。
 func (d *DB) SavePostDraft(ctx context.Context, draftID, userID string, in PostDraftInput) (time.Time, error) {
 	content := sanitize.SanitizeRichContent(in.Content)
+	// Tags 为 nil 表示请求未携带标签（兼容旧客户端 / 仅改正文的自动保存），保留草稿原有标签；
+	// 显式空数组则清空标签。
+	var tagsArg any
+	if in.Tags != nil {
+		tagsJSON, err := marshalDraftTags(in.Tags)
+		if err != nil {
+			return time.Time{}, err
+		}
+		tagsArg = tagsJSON
+	}
 	var savedAt time.Time
 	err := d.Tx(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `UPDATE post_drafts
 			SET title = $3, content = $4, content_format = 'html', category = $5,
 			    guild_id = $6, scheduled_at = $7,
 			    publish_token = CASE WHEN $8 <> '' THEN $8 ELSE publish_token END,
+			    tags = CASE WHEN $9::jsonb IS NULL THEN tags ELSE $9::jsonb END,
 			    updated_at = now()
 			WHERE id = $1 AND user_id = $2
-			RETURNING updated_at`, draftID, userID, in.Title, content, in.Category, in.GuildID, in.ScheduledAt, in.PublishToken).Scan(&savedAt)
+			RETURNING updated_at`, draftID, userID, in.Title, content, in.Category, in.GuildID, in.ScheduledAt, in.PublishToken, tagsArg).Scan(&savedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrPostDraftNotFound
 		}
@@ -96,21 +139,27 @@ func (d *DB) SavePostDraft(ctx context.Context, draftID, userID string, in PostD
 func (d *DB) GetPostDraft(ctx context.Context, draftID, userID string) (*models.PostDraft, error) {
 	row := d.QueryRow(ctx, `SELECT pd.id, pd.title, pd.content, pd.content_format, pd.category,
 		pd.guild_id, COALESCE(g.uuid::text, ''), COALESCE(g.name, ''), COALESCE(g.theme_color, ''),
-		pd.publish_token, pd.scheduled_at, pd.created_at, pd.updated_at
+		pd.publish_token, pd.scheduled_at, pd.created_at, pd.updated_at,
+		COALESCE(pd.tags, '[]'::jsonb)::text
 		FROM post_drafts pd LEFT JOIN guilds g ON g.id = pd.guild_id
 		WHERE pd.id = $1 AND pd.user_id = $2`, draftID, userID)
 	var out models.PostDraft
 	var createdAt, updatedAt, scheduledAt *time.Time
 	var guildID *int64
-	var guildUUID, guildName, guildTheme string
+	var guildUUID, guildName, guildTheme, tagsRaw string
 	if err := row.Scan(&out.ID, &out.Title, &out.Content, &out.ContentFormat, &out.Category,
 		&guildID, &guildUUID, &guildName, &guildTheme,
-		&out.PublishToken, &scheduledAt, &createdAt, &updatedAt); err != nil {
+		&out.PublishToken, &scheduledAt, &createdAt, &updatedAt, &tagsRaw); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrPostDraftNotFound
 		}
 		return nil, err
 	}
+	tags, err := decodeDraftTags(tagsRaw)
+	if err != nil {
+		return nil, err
+	}
+	out.Tags = tags
 	out.GuildID = guildID
 	out.GuildUUID = guildUUID
 	out.GuildName = guildName
@@ -129,7 +178,8 @@ func (d *DB) ListPostDrafts(ctx context.Context, userID string, limit int) ([]mo
 	rows, err := d.Query(ctx, `SELECT pd.id, pd.title,
 		LEFT(regexp_replace(pd.content, '<[^>]+>', '', 'g'), 200) AS summary,
 		pd.category, pd.guild_id, COALESCE(g.uuid::text, ''), COALESCE(g.name, ''), COALESCE(g.theme_color, ''),
-		pd.scheduled_at, pd.created_at, pd.updated_at
+		pd.scheduled_at, pd.created_at, pd.updated_at,
+		COALESCE(pd.tags, '[]'::jsonb)::text
 		FROM post_drafts pd LEFT JOIN guilds g ON g.id = pd.guild_id
 		WHERE pd.user_id = $1
 		ORDER BY pd.updated_at DESC, pd.id DESC
@@ -143,11 +193,17 @@ func (d *DB) ListPostDrafts(ctx context.Context, userID string, limit int) ([]mo
 		var item models.PostDraftItem
 		var guildID *int64
 		var created, updated, scheduled *time.Time
+		var tagsRaw string
 		if err := rows.Scan(&item.ID, &item.Title, &item.Summary, &item.Category,
 			&guildID, &item.GuildUUID, &item.GuildName, &item.GuildThemeColor,
-			&scheduled, &created, &updated); err != nil {
+			&scheduled, &created, &updated, &tagsRaw); err != nil {
 			return nil, err
 		}
+		tags, err := decodeDraftTags(tagsRaw)
+		if err != nil {
+			return nil, err
+		}
+		item.Tags = tags
 		item.GuildID = guildID
 		item.ScheduledAt = scheduled
 		item.CreatedAt = created
@@ -233,6 +289,36 @@ func publishKeyPostIDByTokenTx(ctx context.Context, tx pgx.Tx, userID, token str
 	return postID, true, nil
 }
 
+// publishKeyPostIDByToken 按 token 查询发布幂等映射（仅返回仍可见的帖子）；未命中返回 ok=false。
+func (d *DB) publishKeyPostIDByToken(ctx context.Context, userID, token string) (string, bool, error) {
+	if token == "" {
+		return "", false, nil
+	}
+	var postID string
+	err := d.QueryRow(ctx, `SELECT k.post_id FROM post_publish_keys k
+		JOIN posts p ON p.id = k.post_id AND p.status = 1
+		WHERE k.user_id = $1 AND k.publish_token = $2`, userID, token).Scan(&postID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return postID, true, nil
+}
+
+// deleteStalePublishKeyTx 清理同 (user_id, publish_token) 的失效旧映射（对应帖子已软删），
+// 避免软删后复用同一 token 再发布时撞唯一索引 idx_post_publish_keys_user_token。
+func deleteStalePublishKeyTx(ctx context.Context, tx pgx.Tx, userID, publishToken string) error {
+	if publishToken == "" {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM post_publish_keys k
+		WHERE k.user_id = $1 AND k.publish_token = $2
+		  AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.id = k.post_id AND p.status = 1)`, userID, publishToken)
+	return err
+}
+
 // PublishPostDraft 发布草稿：事务内写 posts、转挂媒体引用、删除草稿。
 // 草稿行加 FOR UPDATE，避免与在途自动保存竞争导致「发布后又被保存回来」；
 // 同一草稿的重复发布（响应丢失后重试）通过 post_publish_keys 幂等返回原帖。
@@ -267,11 +353,15 @@ func (d *DB) PublishPostDraft(ctx context.Context, draftID, userID string, in Po
 				}
 				return softDeleteUnreferencedMediaTx(ctx, tx, "post_draft", draftID)
 			}
+			// 同 token 旧映射对应帖子已软删：先删旧映射再插入新映射，避免撞唯一索引。
+			if err := deleteStalePublishKeyTx(ctx, tx, userID, in.PublishToken); err != nil {
+				return err
+			}
 		}
 
-		var storedDraftID string
-		err := tx.QueryRow(ctx, `SELECT id FROM post_drafts WHERE id = $1 AND user_id = $2 FOR UPDATE`,
-			draftID, userID).Scan(&storedDraftID)
+		var storedDraftID, storedTagsRaw string
+		err := tx.QueryRow(ctx, `SELECT id, COALESCE(tags, '[]'::jsonb)::text FROM post_drafts WHERE id = $1 AND user_id = $2 FOR UPDATE`,
+			draftID, userID).Scan(&storedDraftID, &storedTagsRaw)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// 可能被并发请求先发布成功：再查一次映射，命中则直接返回原帖
 			if id, ok, kerr := publishKeyPostIDTx(ctx, tx, draftID, userID); kerr != nil {
@@ -285,9 +375,26 @@ func (d *DB) PublishPostDraft(ctx context.Context, draftID, userID string, in Po
 		if err != nil {
 			return err
 		}
+		// 标签来源：请求显式提交（含空数组）优先；未提交（nil）时回退草稿暂存标签。
+		tagSource := in.Tags
+		if tagSource == nil {
+			storedTags, terr := decodeDraftTags(storedTagsRaw)
+			if terr != nil {
+				return terr
+			}
+			tagSource = storedTags
+		}
+		tagNames, terr := NormalizeTagNames(tagSource)
+		if terr != nil {
+			return terr
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO posts (id, user_id, title, content, content_format, category, guild_id, published_at, publish_notified)
 			VALUES ($1,$2,$3,$4,'html',$5,$6,COALESCE($7, NOW()),$8)`,
 			postID, userID, in.Title, content, in.Category, in.GuildID, in.PublishedAt, notified); err != nil {
+			return err
+		}
+		// 标签与草稿删除同事务：发布失败不会留下孤立标签关系。
+		if err := ReplacePostTagsTx(ctx, tx, postID, tagNames); err != nil {
 			return err
 		}
 		// 幂等键与帖子同事务写入：响应丢失后的重试能找回同一个 post_id。

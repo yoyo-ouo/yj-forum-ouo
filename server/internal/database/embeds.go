@@ -48,7 +48,7 @@ func (d *DB) GetEmbedPosts(ctx context.Context, ids []string) ([]models.EmbedPos
 		return posts, nil
 	}
 	rows, err := d.Query(ctx, `SELECT p.id, p.title, p.user_id, u.name, COALESCE(u.avatar, ''),
-		COALESCE(p.category, ''), p.created_at, COALESCE(g.name, '')
+		COALESCE(p.category, ''), p.created_at, COALESCE(g.name, ''), p.published_at
 		FROM posts p JOIN users u ON u.id = p.user_id
 		LEFT JOIN guilds g ON g.id = p.guild_id
 		WHERE p.id = ANY($1::text[]) AND p.status = 1 AND p.published_at <= NOW()
@@ -59,12 +59,13 @@ func (d *DB) GetEmbedPosts(ctx context.Context, ids []string) ([]models.EmbedPos
 	defer rows.Close()
 	for rows.Next() {
 		var p models.EmbedPost
-		var createdAt *time.Time
+		var createdAt, publishedAt *time.Time
 		if err := rows.Scan(&p.ID, &p.Title, &p.UserID, &p.UserName, &p.UserAvatar,
-			&p.Category, &createdAt, &p.GuildName); err != nil {
+			&p.Category, &createdAt, &p.GuildName, &publishedAt); err != nil {
 			return nil, err
 		}
 		p.CreatedAt = createdAt
+		p.PublishedAt = publishedAt
 		posts = append(posts, p)
 	}
 	return posts, rows.Err()
@@ -115,7 +116,7 @@ func (d *DB) GetEmbedArticles(ctx context.Context, ids []string) ([]models.Embed
 		return articles, nil
 	}
 	rows, err := d.Query(ctx, `SELECT a.id, a.title, COALESCE(a.author_user_id, ''), COALESCE(au.name, ''),
-		COALESCE(au.avatar, ''), a.created_at, COALESCE(g.name, '')
+		COALESCE(au.avatar, ''), a.created_at, COALESCE(g.name, ''), a.published_at
 		FROM guild_articles a
 		LEFT JOIN users au ON au.id = a.author_user_id
 		LEFT JOIN guilds g ON g.id = a.guild_id
@@ -127,12 +128,13 @@ func (d *DB) GetEmbedArticles(ctx context.Context, ids []string) ([]models.Embed
 	defer rows.Close()
 	for rows.Next() {
 		var a models.EmbedArticle
-		var createdAt *time.Time
+		var createdAt, publishedAt *time.Time
 		if err := rows.Scan(&a.ID, &a.Title, &a.AuthorID, &a.AuthorName, &a.AuthorAvatar,
-			&createdAt, &a.GuildName); err != nil {
+			&createdAt, &a.GuildName, &publishedAt); err != nil {
 			return nil, err
 		}
 		a.CreatedAt = createdAt
+		a.PublishedAt = publishedAt
 		articles = append(articles, a)
 	}
 	return articles, rows.Err()
