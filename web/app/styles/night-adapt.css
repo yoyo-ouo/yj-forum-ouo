@@ -1,11 +1,7 @@
 /* ======================== 夜间模式适配（编辑器 / 引用卡片） ======================== */
 
-.night-mode .quote-card {
-    background: rgba(26, 36, 35, 0.55);
-}
-
 .night-mode .quote-skeleton-block {
-    background: linear-gradient(90deg, rgba(132, 168, 185, 0.12) 25%, rgba(132, 168, 185, 0.28) 37%, rgba(132, 168, 185, 0.12) 63%);
+    background: linear-gradient(90deg, rgba(142, 216, 205, 0.1) 25%, rgba(142, 216, 205, 0.24) 37%, rgba(142, 216, 205, 0.1) 63%);
     background-size: 400% 100%;
 }
 

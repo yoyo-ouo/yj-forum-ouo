@@ -61,53 +61,66 @@
     --color-secondary: #579491;
 }
 
+/* 暗色模式：墨青夜色（深松石底 + 分层墨绿表面 + 薄荷绿强调）
+   设计约束：
+   - 页面底色低饱和近黑（不再大面积铺高饱和青色），卡片/输入/悬浮层按层级递进提亮；
+   - 边框用低透明度青灰而非泛白高亮边；文字主/次/弱三级保持清晰层级，强调色用薄荷绿；
+   - 主操作色在深色底上提亮但不刺眼（白字对比度 ≥ 4.5:1）。 */
 .night-mode {
     color-scheme: dark;
-    --color-text-primary: #E8EEED;
-    --color-text-secondary: #D8E6E4;
-    --color-text-tertiary: #B4D2D8;
-    --color-text-light: #B4D2D8;
-    --color-text-muted: #B4D2D8;
-    --color-text-accent: #B4D2D8;
-    --color-text-accent-light: #B4D2D8;
-    --color-accent-text: #B4D2D8;
-    --color-text-accent-muted: #84A8B9;
+    --color-text-primary: #E8F2F0;
+    --color-text-secondary: #BCD1CF;
+    --color-text-tertiary: #92ACAA;
+    --color-text-light: #F2F8F7;
+    --color-text-muted: #C7D9D7;
+    --color-text-accent: #8ED8CD;
+    --color-text-accent-light: #C8ECE6;
+    --color-accent-text: #8ED8CD;
+    --color-text-accent-muted: #6FA8A0;
 
-    --color-bg-body: #325a64;
-    /* 不透明等效色：原 rgba(46, 70, 89, 0.75) 叠在 #325a64 上的结果 */
-    --color-bg-header: #2F4B5C;
-    --color-bg-footer: #2E4659;
-    --color-bg-search: rgba(26, 36, 35, 0.6);
-    --color-bg-search-hover: rgba(26, 36, 35, 0.8);
-    --color-bg-search-focus: rgba(26, 36, 35, 0.9);
-    --color-bg-dropdown: rgba(26, 36, 35, 0.95);
-    --color-bg-icon: rgba(132, 168, 185, 0.2);
-    --color-bg-icon-hover: rgba(132, 168, 185, 0.4);
-    --color-bg-item-hover: rgba(132, 168, 185, 0.15);
-    --color-bg-item-active: rgba(132, 168, 185, 0.2);
-    --color-bg-checkbox-active: linear-gradient(135deg, #84A8B9 0%, #6A8C89 100%);
-    --color-bg-card: rgba(26, 36, 35, 0.95);
-    --color-bg-item: rgba(26, 36, 35, 0.5);
-    --color-bg-input: rgba(26, 36, 35, 0.8);
-    --color-bg-secondary: rgba(26, 36, 35, 0.9);
+    --color-bg-body: #0C1517;
+    --color-bg-header: #122023;
+    --color-bg-footer: #0A1214;
+    --color-bg-search: rgba(8, 16, 18, 0.68);
+    --color-bg-search-hover: rgba(13, 24, 26, 0.85);
+    --color-bg-search-focus: rgba(15, 28, 30, 0.96);
+    --color-bg-dropdown: #192B2E;
+    --color-bg-icon: rgba(142, 216, 205, 0.12);
+    --color-bg-icon-hover: rgba(142, 216, 205, 0.22);
+    --color-bg-item-hover: rgba(142, 216, 205, 0.08);
+    --color-bg-item-active: rgba(142, 216, 205, 0.14);
+    --color-bg-avatar: linear-gradient(135deg, #4E8C86 0%, #2C5B57 100%);
+    --color-bg-checkbox-active: linear-gradient(135deg, #3B8B83 0%, #6FB5AE 100%);
+    --color-bg-card: #152528;
+    --color-bg-item: #112023;
+    --color-bg-input: #0E1B1E;
+    --color-bg-secondary: #1A2C2F;
+    --color-bg-mask: rgba(0, 0, 0, 0.55);
+    --color-bg-autofill: #132124;
 
-    --color-border-primary: rgba(132, 168, 185, 0.15);
-    --color-border: rgba(132, 168, 185, 0.15);
-    --color-border-search: rgba(132, 168, 185, 0.25);
-    --color-border-search-hover: rgba(132, 168, 185, 0.5);
-    --color-border-focus: #B4D2D8;
-    --color-border-divider: rgba(132, 168, 185, 0.15);
-    --color-border-checkbox: rgba(132, 168, 185, 0.4);
-    --color-border-card: rgba(132, 168, 185, 0.2);
+    --color-border-primary: rgba(151, 196, 191, 0.16);
+    --color-border: rgba(151, 196, 191, 0.16);
+    --color-border-search: rgba(151, 196, 191, 0.2);
+    --color-border-search-hover: rgba(151, 196, 191, 0.36);
+    --color-border-focus: #7FD2C6;
+    --color-border-divider: rgba(151, 196, 191, 0.09);
+    --color-border-checkbox: rgba(151, 196, 191, 0.32);
+    --color-border-card: rgba(151, 196, 191, 0.15);
 
-    --color-shadow-header: rgba(0, 0, 0, 0.1);
-    --color-shadow-dropdown: rgba(0, 0, 0, 0.3);
-    --color-shadow-card: rgba(0, 0, 0, 0.4);
-    --color-shadow-primary: rgba(132, 168, 185, 0.25);
-    --color-shadow-secondary: rgba(184, 210, 216, 0.25);
+    --color-shadow-header: rgba(0, 0, 0, 0.25);
+    --color-shadow-search: rgba(0, 0, 0, 0.2);
+    --color-shadow-search-hover: rgba(0, 0, 0, 0.28);
+    --color-shadow-search-focus: rgba(0, 0, 0, 0.35);
+    --color-shadow-avatar: rgba(0, 0, 0, 0.35);
+    --color-shadow-dropdown: rgba(0, 0, 0, 0.45);
+    --color-shadow-card: rgba(0, 0, 0, 0.35);
+    --color-shadow-qr: rgba(0, 0, 0, 0.4);
+    --color-shadow-primary: rgba(127, 210, 198, 0.2);
+    --color-shadow-secondary: rgba(111, 181, 174, 0.2);
 
-    --color-primary: #4A6B68;
-    --color-primary-border: #B4D2D8;
+    --color-primary: #2E7C75;
+    --color-primary-border: #63B8AF;
+    --color-secondary: #3F8F88;
 }
 
 /* ===== 国庆红金主题：日间（.theme-national，由根布局服务端判定 + 客户端校正注入）===== */

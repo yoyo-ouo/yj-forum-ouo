@@ -101,10 +101,6 @@
 }
 
 
-html.night-mode .home-layout {
-    --color-text-tertiary: #9FBAC4;
-}
-
 /* 榜单在左列：完整展开，不做内部滚动；与右列共用同一背景并贴在一起 */
 .home-sidebar {
     grid-column: 1;

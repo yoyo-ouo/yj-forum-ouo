@@ -25,11 +25,11 @@
     font-size: 14px;
     line-height: 1.4;
     color: #fff;
-    background: rgba(26, 36, 35, 0.92);
+    background: rgba(17, 32, 35, 0.94);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    border: 1px solid rgba(151, 196, 191, 0.22);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
     user-select: none;
     animation: toastIn 0.22s cubic-bezier(0.4, 0, 0.2, 1);
     transition: opacity 0.25s ease, transform 0.25s ease;
