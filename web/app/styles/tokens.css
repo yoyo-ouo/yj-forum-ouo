@@ -1,6 +1,10 @@
 /* ===== 主样式（源自 legacy main.css，保持视觉 1:1）===== */
 :root{
     color-scheme: light;
+    /* 系统无衬线后备字体栈（阿里妈妈数黑体缺字/加载失败时逐字回退） */
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    /* 站点默认字体：阿里妈妈数黑体（外部 CDN，见 styles/fonts.css）；特例处显式声明其他字体 */
+    --font-display: "Alimama ShuHeiTi", var(--font-body);
     --color-text-primary: #1A2423;
     --color-text-secondary: #2E4659;
     --color-text-tertiary: #4F6462;

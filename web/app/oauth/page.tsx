@@ -54,7 +54,7 @@ function OAuthInner() {
   };
 
   return (
-    <div style={{ fontFamily: "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif", background: "#0d1117", color: "#c9d1d9", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", margin: 0 }}>
+    <div style={{ background: "#0d1117", color: "#c9d1d9", display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", margin: 0 }}>
       <div style={{ background: "#161b22", border: "1px solid #30363d", borderRadius: 12, padding: 32, width: 400, maxWidth: "90vw", textAlign: "center" }}>
         <h1 style={{ fontSize: 20, marginBottom: 16, color: "#f0f6fc" }}>Third-party Login</h1>
         <p style={{ fontSize: 14, color: "#8b949e", marginBottom: 24, lineHeight: 1.6 }}>An application wants to access your forum account info. Please confirm to proceed.</p>

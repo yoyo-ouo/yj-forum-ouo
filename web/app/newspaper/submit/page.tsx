@@ -315,7 +315,7 @@ export default function NewspaperSubmitPage() {
         </div>
 
         <div className="np-paper" style={{ paddingTop: 26 }}>
-          <h1 style={{ margin: "0 0 6px", fontFamily: "Songti SC, Noto Serif SC, serif", fontSize: 26 }}>
+          <h1 style={{ margin: "0 0 6px", fontSize: 26 }}>
             {editingId ? "修改投稿" : "投一篇稿"}
           </h1>
           <p style={{ margin: "0 0 18px", fontSize: 12.5, color: "var(--color-text-tertiary)" }}>

@@ -66,8 +66,6 @@
     font-size: 16px;
     font-weight: 700;
     line-height: 1.6;
-    /* 站点手写字体把 "." 渲染得几乎不可见：版本号改用系统无衬线字体，保证 v2.0.0 清晰 */
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
     font-variant-numeric: tabular-nums;
 }
 

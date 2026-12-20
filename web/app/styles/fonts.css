@@ -1,0 +1,19 @@
+/* ===== 展示字体：阿里妈妈数黑体（Alimama ShuHeiTi，外部 CDN） =====
+   官方免费商用字体（版权归淘宝（中国）软件有限公司，见 Alibaba Fonts 法律声明）；
+   仅有一款 Bold 字重（GB2312，6767 汉字）；全站默认字体（base.css 的 html,body 继承），
+   期刊/论坛报、changelog 版本号、角色卡引言等一律统一为数黑体。
+   仅保留功能性字体例外：代码/等宽原始文本使用 monospace、图标使用 FontAwesome。
+   加载策略：jsDelivr（主）→ fastly/gcore/unpkg 备选；字体延迟交换（font-display: swap），
+   不预加载巨大的中文字体；CDN 不可用时自动回退 --font-display 中的系统字体栈。 */
+@font-face {
+    font-family: "Alimama ShuHeiTi";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src:
+        url("https://cdn.jsdelivr.net/npm/@fontpkg/alimama-shu-hei-ti@1.0.5/AlimamaShuHeiTi-Bold.woff2") format("woff2"),
+        url("https://fastly.jsdelivr.net/npm/@fontpkg/alimama-shu-hei-ti@1.0.5/AlimamaShuHeiTi-Bold.woff2") format("woff2"),
+        url("https://gcore.jsdelivr.net/npm/@fontpkg/alimama-shu-hei-ti@1.0.5/AlimamaShuHeiTi-Bold.woff2") format("woff2"),
+        url("https://unpkg.com/@fontpkg/alimama-shu-hei-ti@1.0.5/AlimamaShuHeiTi-Bold.woff2") format("woff2");
+}
+
