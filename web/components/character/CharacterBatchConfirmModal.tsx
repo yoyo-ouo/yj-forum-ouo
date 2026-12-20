@@ -6,6 +6,7 @@
 // - 服务端另有 3 秒校验，前端倒计时只是体验保障。
 
 import { useEffect, useState } from "react";
+import Modal from "@/components/ui/Modal";
 import CharacterBatchCard from "./CharacterBatchCard";
 import type { CharacterBatchItem, CharacterQuota } from "@/lib/api/character";
 
@@ -54,21 +55,6 @@ export default function CharacterBatchConfirmModal({
     };
   }, [open]);
 
-  // Esc 关闭 + 锁背景滚动
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, submitting, onClose]);
-
   if (!open) return null;
 
   const remainMs = Math.max(0, WAIT_MS - elapsed);
@@ -77,8 +63,19 @@ export default function CharacterBatchConfirmModal({
   const after = quota.remaining - count;
 
   return (
-    <div className="cb-modal-mask" role="presentation">
-      <div className="cb-modal" role="dialog" aria-modal="true" aria-labelledby="cb-modal-title">
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      className="cb-modal-mask"
+      overlayClassName="cb-modal-overlay"
+      cardClassName="cb-modal"
+      closeable={false}
+      closeOnOverlay={false}
+      lockScroll
+      labelledBy="cb-modal-title"
+    >
         <header className="cb-modal-head">
           <div>
             <h2 id="cb-modal-title">确认批量添加</h2>
@@ -148,7 +145,6 @@ export default function CharacterBatchConfirmModal({
             </button>
           </div>
         </footer>
-      </div>
-    </div>
+    </Modal>
   );
 }

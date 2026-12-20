@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import Modal from "./ui/Modal";
+import ChoiceGroup from "./ui/ChoiceGroup";
 
 // 消息中心四类未读数（GET /messages/summary）
 export interface MessageUnread {
@@ -98,32 +99,18 @@ export default function ConsoleModal({
           <div className="console-theme-head">
             <i className="fa fa-paint-brush" aria-hidden="true"></i> 主题
           </div>
-          <div className="console-theme-pills">
-            <button
-              className={`console-pill ${theme === "day" ? "active" : ""}`}
-              type="button"
-              aria-pressed={theme === "day"}
-              onClick={() => setTheme("day")}
-            >
-              亮色
-            </button>
-            <button
-              className={`console-pill ${theme === "night" ? "active" : ""}`}
-              type="button"
-              aria-pressed={theme === "night"}
-              onClick={() => setTheme("night")}
-            >
-              暗色
-            </button>
-            <button
-              className={`console-pill ${theme === "default" ? "active" : ""}`}
-              type="button"
-              aria-pressed={theme === "default"}
-              onClick={() => setTheme("default")}
-            >
-              默认（跟随时间）
-            </button>
-          </div>
+          <ChoiceGroup
+            className="console-theme-pills"
+            ariaLabel="主题"
+            itemClassName="console-pill"
+            value={theme}
+            onChange={setTheme}
+            options={[
+              { key: "day", label: "亮色" },
+              { key: "night", label: "暗色" },
+              { key: "default", label: "默认（跟随时间）" },
+            ]}
+          />
         </div>
       </div>
     </Modal>

@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 const FENCE = "```";
 
@@ -79,33 +80,6 @@ ${FENCE}
 
 ---`;
 
-/** 复制到剪贴板：优先 Clipboard API，失败时回退到临时 textarea。 */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (typeof navigator !== "undefined" && navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // 继续走回退方案
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.top = "0";
-    area.style.left = "-9999px";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export default function CharacterBatchAiHelp() {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -119,7 +93,7 @@ export default function CharacterBatchAiHelp() {
 
   const handleCopy = useCallback(async () => {
     setFailed(false);
-    const ok = await copyText(AI_PROMPT);
+    const ok = await copyTextToClipboard(AI_PROMPT);
     if (!ok) {
       setCopied(false);
       setFailed(true);

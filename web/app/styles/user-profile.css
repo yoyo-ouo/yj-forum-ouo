@@ -183,6 +183,12 @@
     padding-bottom: 0;
 }
 
+.user-profile-tabs .yj-flat-tab {
+    padding: 12px 20px;
+    gap: 8px;
+    font-size: 15px;
+}
+
 .profile-tab {
     padding: 12px 20px;
     background: transparent;
@@ -200,11 +206,6 @@
 
 .profile-tab:hover {
     color: var(--color-text-primary);
-}
-
-.profile-tab.active {
-    color: var(--color-accent-text);
-    border-bottom-color: var(--color-primary-border);
 }
 
 .profile-tab-create {
@@ -405,26 +406,9 @@
     margin-bottom: 14px;
 }
 
-.profile-sub-tab {
+.profile-sub-tabs .yj-flat-tab {
     padding: 6px 16px;
-    border-radius: 16px;
-    border: 1px solid var(--color-border-primary);
-    background: transparent;
-    color: var(--color-text-secondary);
     font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.profile-sub-tab:hover {
-    border-color: var(--color-primary-border);
-    color: var(--color-accent-text);
-}
-
-.profile-sub-tab.active {
-    background: var(--color-primary);
-    color: #fff;
-    border-color: var(--color-primary-border);
 }
 
 .post-item-stats span {
@@ -513,6 +497,11 @@
     }
 
     .profile-tab {
+        font-size: 13px;
+        padding: 10px 12px;
+    }
+
+    .user-profile-tabs .yj-flat-tab {
         font-size: 13px;
         padding: 10px 12px;
     }

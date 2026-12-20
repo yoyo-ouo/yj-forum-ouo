@@ -14,7 +14,7 @@ import {
   saveHomeRankSettings,
   type HomeRankSettings,
 } from "@/components/FloatingActions";
-import { ListEmpty, ListLoading } from "@/components/ui/ListState";
+import { CardListBody } from "@/components/ui/CardList";
 import { apiErrorMessage, articleApi, postApi, rankingsApi, type FeedItem, type Post, type RankingsData } from "@/lib/api";
 import { newspaperApi } from "@/lib/api/newspaper";
 import type { NewspaperIssueSummary } from "@/lib/api/newspaper";
@@ -182,51 +182,19 @@ function FeedSection({
         </div>
       </div>
 
-      {loading ? (
-        <ListLoading className="home-section-state" />
-      ) : count === 0 ? (
-        <div className="home-section-state">
-          <ListEmpty className="home-section-empty-text" text={failed ? failureText || "加载失败" : emptyText} />
-          {failed && (
-            <button type="button" className="home-load-more-btn" onClick={retry}>
-              <i className="fa fa-refresh" aria-hidden="true"></i> 重试
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          <div className="home-card-grid">{children}</div>
-          {failed && failureText && (
-            <p className="home-section-error" role="status">
-              {failureText}
-            </p>
-          )}
-          <div className="home-section-actions">
-            <button
-              type="button"
-              className="home-load-more-btn"
-              disabled={loadingMore || (exhausted && !failed)}
-              onClick={failed ? retry : more}
-            >
-              {loadingMore ? (
-                <>
-                  <i className="fa fa-spinner fa-spin" aria-hidden="true"></i> 加载中…
-                </>
-              ) : failed ? (
-                <>
-                  <i className="fa fa-refresh" aria-hidden="true"></i> 重新加载
-                </>
-              ) : exhausted ? (
-                "没有更多了"
-              ) : (
-                <>
-                  <i className="fa fa-plus" aria-hidden="true"></i> 加载更多
-                </>
-              )}
-            </button>
-          </div>
-        </>
-      )}
+      <CardListBody
+        loading={loading}
+        failed={failed}
+        errorText={failureText}
+        emptyText={emptyText}
+        count={count}
+        onRetry={retry}
+        loadingMore={loadingMore}
+        exhausted={exhausted}
+        onMore={more}
+      >
+        {children}
+      </CardListBody>
     </section>
   );
 }

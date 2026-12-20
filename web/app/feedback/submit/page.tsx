@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { apiErrorMessage, miscApi } from "@/lib/api";
+import { prepareAltchaPayload } from "@/lib/altcha-submit";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 
 /** 提交反馈：游客也可提交，成功后引导去反馈中心查看 */
@@ -23,12 +24,7 @@ export default function FeedbackSubmitPage() {
   const titleRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLTextAreaElement>(null);
 
-  const prepareAltcha = async (): Promise<string | undefined | null> => {
-    const widget = altchaRef.current;
-    if (!widget || !widget.isEnabled()) return undefined;
-    const payload = await widget.ensurePayload();
-    return payload || null;
-  };
+  const prepareAltcha = () => prepareAltchaPayload(altchaRef.current);
 
   const submit = async () => {
     const nextTitleError = title.trim() ? "" : "请填写标题";

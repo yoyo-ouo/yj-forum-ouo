@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "./ui/Modal";
+import FormDialog from "./ui/FormDialog";
+import ChoiceGroup from "./ui/ChoiceGroup";
 import { UserAvatar } from "./ui/UserAvatar";
 import { userApi, User, ApiException } from "@/lib/api";
 import { useToast } from "./Toast";
 import { ageDisplay } from "@/lib/constants";
+import { validateImageFile } from "@/lib/image-upload";
 
 /**
  * 用户资料弹窗（对齐 legacy ShowUserProfileDetail / ShowUserProfileEdit）：
@@ -44,6 +47,15 @@ export default function UserProfileModal({
   const [showCalendar, setShowCalendar] = useState(false);
   const [calView, setCalView] = useState<{ y: number; m: number }>(() => ({ y: new Date().getFullYear(), m: new Date().getMonth() + 1 }));
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // 详情 → 编辑切换时「编辑」按钮被卸载，主动把焦点移到首个输入框，避免焦点掉到 body
+  useEffect(() => {
+    if (mode !== "edit") return;
+    const timer = window.setTimeout(() => {
+      document.getElementById("profile-name")?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [mode]);
 
   const toggleCalendar = () => {
     if (!showCalendar) {
@@ -115,8 +127,9 @@ export default function UserProfileModal({
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
-    if (f.size > 10 * 1024 * 1024) {
-      toast("图片大小不能超过10MB", "error");
+    const validationError = validateImageFile(f, { allowedTypes: null });
+    if (validationError) {
+      toast(validationError, "error");
       return;
     }
     setUploading(true);
@@ -133,24 +146,24 @@ export default function UserProfileModal({
 
   return (
     <>
-      <Modal
-        open
+      <FormDialog
         onClose={onClose}
+        title={mode === "detail" ? "个人详情" : "编辑信息"}
+        icon={mode === "detail" ? "fa-id-card-o" : "fa-pencil"}
+        titleClassName={mode === "detail" ? "profile-modal-title" : undefined}
+        titleExtra={
+          mode === "detail" && isSelf ? (
+            <button type="button" className="profile-detail-edit-btn" onClick={() => setMode("edit")}>
+              <i className="fa fa-pencil" aria-hidden="true"></i> 编辑
+            </button>
+          ) : undefined
+        }
         cardStyle={{ maxWidth: 440 }}
         closeable={mode !== "detail"}
         lockScroll
-        labelledBy={mode === "detail" ? "profile-detail-title" : "profile-edit-title"}
       >
       {mode === "detail" ? (
         <>
-          <h3 id="profile-detail-title" className="donate-title profile-modal-title">
-            <span><i className="fa fa-id-card-o" aria-hidden="true"></i> 个人详情</span>
-            {isSelf && (
-              <button type="button" className="profile-detail-edit-btn" onClick={() => setMode("edit")}>
-                <i className="fa fa-pencil" aria-hidden="true"></i> 编辑
-              </button>
-            )}
-          </h3>
           <div className="profile-modal-body">
             <div className="profile-detail-row"><span className="label">用户名</span><span className="value Username">{profile.name}</span></div>
             <div className="profile-detail-row"><span className="label">年龄</span><span className="value">{ageDisplay(profile.age)}</span></div>
@@ -161,7 +174,6 @@ export default function UserProfileModal({
         </>
       ) : (
         <>
-          <h3 id="profile-edit-title" className="donate-title"><i className="fa fa-pencil" aria-hidden="true"></i> 编辑信息</h3>
           <div className="profile-modal-body">
             <div className="profile-edit-form">
               <div className="profile-edit-group">
@@ -238,13 +250,42 @@ export default function UserProfileModal({
                 />
                 <div className="profile-edit-hint" id="profile-region-hint">常驻地区（公开）：现实城市或作品地名均可，50 字以内，可留空</div>
               </div>
-              <div className="profile-edit-group" role="group" aria-labelledby="profile-gender-label">
+              <div className="profile-edit-group">
                 <label id="profile-gender-label">性别</label>
-                <div className="profile-gender-options">
-                  <button type="button" className={`profile-gender-opt ${gender === 1 ? "active" : ""}`} aria-pressed={gender === 1} onClick={() => setGender(1)}><i className="fa fa-mars" aria-hidden="true"></i> 男</button>
-                  <button type="button" className={`profile-gender-opt ${gender === 2 ? "active" : ""}`} aria-pressed={gender === 2} onClick={() => setGender(2)}><i className="fa fa-venus" aria-hidden="true"></i> 女</button>
-                  <button type="button" className={`profile-gender-opt ${gender !== 1 && gender !== 2 ? "active" : ""}`} aria-pressed={gender !== 1 && gender !== 2} onClick={() => setGender(0)}><i className="fa fa-user" aria-hidden="true"></i> 保密</button>
-                </div>
+                <ChoiceGroup
+                  className="profile-gender-options"
+                  labelledBy="profile-gender-label"
+                  itemClassName="profile-gender-opt"
+                  /* 旧实现里非 1/2 的值都视为「保密」，保持同口径 */
+                  value={gender === 1 ? 1 : gender === 2 ? 2 : 0}
+                  onChange={setGender}
+                  options={[
+                    {
+                      key: 1,
+                      label: (
+                        <>
+                          <i className="fa fa-mars" aria-hidden="true"></i> 男
+                        </>
+                      ),
+                    },
+                    {
+                      key: 2,
+                      label: (
+                        <>
+                          <i className="fa fa-venus" aria-hidden="true"></i> 女
+                        </>
+                      ),
+                    },
+                    {
+                      key: 0,
+                      label: (
+                        <>
+                          <i className="fa fa-user" aria-hidden="true"></i> 保密
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               </div>
               <div className="profile-edit-group" role="group" aria-labelledby="profile-birthday-label">
                 <label id="profile-birthday-label" htmlFor="profile-birth-year">出生日期</label>
@@ -284,7 +325,7 @@ export default function UserProfileModal({
           </div>
         </>
       )}
-      </Modal>
+      </FormDialog>
       {showCalendar && (
         <Modal
           open

@@ -80,8 +80,8 @@ html.kb-nav .world-channel-launcher:focus-visible {
     position: fixed;
     top: 86px;
     right: 88px;
-    /* 桌面层级低于 #header（100），避免遮挡顶栏下拉菜单；移动端在下方媒体查询中提升到遮罩之上 */
-    z-index: 95;
+    /* 桌面层级高于入口按钮（96）、低于 #header（100），避免遮挡顶栏下拉菜单；移动端在下方媒体查询中提升到遮罩之上 */
+    z-index: 97;
     display: flex;
     flex-direction: column;
     width: min(408px, calc(100vw - 32px));
@@ -100,6 +100,15 @@ html.kb-nav .world-channel-launcher:focus-visible {
 
 .world-window:focus {
     outline: none;
+}
+
+/* FloatingWindow 内容包裹层：承接原直接挂在 .world-window 下的纵向布局（消息区自适应 + 底部输入条） */
+.world-window-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .world-window.dragging {

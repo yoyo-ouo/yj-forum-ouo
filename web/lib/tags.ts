@@ -1,3 +1,5 @@
+import { decodeBasicHtmlEntities } from "./rich-text";
+
 /** 标签系统公共口径（与后端 NormalizeTagNames 保持一致） */
 export const TAG_NAME_MAX = 20;
 /** 单条内容最多可带标签数（帖子/评论/世界消息一致） */
@@ -50,23 +52,6 @@ export function mergeTagLists(a: string[], b: string[]): string[] {
     out.push(name);
   }
   return out;
-}
-
-function decodeBasicEntities(raw: string): string {
-  return raw.replace(/&(amp|lt|gt|quot|#39|#x27);/gi, (_m, ent: string) => {
-    switch (ent.toLowerCase()) {
-      case "amp":
-        return "&";
-      case "lt":
-        return "<";
-      case "gt":
-        return ">";
-      case "quot":
-        return '"';
-      default:
-        return "'";
-    }
-  });
 }
 
 /** 与后端 ExtractTagNames 口径一致：blockquote / pre / code 子树内的锚点不算标签（编辑器中对应 blockquote / codeBlock） */
@@ -142,7 +127,7 @@ export function extractTagNamesFromHtml(html: string): string[] {
   let m: RegExpExecArray | null;
   while ((m = tagRe.exec(visibleHtml))) {
     const am = attrRe.exec(m[0]);
-    if (am) push(decodeBasicEntities(am[1]));
+    if (am) push(decodeBasicHtmlEntities(am[1]));
   }
   return out;
 }

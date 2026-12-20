@@ -17,6 +17,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Modal from "@/components/ui/Modal";
+import ChoiceGroup from "@/components/ui/ChoiceGroup";
 
 export interface ImageEditModalProps {
   /** 用户刚选的本地图片 */
@@ -500,25 +501,24 @@ export default function ImageEditModal({ file, mode, busy, onConfirm, onCancel }
         <div className="ie-side">
           <div className="ie-field">
             <span className="ie-label">裁剪比例</span>
-            <div className="ie-ratios" role="group" aria-label="裁剪比例">
-              {RATIO_OPTIONS.map((opt) => {
+            <ChoiceGroup
+              className="ie-ratios"
+              ariaLabel="裁剪比例"
+              itemClassName="ie-ratio-btn"
+              activeClassName="is-active"
+              value={ratio}
+              onChange={handleRatio}
+              options={RATIO_OPTIONS.map((opt) => {
                 const disabled = mode === "avatar" && opt.key !== "1:1";
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    className={`ie-ratio-btn${ratio === opt.key ? " is-active" : ""}`}
-                    aria-label={`裁剪比例 ${opt.label}`}
-                    aria-pressed={ratio === opt.key}
-                    disabled={disabled}
-                    title={disabled ? "头像固定为 1:1" : undefined}
-                    onClick={() => handleRatio(opt.key)}
-                  >
-                    {opt.label}
-                  </button>
-                );
+                return {
+                  key: opt.key,
+                  label: opt.label,
+                  disabled,
+                  ariaLabel: `裁剪比例 ${opt.label}`,
+                  title: disabled ? "头像固定为 1:1" : undefined,
+                };
               })}
-            </div>
+            />
           </div>
 
           <div className="ie-field">

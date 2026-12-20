@@ -4,8 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "@/components/Markdown";
 import PwaInstallButton from "@/components/PwaInstallButton";
 import OpenInAppButton from "@/components/OpenInAppButton";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { useToast } from "@/components/Toast";
 import { ApiException } from "@/lib/api";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import {
   DEFAULT_MIRRORS,
   downloadApi,
@@ -202,25 +204,8 @@ export default function DownloadPage() {
       toast(`没有可复制的${label}`, "warning");
       return;
     }
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`${label}已复制`, "success");
-    } catch {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.setAttribute("readonly", "readonly");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        const ok = document.execCommand("copy");
-        document.body.removeChild(ta);
-        toast(ok ? `${label}已复制` : "复制失败，请手动选择复制", ok ? "success" : "error");
-      } catch {
-        toast("复制失败，请手动选择复制", "error");
-      }
-    }
+    const ok = await copyTextToClipboard(text);
+    toast(ok ? `${label}已复制` : "复制失败，请手动选择复制", ok ? "success" : "error");
   };
 
   // 公共镜像菜单：前缀 + GitHub 资产直链（无直链时不渲染）
@@ -305,20 +290,21 @@ export default function DownloadPage() {
         </div>
       </header>
 
-      <div className="download-platform-tabs" role="group" aria-label="选择平台">
-        {PLATFORMS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            aria-pressed={platform === p.key}
-            className={`download-tab${platform === p.key ? " active" : ""}`}
-            onClick={() => selectPlatform(p.key)}
-          >
-            <i className={`fa ${p.icon}`} aria-hidden="true"></i>
-            <span>{p.name}</span>
-          </button>
-        ))}
-      </div>
+      <FlatTabs
+        className="download-platform-tabs"
+        ariaLabel="选择平台"
+        value={platform}
+        onChange={selectPlatform}
+        items={PLATFORMS.map((p) => ({
+          key: p.key,
+          label: (
+            <>
+              <i className={`fa ${p.icon}`} aria-hidden="true"></i>
+              <span>{p.name}</span>
+            </>
+          ),
+        }))}
+      />
 
       <p className="download-requirement">
         <i className="fa fa-desktop" aria-hidden="true"></i> {currentPlatform.name} 运行环境：{currentPlatform.requirement}

@@ -8,8 +8,9 @@ import UserProfileModal from "@/components/UserProfileModal";
 import EmailChangeModal from "@/components/EmailChangeModal";
 import CategoryBadge from "@/components/ui/CategoryBadge";
 import SpaceBadge from "@/components/ui/SpaceBadge";
-import { LoadMoreButton } from "@/components/ui/ListState";
-import Modal from "@/components/ui/Modal";
+import { InlineEmpty, InlineError, InlineLoading, LoadMoreButton } from "@/components/ui/ListState";
+import FormDialog from "@/components/ui/FormDialog";
+import FlatTabs from "@/components/ui/FlatTabs";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
@@ -591,7 +592,7 @@ export default function UserPage() {
     return (
       <>
         <h1 className="sr-only">用户主页</h1>
-        <div className="loading-text" role="status" style={{ padding: 40 }}>加载中...</div>
+        <InlineLoading as="div" style={{ padding: 40 }} />
       </>
     );
   }
@@ -599,12 +600,15 @@ export default function UserPage() {
     return (
       <>
         <h1 className="sr-only">用户主页</h1>
-        <div className="loading-text" role="alert" style={{ padding: 40 }}>
-          {profileError || "用户不存在"}{" "}
-          <button type="button" className="user-likes-retry" onClick={() => { setLoading(true); void load(); }}>
-            重试
-          </button>
-        </div>
+        <InlineError
+          as="div"
+          text={profileError || "用户不存在"}
+          style={{ padding: 40 }}
+          onRetry={() => {
+            setLoading(true);
+            void load();
+          }}
+        />
       </>
     );
   }
@@ -819,109 +823,111 @@ export default function UserPage() {
           )}
         </div>
 
-        <div className="user-profile-tabs">
-          <button
-            type="button"
-            className={`profile-tab ${visibleTab === "posts" ? "active" : ""}`}
-            data-tab="posts"
-            aria-pressed={visibleTab === "posts"}
-            onClick={() => setActiveTab("posts")}
-          >
-            <i className="fa fa-file-text" aria-hidden="true"></i> 帖子列表
-          </button>
-          {isSelf && (
-            <button
-              type="button"
-              className={`profile-tab ${activeTab === "comments" ? "active" : ""}`}
-              data-tab="comments"
-              aria-pressed={activeTab === "comments"}
-              onClick={() => setActiveTab("comments")}
-            >
-              <i className="fa fa-comment-o" aria-hidden="true"></i> 评论列表
-            </button>
-          )}
-          {isSelf && (
-            <button
-              type="button"
-              className={`profile-tab ${activeTab === "likes" ? "active" : ""}`}
-              data-tab="likes"
-              aria-pressed={activeTab === "likes"}
-              onClick={() => {
-                setActiveTab("likes");
-                if (likes === null) void loadLikes("", false);
-              }}
-            >
-              <i className="fa fa-thumbs-up" aria-hidden="true"></i> 谁赞了我
-            </button>
-          )}
-          {isSelf && (
-            <button
-              type="button"
-              className={`profile-tab ${activeTab === "submissions" ? "active" : ""}`}
-              data-tab="submissions"
-              aria-pressed={activeTab === "submissions"}
-              onClick={() => {
-                setActiveTab("submissions");
-                if (submissions === null) void loadSubmissions();
-              }}
-            >
-              <i className="fa fa-newspaper-o" aria-hidden="true"></i> 我的投稿
-            </button>
-          )}
-          {isSelf && (
-            <Link href="/post/create" className="profile-tab profile-tab-create">
-              <i className="fa fa-pencil" aria-hidden="true"></i> 发布新帖
-            </Link>
-          )}
-        </div>
+        <FlatTabs
+          className="user-profile-tabs"
+          ariaLabel="个人主页内容"
+          value={visibleTab}
+          onChange={(next) => {
+            setActiveTab(next);
+            if (next === "likes" && likes === null) void loadLikes("", false);
+            if (next === "submissions" && submissions === null) void loadSubmissions();
+          }}
+          items={[
+            {
+              key: "posts",
+              label: (
+                <>
+                  <i className="fa fa-file-text" aria-hidden="true"></i> 帖子列表
+                </>
+              ),
+            },
+            ...(isSelf
+              ? [
+                  {
+                    key: "comments" as const,
+                    label: (
+                      <>
+                        <i className="fa fa-comment-o" aria-hidden="true"></i> 评论列表
+                      </>
+                    ),
+                  },
+                  {
+                    key: "likes" as const,
+                    label: (
+                      <>
+                        <i className="fa fa-thumbs-up" aria-hidden="true"></i> 谁赞了我
+                      </>
+                    ),
+                  },
+                  {
+                    key: "submissions" as const,
+                    label: (
+                      <>
+                        <i className="fa fa-newspaper-o" aria-hidden="true"></i> 我的投稿
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+          trailing={
+            isSelf ? (
+              <Link href="/post/create" className="profile-tab profile-tab-create">
+                <i className="fa fa-pencil" aria-hidden="true"></i> 发布新帖
+              </Link>
+            ) : undefined
+          }
+        />
 
         <div className="user-profile-content">
           {visibleTab === "posts" ? (
             <div>
               {isSelf && (
-                <div className="profile-sub-tabs">
-                  <button
-                    type="button"
-                    className={`profile-sub-tab ${postView === "posts" ? "active" : ""}`}
-                    aria-pressed={postView === "posts"}
-                    onClick={() => setPostView("posts")}
-                  >
-                    <i className="fa fa-file-text" aria-hidden="true"></i> 帖子
-                  </button>
-                  <button
-                    type="button"
-                    className={`profile-sub-tab ${postView === "favorites" ? "active" : ""}`}
-                    aria-pressed={postView === "favorites"}
-                    onClick={() => setPostView("favorites")}
-                  >
-                    <i className="fa fa-bookmark" aria-hidden="true"></i> 我的收藏
-                  </button>
-                  <button
-                    type="button"
-                    className={`profile-sub-tab ${postView === "drafts" ? "active" : ""}`}
-                    aria-pressed={postView === "drafts"}
-                    onClick={() => {
-                      setPostView("drafts");
-                      void loadDrafts();
-                    }}
-                  >
-                    <i className="fa fa-file-o" aria-hidden="true"></i> 草稿{drafts && drafts.length > 0 ? ` (${drafts.length})` : ""}
-                  </button>
-                </div>
+                <FlatTabs
+                  className="profile-sub-tabs"
+                  size="sm"
+                  ariaLabel="帖子视图"
+                  value={postView}
+                  onChange={(next) => {
+                    setPostView(next);
+                    if (next === "drafts") void loadDrafts();
+                  }}
+                  items={[
+                    {
+                      key: "posts",
+                      label: (
+                        <>
+                          <i className="fa fa-file-text" aria-hidden="true"></i> 帖子
+                        </>
+                      ),
+                    },
+                    {
+                      key: "favorites",
+                      label: (
+                        <>
+                          <i className="fa fa-bookmark" aria-hidden="true"></i> 我的收藏
+                        </>
+                      ),
+                    },
+                    {
+                      key: "drafts",
+                      label: (
+                        <>
+                          <i className="fa fa-file-o" aria-hidden="true"></i> 草稿{drafts && drafts.length > 0 ? ` (${drafts.length})` : ""}
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               )}
               {effectivePostView === "posts" ? (
                 <div id="user-posts-list" className="user-posts-list">
                   {postsLoading ? (
-                    <p className="loading-text" role="status">加载中...</p>
+                    <InlineLoading />
                   ) : postsError ? (
-                    <p className="loading-text" role="alert">
-                      {postsError}{" "}
-                      <button type="button" className="user-likes-retry" onClick={() => void loadPosts(1, false)}>
-                        重试
-                      </button>
-                    </p>
+                    <InlineError text={postsError} onRetry={() => void loadPosts(1, false)} />
                   ) : posts.length === 0 ? (
-                    <p className="loading-text">还没有发布帖子</p>
+                    <InlineEmpty text="还没有发布帖子" />
                   ) : (
                     <>
                       {posts.map((p) => {
@@ -973,16 +979,11 @@ export default function UserPage() {
             ) : effectivePostView === "drafts" ? (
               <div className="user-posts-list" id="user-drafts-list">
                 {drafts === null ? (
-                  <p className="loading-text" role="status">加载中...</p>
+                  <InlineLoading />
                 ) : draftsError ? (
-                  <p className="loading-text" role="alert">
-                    {draftsError}{" "}
-                    <button type="button" className="user-likes-retry" onClick={() => void loadDrafts()}>
-                      重试
-                    </button>
-                  </p>
+                  <InlineError text={draftsError} onRetry={() => void loadDrafts()} />
                 ) : drafts.length === 0 ? (
-                  <p className="loading-text">还没有草稿，正文会随编辑自动保存</p>
+                  <InlineEmpty text="还没有草稿，正文会随编辑自动保存" />
                 ) : (
                   drafts.map((d) => (
                     <div className="post-item post-item-draft" key={d.id}>
@@ -1026,23 +1027,17 @@ export default function UserPage() {
             ) : (
               <div className="user-posts-list">
                 {favorites === null ? (
-                  <p className="loading-text" role="status">加载中...</p>
+                  <InlineLoading />
                 ) : favoritesError ? (
-                  <p className="loading-text" role="alert">
-                    {favoritesError}{" "}
-                    <button
-                      type="button"
-                      className="user-likes-retry"
-                      onClick={() => {
-                        setFavoritesError("");
-                        setFavorites(null);
-                      }}
-                    >
-                      重试
-                    </button>
-                  </p>
+                  <InlineError
+                    text={favoritesError}
+                    onRetry={() => {
+                      setFavoritesError("");
+                      setFavorites(null);
+                    }}
+                  />
                 ) : favorites.length === 0 ? (
-                  <p className="loading-text">还没有收藏帖子</p>
+                  <InlineEmpty text="还没有收藏帖子" />
                 ) : (
                   <>
                   {favorites.map((p) => (
@@ -1090,23 +1085,17 @@ export default function UserPage() {
           ) : visibleTab === "comments" ? (
           <div className="user-comments-list">
             {comments === null ? (
-              <p className="loading-text" role="status">加载中...</p>
+              <InlineLoading />
             ) : commentsError ? (
-              <p className="loading-text" role="alert">
-                {commentsError}{" "}
-                <button
-                  type="button"
-                  className="user-likes-retry"
-                  onClick={() => {
-                    setCommentsError("");
-                    setComments(null);
-                  }}
-                >
-                  重试
-                </button>
-              </p>
+              <InlineError
+                text={commentsError}
+                onRetry={() => {
+                  setCommentsError("");
+                  setComments(null);
+                }}
+              />
             ) : comments.length === 0 ? (
-              <p className="loading-text">还没有发表评论</p>
+              <InlineEmpty text="还没有发表评论" />
             ) : (
               <>
               {comments.map((c) => {
@@ -1160,16 +1149,11 @@ export default function UserPage() {
         ) : visibleTab === "likes" ? (
           <div className="user-comments-list">
             {likes === null ? (
-              <p className="loading-text" role="status">加载中...</p>
+              <InlineLoading />
             ) : likesError ? (
-              <p className="loading-text" role="alert">
-                {likesError}{" "}
-                <button type="button" className="user-likes-retry" onClick={() => void loadLikes("", false)}>
-                  重试
-                </button>
-              </p>
+              <InlineError text={likesError} onRetry={() => void loadLikes("", false)} />
             ) : likes.length === 0 ? (
-              <p className="loading-text">还没有收到赞</p>
+              <InlineEmpty text="还没有收到赞" />
             ) : (
               <>
                 {likes.map((item) => {
@@ -1264,19 +1248,19 @@ export default function UserPage() {
               </Link>
             </div>
             {submissionsLoading && submissions === null ? (
-              <p className="loading-text" role="status" style={{ padding: 18 }}>加载中...</p>
+              <InlineLoading style={{ padding: 18 }} />
             ) : submissionsError ? (
-              <p className="loading-text" role="alert" style={{ padding: 18 }}>
-                {submissionsError}{" "}
-                <button type="button" className="user-likes-retry" onClick={() => void loadSubmissions()}>
-                  重试
-                </button>
-              </p>
+              <InlineError text={submissionsError} style={{ padding: 18 }} onRetry={() => void loadSubmissions()} />
             ) : !submissions || submissions.length === 0 ? (
-              <p className="loading-text" style={{ padding: 18 }}>
-                还没有投稿。{" "}
-                <Link className="np-btn" href="/newspaper/submit">去投一篇</Link>
-              </p>
+              <InlineEmpty
+                style={{ padding: 18 }}
+                text={
+                  <>
+                    还没有投稿。{" "}
+                    <Link className="np-btn" href="/newspaper/submit">去投一篇</Link>
+                  </>
+                }
+              />
             ) : (
               submissions.map((s) => {
                 const st = newspaperStatus(s);
@@ -1328,19 +1312,17 @@ export default function UserPage() {
         <EmailChangeModal onClose={() => setShowEmailChange(false)} />
       )}
 
-      <Modal
+      <FormDialog
         open={verifyModalOpen}
         onClose={() => {
           if (!verifyBusy) setVerifyModalOpen(false);
         }}
-        labelledBy="verify-email-title"
+        title="验证邮箱"
+        icon="fa-envelope"
         describedBy="verify-email-desc"
         initialFocusRef={verifyInputRef}
         closeable={!verifyBusy}
       >
-        <h3 id="verify-email-title" className="donate-title">
-          <i className="fa fa-envelope" aria-hidden="true"></i> 验证邮箱
-        </h3>
         <div className="profile-modal-body">
           <p id="verify-email-desc" className="user-verify-desc">
             验证码已发送至你的邮箱，请输入收到的 6 位验证码：
@@ -1392,7 +1374,7 @@ export default function UserPage() {
             </div>
           </div>
         </div>
-      </Modal>
+      </FormDialog>
 
       <ConfirmDialog
         open={withdrawTargetId !== null}

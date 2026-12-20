@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GlobalLoading from "@/components/GlobalLoading";
 import TextEditor from "@/components/editor/TextEditor";
+import FlatTabs from "@/components/ui/FlatTabs";
+import ChoiceGroup, { type ChoiceOption } from "@/components/ui/ChoiceGroup";
 import TagInput from "@/components/editor/TagInput";
 import SchedulePicker from "@/components/post/SchedulePicker";
 import { useToast } from "@/components/Toast";
@@ -21,6 +23,7 @@ import {
 } from "@/lib/api";
 import { POST_CATEGORIES, contrastText, themeColor, themeInk, themeTint } from "@/lib/constants";
 import { stripInlineTagAnchors } from "@/lib/tags";
+import { hasRichMedia, plainTextOf } from "@/lib/rich-text";
 import { useStore } from "@/lib/store";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { useDraftAutosave, type DraftSaveState } from "@/lib/use-draft-autosave";
@@ -38,11 +41,8 @@ const COMPLIANCE = [
 
 /** 富文本是否为空（无文本且无图片/引用节点）：编辑器空文档序列化为 <p></p>；仅内联标签不算正文 */
 function hasRichContent(html: string): boolean {
-  const text = stripInlineTagAnchors(html)
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .trim();
-  return !!text || /<img\b/i.test(html) || /data-embed=/i.test(html);
+  const text = plainTextOf(stripInlineTagAnchors(html).replace(/&nbsp;/gi, " "));
+  return !!text || hasRichMedia(html);
 }
 
 /** 本地时区 YYYY-MM-DDTHH:mm 时间串（定时选择器与 min/max 共用口径） */
@@ -590,6 +590,29 @@ function PostCreateEditor({
     setDiscarding(false);
   };
 
+  const targetOptions: ChoiceOption<"public" | "guild">[] = [
+    {
+      key: "public",
+      label: (
+        <>
+          <i className="fa fa-globe" aria-hidden="true"></i> 公共空间
+        </>
+      ),
+    },
+    ...(guild
+      ? [
+          {
+            key: "guild" as const,
+            label: (
+              <>
+                <i className="fa fa-home" aria-hidden="true"></i> 我的会馆（{guild.name}）
+              </>
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
       <div className="post-create-container">
@@ -629,38 +652,23 @@ function PostCreateEditor({
           {/* 发布到 */}
           <div className="form-group">
             <span className="form-label" id="post-target-label">发布到</span>
-            <div className="post-target-segmented" role="group" aria-labelledby="post-target-label">
-              <button
-                type="button"
-                className={`post-target-btn ${target === "public" ? "active" : ""}`}
-                aria-pressed={target === "public"}
-                style={target === "public" ? { background: "var(--color-primary)" } : undefined}
-                onClick={() => {
-                  setTarget("public");
-                  autosave.markDirty();
-                }}
-              >
-                <i className="fa fa-globe" aria-hidden="true"></i> 公共空间
-              </button>
-              {guild && (
-                <button
-                  type="button"
-                  className={`post-target-btn ${target === "guild" ? "active" : ""}`}
-                  aria-pressed={target === "guild"}
-                  style={
-                    target === "guild"
-                      ? ({ background: theme, borderColor: theme, "--guild-btn-fg": themeFg } as React.CSSProperties)
-                      : undefined
-                  }
-                  onClick={() => {
-                    setTarget("guild");
-                    autosave.markDirty();
-                  }}
-                >
-                  <i className="fa fa-home" aria-hidden="true"></i> 我的会馆（{guild.name}）
-                </button>
-              )}
-            </div>
+            <ChoiceGroup
+              className="post-target-segmented"
+              labelledBy="post-target-label"
+              itemClassName="post-target-btn"
+              value={target}
+              onChange={(next) => {
+                setTarget(next);
+                autosave.markDirty();
+              }}
+              itemStyle={(opt, active) => {
+                if (!active) return undefined;
+                return opt.key === "public"
+                  ? { background: "var(--color-primary)" }
+                  : ({ background: theme, borderColor: theme, "--guild-btn-fg": themeFg } as React.CSSProperties);
+              }}
+              options={targetOptions}
+            />
             {target === "guild" && guild && (
               <p className="post-target-hint theme-ink" style={inkStyle}>
                 <i className="fa fa-info-circle" aria-hidden="true"></i> 帖子将发布到会馆「{guild.name}」，所有访客可见
@@ -682,34 +690,25 @@ function PostCreateEditor({
           {chips.length > 0 && (
             <div className="form-group">
               <span className="form-label" id="post-category-label">帖子分类</span>
-              <div
-                className="form-category-select"
+              <FlatTabs
                 id="form-category-select"
-                role="group"
-                aria-labelledby="post-category-label"
-              >
-                {chips.map((key) => {
-                  const label = target === "guild" ? key : POST_CATEGORIES.find((c) => c.key === key)?.label || key;
-                  const active = category === key;
-                  return (
-                    <button
-                      type="button"
-                      key={key}
-                      className={`category-chip ${active ? "active" : ""}`}
-                      aria-pressed={active}
-                      data-value={key}
-                      style={active && target === "guild" ? { background: theme, color: themeFg } : undefined}
-                      onClick={() => {
-                        if (target === "guild") setGuildCat(key);
-                        else setPubCat(key);
-                        autosave.markDirty();
-                      }}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
+                className="form-category-select"
+                labelledBy="post-category-label"
+                value={category}
+                onChange={(key) => {
+                  if (target === "guild") setGuildCat(key);
+                  else setPubCat(key);
+                  autosave.markDirty();
+                }}
+                style={
+                  target === "guild" ? ({ "--yj-flat-tab-accent": theme } as React.CSSProperties) : undefined
+                }
+                items={chips.map((key) => ({
+                  key,
+                  label: target === "guild" ? key : POST_CATEGORIES.find((c) => c.key === key)?.label || key,
+                  data: { "data-value": key },
+                }))}
+              />
             </div>
           )}
 

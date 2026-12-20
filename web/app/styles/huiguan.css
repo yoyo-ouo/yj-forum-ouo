@@ -781,27 +781,10 @@
     border-radius: 4px;
 }
 
-.guild-cat-chip {
+.guild-feed-cats .yj-flat-tab {
     flex: 0 0 auto;
-    padding: 7px 16px;
-    border: none;
-    border-radius: 18px;
-    background: var(--color-bg-icon);
-    color: var(--color-text-secondary);
+    padding: 7px 12px;
     font-size: 13px;
-    font-family: inherit;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 0.2s ease;
-}
-
-.guild-cat-chip:hover {
-    background: var(--color-bg-icon-hover);
-}
-
-/* 选中态背景为主题色，字色由内联按 WCAG 对比度给出（不再强制白字） */
-.guild-cat-chip.active {
-    background: var(--color-primary);
 }
 
 .guild-feed-post-btn {

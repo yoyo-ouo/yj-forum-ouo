@@ -14,6 +14,7 @@
          announcement rich-content changelog download year-converter ===== */
 @import "./styles/tokens.css";
 @import "./styles/base.css";
+@import "./styles/flat-tabs.css";
 @import "./styles/header-nav.css";
 @import "./styles/header-responsive.css";
 @import "./styles/footer.css";

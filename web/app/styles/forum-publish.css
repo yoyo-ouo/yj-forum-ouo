@@ -126,25 +126,9 @@
     flex-wrap: wrap;
 }
 
-.category-chip {
+.form-category-select .yj-flat-tab {
     padding: 8px 18px;
-    background: var(--color-bg-icon);
-    border: none;
-    border-radius: 20px;
-    color: var(--color-text-secondary);
     font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-family: inherit;
-}
-
-.category-chip:hover {
-    background: var(--color-bg-icon-hover);
-}
-
-.category-chip.active {
-    background: var(--color-primary);
-    color: #fff;
 }
 
 .form-html-warning {

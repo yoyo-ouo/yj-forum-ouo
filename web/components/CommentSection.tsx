@@ -7,6 +7,7 @@ import { timeAgo } from "@/lib/constants";
 import { extractTagNamesFromHtml, hasInlineTags } from "@/lib/tags";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { UserAvatar, UserName } from "./ui/UserAvatar";
+import ContentTags from "./ui/ContentTags";
 import { UserGuildChip } from "./ui/UserGuildChip";
 import Markdown from "./Markdown";
 import RichContent from "./ui/RichContent";
@@ -58,13 +59,7 @@ function CommentItem({
           {c.content_format === "html" ? <RichContent content={c.content} /> : <Markdown content={c.content} />}
         </div>
         {!inlineTags && c.tags && c.tags.length > 0 && (
-          <div className="comment-tags">
-            {c.tags.map((t) => (
-              <span key={t.id} className="comment-tag">
-                #{t.name}
-              </span>
-            ))}
-          </div>
+          <ContentTags className="comment-tags" tagClassName="comment-tag" tags={c.tags} />
         )}
         <div className="comment-footer">
           <button

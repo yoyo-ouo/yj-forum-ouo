@@ -2,8 +2,8 @@
 
 // 编辑器插入链接弹窗（URL 留空并应用 = 移除链接）
 
-import { useId, useRef } from "react";
-import Modal from "@/components/ui/Modal";
+import { useRef } from "react";
+import FormDialog from "@/components/ui/FormDialog";
 
 export default function EditorLinkModal({
   url,
@@ -16,20 +16,20 @@ export default function EditorLinkModal({
   onApply: () => void;
   onClose: () => void;
 }) {
-  const titleId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <Modal
-      open
+    <FormDialog
       onClose={onClose}
+      title="插入链接"
+      icon="fa-link"
       cardStyle={{ maxWidth: 420 }}
-      labelledBy={titleId}
       initialFocusRef={inputRef}
+      actions={[
+        { label: "取消", variant: "cancel", onClick: onClose },
+        { label: "应用", onClick: onApply },
+      ]}
     >
-      <h3 className="donate-title" id={titleId}>
-        <i className="fa fa-link" aria-hidden="true"></i> 插入链接
-      </h3>
       <input
         ref={inputRef}
         className="form-input"
@@ -46,14 +46,6 @@ export default function EditorLinkModal({
           }
         }}
       />
-      <div className="report-actions">
-        <button type="button" className="report-cancel" onClick={onClose}>
-          取消
-        </button>
-        <button type="button" className="report-submit" onClick={onApply}>
-          应用
-        </button>
-      </div>
-    </Modal>
+    </FormDialog>
   );
 }

@@ -13,7 +13,8 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useToast } from "@/components/Toast";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
-import { ApiException, type EmbedKind, mediaApi } from "@/lib/api";
+import { ApiException, type EmbedKind } from "@/lib/api";
+import { uploadImageFile, validateImageFile } from "@/lib/image-upload";
 import { MAX_TAGS_PER_ITEM, mergeTagLists, sameTagSet, stripInlineTagAnchors } from "@/lib/tags";
 import EmbedNode from "./Embed";
 import EmbedStyleBar from "./EmbedStyleBar";
@@ -50,10 +51,6 @@ import useEditorToolbarState from "./useEditorToolbarState";
 import useImageWidthControls from "./useImageWidthControls";
 
 export type { EditorFeatureOverrides, EditorPreset, TextEditorPreset } from "./textEditorConfig";
-
-/** 图片约束（与服务端一致） */
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 
 /** 精确比较两组标签（顺序、大小写、重复均敏感）：用于 union 回写 / 父级是否已采纳判断 */
 function sameTagListExact(a: string[], b: string[]): boolean {
@@ -457,12 +454,9 @@ export default function TextEditor({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !editor) return;
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      toast("仅支持 PNG/JPG/WebP/GIF 图片", "error");
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast("图片大小不能超过 10MB", "error");
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      toast(validationError, "error");
       return;
     }
     const currentCfg = cfgRef.current;
@@ -476,7 +470,7 @@ export default function TextEditor({
     setUploading(true);
     uploadingRef.current = true;
     try {
-      const r = await mediaApi.upload(file, currentCfg.uploadScene);
+      const r = await uploadImageFile(file, currentCfg.uploadScene);
       // 站内相对路径（论坛站直通）；装饰性插图显式给空 alt，避免读屏念出文件名
       editor.chain().focus().setImage({ src: r.url || `/ov2/api/media/${r.id}`, alt: "" }).run();
     } catch (err) {

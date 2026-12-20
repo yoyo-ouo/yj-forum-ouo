@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { lockBodyScroll, unlockBodyScroll } from "@/components/ui/Modal";
+import Modal from "@/components/ui/Modal";
 import RichContent from "@/components/ui/RichContent";
 import { newspaperApi, type NewspaperIssue, type NewspaperIssueItem } from "@/lib/api/newspaper";
 import { apiErrorMessage } from "@/lib/api";
@@ -31,51 +31,8 @@ function TocOverlay({
   onJump: (itemID: number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
   // 目录为空（刷新后清空）时不保留弹层，避免滚动锁残留
   const dialogOpen = open && items.length > 0;
-
-  // 目录弹层：Scroll 锁复用全局计数；初始焦点与简单 focus trap
-  useEffect(() => {
-    if (!dialogOpen) return;
-    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    lockBodyScroll();
-    const raf = window.requestAnimationFrame(() => dialogRef.current?.focus());
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusables = Array.from(
-        dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
-      ).filter((el) => !el.hasAttribute("disabled") && el.offsetParent !== null);
-      if (focusables.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      window.cancelAnimationFrame(raf);
-      document.removeEventListener("keydown", onKey);
-      unlockBodyScroll();
-      restoreFocusRef.current?.focus?.();
-    };
-  }, [dialogOpen]);
 
   return (
     <>
@@ -91,40 +48,36 @@ function TocOverlay({
         </button>
       )}
 
-      {dialogOpen && (
-        <div className="np-toc-modal" role="presentation" onClick={() => setOpen(false)}>
-          <div
-            ref={dialogRef}
-            className="np-toc-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="np-toc-dialog-title"
-            tabIndex={-1}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="np-toc-dialog-head">
-              <span id="np-toc-dialog-title">本 期 目 录</span>
-              <button type="button" className="np-toc-close" onClick={() => setOpen(false)} aria-label="关闭目录">×</button>
-            </div>
-            <ol className="np-toc-list">
-              {items.map((item, index) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      onJump(item.id);
-                    }}
-                  >
-                    <span className="no">{String(index + 1).padStart(2, "0")}</span>
-                    <span className="t">{item.title}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </div>
+      <Modal
+        open={dialogOpen}
+        onClose={() => setOpen(false)}
+        className="np-toc-modal"
+        overlayClassName="np-toc-overlay"
+        cardClassName="np-toc-dialog"
+        closeable={false}
+        labelledBy="np-toc-dialog-title"
+      >
+        <div className="np-toc-dialog-head">
+          <span id="np-toc-dialog-title">本 期 目 录</span>
+          <button type="button" className="np-toc-close" onClick={() => setOpen(false)} aria-label="关闭目录">×</button>
         </div>
-      )}
+        <ol className="np-toc-list">
+          {items.map((item, index) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onJump(item.id);
+                }}
+              >
+                <span className="no">{String(index + 1).padStart(2, "0")}</span>
+                <span className="t">{item.title}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </Modal>
     </>
   );
 }

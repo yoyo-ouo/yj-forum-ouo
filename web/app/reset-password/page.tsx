@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthInput } from "@/components/ui/AuthInput";
 import { authApi, ApiException } from "@/lib/api";
+import { prepareAltchaPayload } from "@/lib/altcha-submit";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 
 type Status = "validating" | "valid" | "submitting" | "success" | "invalid";
@@ -27,12 +28,7 @@ export default function ResetPasswordPage() {
   const [err, setErr] = useState("");
   const altchaRef = useRef<AltchaWidgetHandle>(null);
 
-  const prepareAltcha = async (): Promise<string | undefined | null> => {
-    const widget = altchaRef.current;
-    if (!widget || !widget.isEnabled()) return undefined;
-    const payload = await widget.ensurePayload();
-    return payload || null;
-  };
+  const prepareAltcha = () => prepareAltchaPayload(altchaRef.current);
 
   // 挂载时校验 token（每次挂载只校验一次；异步函数内更新状态，避免 effect 同步级联渲染）
   useEffect(() => {

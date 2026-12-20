@@ -4,6 +4,7 @@ import { formatTime, isScheduledPost, timeAgo } from "@/lib/constants";
 import CategoryBadge from "./ui/CategoryBadge";
 import SpaceBadge from "./ui/SpaceBadge";
 import { UserAvatar, UserName } from "./ui/UserAvatar";
+import ContentTags from "./ui/ContentTags";
 
 /**
  * 帖子卡片（与 legacy renderPostCard 结构 1:1）；showSpace 默认开启，展示会馆/公共空间标签。
@@ -34,11 +35,6 @@ export default function PostCard({
   const titleText = post.title.trim() || (isDraft ? "无标题草稿" : "");
   // 标签（名称不带 #）：草稿不展示；全部显示允许换行
   const tags = isDraft ? [] : (post.tags || []).filter((t) => t && t.name);
-  const tagNodes = tags.map((t) => (
-    <span key={t.id ?? t.name} className="post-card-tag">
-      #{t.name}
-    </span>
-  ));
 
   return (
     <Link className={`post-card${isDraft ? " post-card-draft" : ""}`} href={href}>
@@ -94,7 +90,7 @@ export default function PostCard({
           {summary.length >= 180 ? "..." : ""}
         </p>
         {/* 移动端（≤640px）标签独立一行：位于摘要之下、footer 统计行之上 */}
-        {tags.length > 0 && <span className="post-card-tags post-card-tags-mobile">{tagNodes}</span>}
+        <ContentTags as="span" className="post-card-tags post-card-tags-mobile" tags={tags} />
         <div className="post-card-footer">
           {isDraft ? (
             <span className="post-card-stats post-card-draft-hint">
@@ -115,7 +111,7 @@ export default function PostCard({
                 <span className="sr-only">评论</span> {post.comment_count ?? 0}
               </span>
               {/* 桌面端标签：在 footer 内、时间左侧（时间保持最右） */}
-              {tags.length > 0 && <span className="post-card-tags post-card-tags-inline">{tagNodes}</span>}
+              <ContentTags as="span" className="post-card-tags post-card-tags-inline" tags={tags} />
               {isHome && showTime && <span className="post-card-time">{timeText}</span>}
             </>
           )}

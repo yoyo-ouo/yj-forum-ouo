@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, useRef, useId } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useToast } from "@/components/Toast";
-import Modal from "@/components/ui/Modal";
+import FormDialog from "@/components/ui/FormDialog";
+import ContentTags from "@/components/ui/ContentTags";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
@@ -21,6 +22,7 @@ import { postApi, Comment, apiErrorMessage, type Post } from "@/lib/api";
 import { hasInlineTags } from "@/lib/tags";
 import { useStore } from "@/lib/store";
 import { formatTime, isScheduledPost } from "@/lib/constants";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 /** 定时发布时间展示（YYYY-MM-DD HH:mm，本地时区） */
 function fmtDateTime(v?: string) {
@@ -274,8 +276,8 @@ export default function PostDetailPage() {
       if (navigator.share) {
         await navigator.share({ title: post.title, url });
       } else {
-        await navigator.clipboard.writeText(url);
-        toast("链接已复制", "success");
+        const ok = await copyTextToClipboard(url);
+        toast(ok ? "链接已复制" : "复制失败，请手动复制地址栏链接", ok ? "success" : "error");
       }
     } catch {
       /* 用户取消分享 */
@@ -303,13 +305,11 @@ export default function PostDetailPage() {
           </div>
           <h1 className="post-title">{post.title}</h1>
           {!hasInlinePostTags && postTags.length > 0 ? (
-            <div className="post-card-tags post-detail-tags" style={{ margin: "8px 0 4px" }}>
-              {postTags.map((t) => (
-                <span key={t.id ?? t.name} className="post-card-tag">
-                  #{t.name}
-                </span>
-              ))}
-            </div>
+            <ContentTags
+              className="post-card-tags post-detail-tags"
+              tags={postTags}
+              style={{ margin: "8px 0 4px" }}
+            />
           ) : null}
 
           <div className="post-author-row">
@@ -460,7 +460,6 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
   const [reason, setReason] = useState("spam");
   const [detail, setDetail] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const titleId = useId();
 
   const reasons = [
     { value: "spam", label: "垃圾广告" },
@@ -490,8 +489,16 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
   };
 
   return (
-    <Modal open onClose={onClose} cardStyle={{ maxWidth: 480 }} labelledBy={titleId}>
-      <h3 id={titleId} className="donate-title"><i className="fa fa-flag" aria-hidden="true"></i> 举报帖子</h3>
+    <FormDialog
+      onClose={onClose}
+      title="举报帖子"
+      icon="fa-flag"
+      cardStyle={{ maxWidth: 480 }}
+      actions={[
+        { label: "取消", variant: "cancel", onClick: onClose },
+        { label: "提交举报", busy: submitting, busyLabel: "提交中...", onClick: submit },
+      ]}
+    >
       <div className="report-reason-list">
         {reasons.map((r) => (
           <label className="report-reason-item" key={r.value}>
@@ -510,12 +517,6 @@ function ReportPostDialog({ postId, onClose }: { postId: string; onClose: () => 
         value={detail}
         onChange={(e) => setDetail(e.target.value)}
       />
-      <div className="report-actions">
-        <button type="button" className="report-cancel" onClick={onClose}>取消</button>
-        <button type="button" className="report-submit" disabled={submitting} aria-busy={submitting || undefined} onClick={submit}>
-          {submitting ? "提交中..." : "提交举报"}
-        </button>
-      </div>
-    </Modal>
+    </FormDialog>
   );
 }

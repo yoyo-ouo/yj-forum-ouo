@@ -356,7 +356,14 @@
   backdrop-filter: blur(2px);
 }
 
+.np-toc-overlay {
+  position: absolute;
+  inset: 0;
+}
+
 .np-toc-dialog {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
@@ -458,18 +465,7 @@
 /* 键盘焦点：补品牌色焦点环（上方 outline:0 会盖掉全局 :focus-visible） */
 html.kb-nav .np-input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
 .np-cats { display: flex; flex-wrap: wrap; gap: 8px; }
-.np-cat {
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-  color: var(--color-text-secondary);
-  border-radius: 20px;
-  padding: 6px 13px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.np-cat.on { background: rgba(106, 140, 137, 0.16); border-color: rgba(106, 140, 137, 0.34); color: var(--color-text-primary); font-weight: 600; }
-.np-cat:disabled { cursor: not-allowed; }
-.np-cat.on:disabled { opacity: 0.85; }
+.np-cats .yj-flat-tab { padding: 6px 13px; font-size: 12.5px; }
 .np-cat-off { margin-left: 5px; font-size: 10px; font-weight: 400; color: var(--color-text-tertiary); }
 .np-note {
   font-size: 11.5px;

@@ -223,31 +223,10 @@
     padding: 0 20px;
     border-bottom: 1px solid var(--color-border, rgba(0,0,0,0.08));
 }
-.follow-tab {
-    flex: 1;
-    background: none;
-    border: none;
-    padding: 12px 0;
-    font-size: 14px;
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    position: relative;
-    transition: color 0.2s ease;
-    font: inherit;
-}
-.follow-tab.active { color: var(--color-accent-text); }
-.follow-tab.active::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 32px;
-    height: 2px;
-    background: var(--color-primary);
-    border-radius: 2px;
-}
 
+.follow-list-tabs .yj-flat-tab {
+    padding: 12px 0;
+}
 .follow-list-content {
     flex: 1;
     overflow-y: auto;

@@ -86,39 +86,13 @@
     margin: 20px 0 10px;
 }
 
-.download-tab {
+.download-platform-tabs .yj-flat-tab {
     flex: 1 1 150px;
-    display: inline-flex;
-    align-items: center;
+    min-width: 0;
     justify-content: center;
     gap: 8px;
-    min-width: 0;
     padding: 10px 14px;
-    border: 1px solid var(--color-border-primary);
-    border-radius: 12px;
-    background: var(--color-bg-item);
-    color: var(--color-text-secondary);
-    font: inherit;
     font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.download-tab:hover {
-    border-color: var(--color-primary-border);
-    color: var(--color-accent-text);
-    background: var(--color-bg-item-hover);
-}
-
-.download-tab.active {
-    border-color: var(--color-primary-border);
-    background: var(--color-primary);
-    color: #fff;
-    box-shadow: 0 4px 12px var(--color-shadow-primary);
-}
-
-.download-tab.active i {
-    color: #fff;
 }
 
 .download-requirement {
@@ -825,7 +799,7 @@
         gap: 8px;
     }
 
-    .download-tab {
+    .download-platform-tabs .yj-flat-tab {
         width: 100%;
         padding: 9px 10px;
         font-size: 13px;

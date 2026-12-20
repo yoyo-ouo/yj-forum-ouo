@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import type { UserBrief } from "@/lib/api";
+import FlatTabs from "./ui/FlatTabs";
+import { InlineEmpty, InlineError, InlineLoading } from "./ui/ListState";
 import Modal from "./ui/Modal";
-import { UserAvatar } from "./ui/UserAvatar";
+import UserRow from "./ui/UserRow";
 
 // 关注列表 Tab：关注 / 粉丝 / 共同关注
 export type FollowTab = "following" | "followers" | "mutual";
@@ -73,55 +74,57 @@ export default function FollowListModal({
         <h3 id="follow-list-title">{title}</h3>
         <button type="button" className="follow-list-close" onClick={onClose} aria-label="关闭">&times;</button>
       </div>
-      <div className="follow-list-tabs" role="group" aria-label="关注列表分类">
-        <button type="button" className={`follow-tab ${activeTab === "following" ? "active" : ""}`} data-type="following" aria-pressed={activeTab === "following"} onClick={() => onTabChange("following")}>关注</button>
-        <button type="button" className={`follow-tab ${activeTab === "followers" ? "active" : ""}`} data-type="followers" aria-pressed={activeTab === "followers"} onClick={() => onTabChange("followers")}>粉丝</button>
-        {showMutualTab && (
-          <button type="button" className={`follow-tab ${activeTab === "mutual" ? "active" : ""}`} data-type="mutual" aria-pressed={activeTab === "mutual"} onClick={() => onTabChange("mutual")}>共同关注</button>
-        )}
-      </div>
+      <FlatTabs
+        className="follow-list-tabs"
+        ariaLabel="关注列表分类"
+        stretch
+        value={activeTab}
+        onChange={onTabChange}
+        items={[
+          { key: "following", label: "关注", data: { "data-type": "following" } },
+          { key: "followers", label: "粉丝", data: { "data-type": "followers" } },
+          ...(showMutualTab
+            ? [{ key: "mutual" as const, label: "共同关注", data: { "data-type": "mutual" } }]
+            : []),
+        ]}
+      />
       <div id="follow-list-content" className="follow-list-content">
         {loading ? (
-          <p className="loading-text" role="status" style={{ textAlign: "center" }}>加载中...</p>
+          <InlineLoading style={{ textAlign: "center" }} />
         ) : error ? (
-          <p className="loading-text" role="alert" style={{ textAlign: "center" }}>
-            {error}{" "}
-            {onRetry && (
-              <button type="button" className="user-likes-retry" onClick={onRetry}>
-                重试
-              </button>
-            )}
-          </p>
+          <InlineError text={error} onRetry={onRetry} style={{ textAlign: "center" }} />
         ) : users.length === 0 ? (
-          <p className="loading-text" role="status" style={{ textAlign: "center" }}>{emptyText}</p>
+          <InlineEmpty text={emptyText} style={{ textAlign: "center" }} />
         ) : (
           users.map((u) => {
             const isItemSelf = currentUserId === u.id;
             return (
-              <div className="follow-user-item" key={u.id}>
-                <Link href={`/users/${u.id}`} className="follow-user-avatar">
-                  <UserAvatar src={u.avatar} alt={u.name} />
-                </Link>
-                <div className="follow-user-info">
-                  <div className="follow-user-name-row">
-                    <Link href={`/users/${u.id}`} className="follow-user-name Username">{u.name}</Link>
-                    {/* 关注列表：对方也关注了我 → 「共同关注」小胶囊 */}
-                    {activeTab === "following" && u.is_mutual && <span className="follow-user-tag">共同关注</span>}
-                  </div>
-                  <p className="follow-user-intro">{u.intro || "这个人很懒，什么都没留下~"}</p>
-                </div>
-                {!isItemSelf && !u.is_self && (
-                  <button
-                    type="button"
-                    className={`follow-btn ${u.is_following ? "followed" : ""}`}
-                    aria-pressed={u.is_following}
-                    aria-label={`${u.is_following ? "已关注" : "关注"} ${u.name}`}
-                    onClick={() => toggle(u)}
-                  >
-                    {u.is_following ? "已关注" : "关注"}
-                  </button>
-                )}
-              </div>
+              <UserRow
+                key={u.id}
+                userId={u.id}
+                name={u.name}
+                avatar={u.avatar}
+                avatarAlt={u.name}
+                intro={u.intro || "这个人很懒，什么都没留下~"}
+                linkAvatar
+                linkName
+                showAvatarBadge={false}
+                nameClassName="follow-user-name Username"
+                nameExtra={activeTab === "following" && u.is_mutual ? <span className="follow-user-tag">共同关注</span> : undefined}
+                action={
+                  !isItemSelf && !u.is_self ? (
+                    <button
+                      type="button"
+                      className={`follow-btn ${u.is_following ? "followed" : ""}`}
+                      aria-pressed={u.is_following}
+                      aria-label={`${u.is_following ? "已关注" : "关注"} ${u.name}`}
+                      onClick={() => toggle(u)}
+                    >
+                      {u.is_following ? "已关注" : "关注"}
+                    </button>
+                  ) : undefined
+                }
+              />
             );
           })
         )}

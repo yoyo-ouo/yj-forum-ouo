@@ -9,21 +9,12 @@
 // - 输入：复用 TextEditor（preset=world；2000 字 / 9 图 / 2 秒限流提示）
 
 import Link from "next/link";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
-import { createPortal } from "react-dom";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TextEditor, { type TextEditorHandle } from "@/components/editor/TextEditor";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
+import ContentTags from "@/components/ui/ContentTags";
+import FloatingWindow from "@/components/ui/FloatingWindow";
 import { UserAvatar, UserName } from "@/components/ui/UserAvatar";
 import { UserGuildChip } from "@/components/ui/UserGuildChip";
 import { useToast } from "@/components/Toast";
@@ -42,34 +33,32 @@ import {
 } from "@/lib/api/world";
 import { formatTime, timeAgo } from "@/lib/constants";
 import { extractTagNamesFromHtml, hasInlineTags } from "@/lib/tags";
+import { decodeBasicHtmlEntities } from "@/lib/rich-text";
 import { useStore } from "@/lib/store";
 import { createSSEConnection, type SSEConnection } from "@/lib/sse";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 
-/** 移动端断点：与 Header 抽屉一致 */
-const MOBILE_MEDIA_QUERY = "(max-width: 700px)";
-/** 窗口位置记忆 key */
-const POSITION_STORAGE_KEY = "ouo:world-channel:window-position";
-/** 窗口尺寸记忆 key */
-const SIZE_STORAGE_KEY = "ouo:world-channel:window-size";
 /** 传输模式记忆 key（'sse' | 'poll'） */
 const TRANSPORT_STORAGE_KEY = "ouo:world-channel:transport";
-/** Header 高度 + 16px 间距（桌面入口与窗口最小 top） */
-const HEADER_BOTTOM = 70;
-const DESKTOP_TOP = HEADER_BOTTOM + 16;
-const EDGE_GAP = 8;
 /** SSE 断裂时的轮询间隔 */
 const POLL_INTERVAL_MS = 5000;
-/** 桌面窗口默认尺寸（保持改造前约 408×620） */
-const DEFAULT_WINDOW_WIDTH = 408;
-const DEFAULT_WINDOW_HEIGHT = 620;
-/** 桌面窗口最小尺寸 */
-const MIN_WINDOW_WIDTH = 340;
-const MIN_WINDOW_HEIGHT = 420;
-/** 极端小视口兜底下限（避免尺寸出现负数/不可用） */
-const MIN_RENDER_SIZE = 240;
 
 const EMPTY_SUBSCRIBE = () => () => {};
+
+/** FloatingWindow 类名映射（模块级常量，沿用世界频道既有 CSS 命名） */
+const WORLD_WINDOW_CLASSES = {
+  root: "world-window",
+  header: "world-window-header",
+  titleWrap: "world-window-title-wrap",
+  title: "world-window-title",
+  close: "world-window-close",
+  body: "world-window-body",
+  overlay: "world-channel-overlay",
+  resizeHandle: "world-resize-handle",
+  resizeE: "world-resize-e",
+  resizeS: "world-resize-s",
+  resizeSE: "world-resize-se",
+} as const;
 
 /** 仅客户端渲染（portal 需要 document；避免 SSR hydration 不一致） */
 function useIsClient(): boolean {
@@ -80,69 +69,7 @@ function useIsClient(): boolean {
   );
 }
 
-interface WindowPosition {
-  left: number;
-  top: number;
-}
-
-interface WindowSize {
-  width: number;
-  height: number;
-}
-
-interface SizeLimits {
-  minWidth: number;
-  minHeight: number;
-  maxWidth: number;
-  maxHeight: number;
-}
-
 type TransportMode = "sse" | "poll";
-type ResizeDirection = "e" | "s" | "se";
-
-function readStoredPosition(): WindowPosition | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(POSITION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<WindowPosition> | null;
-    if (!parsed || typeof parsed.left !== "number" || typeof parsed.top !== "number") return null;
-    if (!Number.isFinite(parsed.left) || !Number.isFinite(parsed.top)) return null;
-    return { left: parsed.left, top: parsed.top };
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredPosition(position: WindowPosition) {
-  try {
-    window.localStorage.setItem(POSITION_STORAGE_KEY, JSON.stringify(position));
-  } catch {
-    /* 隐私模式/配额不足时忽略 */
-  }
-}
-
-function readStoredSize(): WindowSize | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.localStorage.getItem(SIZE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<WindowSize> | null;
-    if (!parsed || typeof parsed.width !== "number" || typeof parsed.height !== "number") return null;
-    if (!Number.isFinite(parsed.width) || !Number.isFinite(parsed.height)) return null;
-    return { width: parsed.width, height: parsed.height };
-  } catch {
-    return null;
-  }
-}
-
-function saveStoredSize(size: WindowSize) {
-  try {
-    window.localStorage.setItem(SIZE_STORAGE_KEY, JSON.stringify(size));
-  } catch {
-    /* 隐私模式/配额不足时忽略 */
-  }
-}
 
 function readStoredTransport(): TransportMode {
   if (typeof window === "undefined") return "sse";
@@ -159,57 +86,6 @@ function saveStoredTransport(mode: TransportMode) {
   } catch {
     /* 隐私模式/配额不足时忽略 */
   }
-}
-
-function isMobileViewport(): boolean {
-  return typeof window !== "undefined" && window.matchMedia(MOBILE_MEDIA_QUERY).matches;
-}
-
-/** 当前视口允许的窗口尺寸区间（最大不超过视口减边距） */
-function getSizeLimits(): SizeLimits {
-  const vw = typeof window === "undefined" ? DEFAULT_WINDOW_WIDTH : window.innerWidth;
-  const vh = typeof window === "undefined" ? DEFAULT_WINDOW_HEIGHT : window.innerHeight;
-  const maxWidth = Math.max(MIN_RENDER_SIZE, vw - EDGE_GAP * 2);
-  const maxHeight = Math.max(MIN_RENDER_SIZE, vh - DESKTOP_TOP - EDGE_GAP);
-  return {
-    minWidth: Math.min(MIN_WINDOW_WIDTH, maxWidth),
-    minHeight: Math.min(MIN_WINDOW_HEIGHT, maxHeight),
-    maxWidth,
-    maxHeight,
-  };
-}
-
-/** 按视口边界 clamp 尺寸（打开时读取 localStorage 后使用） */
-function clampWindowSize(width: number, height: number): WindowSize {
-  const limits = getSizeLimits();
-  return {
-    width: Math.round(Math.min(Math.max(width, limits.minWidth), limits.maxWidth)),
-    height: Math.round(Math.min(Math.max(height, limits.minHeight), limits.maxHeight)),
-  };
-}
-
-/** 拖拽 resize：除视口上限外，还保证右/下边缘不越界（左上角锚定） */
-function clampResizeSize(width: number, height: number, left: number, top: number): WindowSize {
-  const limits = getSizeLimits();
-  const availableWidth = Math.max(limits.minWidth, window.innerWidth - Math.max(left, EDGE_GAP) - EDGE_GAP);
-  const availableHeight = Math.max(limits.minHeight, window.innerHeight - Math.max(top, DESKTOP_TOP) - EDGE_GAP);
-  return {
-    width: Math.round(Math.min(Math.max(width, limits.minWidth), Math.min(limits.maxWidth, availableWidth))),
-    height: Math.round(Math.min(Math.max(height, limits.minHeight), Math.min(limits.maxHeight, availableHeight))),
-  };
-}
-
-/** 边界 clamp：窗口始终完整留在视口内（桌面 top 不低于 Header 下方 16px） */
-function clampWindowPosition(left: number, top: number, width: number, height: number): WindowPosition {
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const minTop = isMobileViewport() ? EDGE_GAP : DESKTOP_TOP;
-  const maxLeft = Math.max(EDGE_GAP, vw - width - EDGE_GAP);
-  const maxTop = Math.max(minTop, vh - height - EDGE_GAP);
-  return {
-    left: Math.min(Math.max(left, EDGE_GAP), maxLeft),
-    top: Math.min(Math.max(top, minTop), maxTop),
-  };
 }
 
 function compareMessages(a: WorldMessage, b: WorldMessage): number {
@@ -230,29 +106,19 @@ interface ParentRef {
   excerpt: string;
 }
 
-function decodeBasicEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&amp;/gi, "&");
-}
-
 /** 富文本/markdown → 纯文本（用于引用摘要） */
 function plainTextFromContent(content: string, format?: string): string {
   if (!content) return "";
   let text = content;
   if (!format || format === "html") {
-    text = decodeBasicEntities(
+    text = decodeBasicHtmlEntities(
       text
         .replace(/<br\s*\/?>/gi, " ")
         .replace(/<\/(p|div|li|blockquote|h[1-6])>/gi, " ")
         .replace(/<[^>]*>/g, "")
     );
   } else {
-    text = decodeBasicEntities(
+    text = decodeBasicHtmlEntities(
       text
         .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
         .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -365,13 +231,7 @@ const WorldMessageItem = memo(function WorldMessageItem({
           )}
         </div>
         {showMetaTags && (
-          <div className="world-msg-tags">
-            {tags.map((tag, index) => (
-              <span className="world-msg-tag" key={tag.id || `${tag.name}-${index}`}>
-                #{tag.name}
-              </span>
-            ))}
-          </div>
+          <ContentTags className="world-msg-tags" tagClassName="world-msg-tag" tags={tags} />
         )}
       </div>
     </article>
@@ -429,18 +289,11 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const [transport, setTransport] = useState<TransportMode>(() => readStoredTransport());
   /** 仅用于「已降级时再次点击实时」强制重建 SSE */
   const [transportRetry, setTransportRetry] = useState(0);
-  const [isMobile, setIsMobile] = useState<boolean>(() => isMobileViewport());
-  const [position, setPosition] = useState<WindowPosition | null>(null);
-  const [size, setSize] = useState<WindowSize | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [resizing, setResizing] = useState(false);
   /** aria-live 播报门控：首屏/加载更早的历史消息不播报，仅新增消息播报 */
   const [liveAnnounce, setLiveAnnounce] = useState(false);
   /** 当前回复目标（输入区上方引用条 + 目标消息高亮） */
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
 
-  const dialogRef = useRef<HTMLElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<TextEditorHandle | null>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
@@ -458,83 +311,15 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const sseRef = useRef<SSEConnection | null>(null);
   const openRef = useRef(open);
   const userIdRef = useRef(userId);
-  const positionRef = useRef<WindowPosition | null>(null);
-  const sizeRef = useRef<WindowSize | null>(null);
-  const dragStateRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    left: number;
-    top: number;
-  } | null>(null);
-  const resizeStateRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    width: number;
-    height: number;
-    direction: ResizeDirection;
-  } | null>(null);
-  /** 当前 resize 的 window 级监听清理函数（避免指针移出窗口后丢失 pointerup） */
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
-  const historyPushedRef = useRef(false);
   /** 已定位过的 focusId：同一目标只滚动一次，避免新消息到达时把视口拉回 */
   const focusScrolledRef = useRef<number | null>(null);
   /** 恢复 aria-live 播报的延时器 */
   const liveAnnounceTimerRef = useRef<number | null>(null);
 
-  const onCloseRef = useRef(onClose);
-  const requestCloseRef = useRef<() => void>(() => {});
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
   useEffect(() => {
     openRef.current = open;
     userIdRef.current = userId;
   }, [open, userId]);
-
-  // 响应式断点：仅移动端启用遮罩 / 锁滚动 / 焦点圈定；桌面保持纯悬浮窗
-  useEffect(() => {
-    const mq = window.matchMedia(MOBILE_MEDIA_QUERY);
-    const onChange = () => setIsMobile(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    // 兼容部分内嵌 WebView / 设备模拟环境：窗口尺寸变化时也重新判定断点
-    window.addEventListener("resize", onChange);
-    return () => {
-      mq.removeEventListener("change", onChange);
-      window.removeEventListener("resize", onChange);
-    };
-  }, []);
-
-  /** 关闭入口：若为移动端压入的历史条目，先回退再关闭 */
-  const requestClose = useCallback(() => {
-    if (historyPushedRef.current) {
-      historyPushedRef.current = false;
-      try {
-        window.history.back();
-      } catch {
-        /* 忽略 */
-      }
-    }
-    onCloseRef.current();
-  }, []);
-
-  useEffect(() => {
-    requestCloseRef.current = requestClose;
-  }, [requestClose]);
-
-  const applyPosition = useCallback((next: WindowPosition) => {
-    positionRef.current = next;
-    setPosition(next);
-  }, []);
-
-  const applySize = useCallback((next: WindowSize) => {
-    sizeRef.current = next;
-    setSize(next);
-  }, []);
 
   /** 静音消息日志播报（历史消息整段替换 / prepend 前调用） */
   const muteLiveAnnounce = useCallback(() => {
@@ -805,89 +590,35 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
       .finally(() => setReady(true));
   }, [open, isClient, loadInitial]);
 
-  // ESC 关闭：桌面悬浮窗与移动端模态框都保留
-  useEffect(() => {
-    if (!open || !isClient) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const active = document.activeElement;
-      // 仅当「当前弹窗内存在可见且属于当前聚焦编辑器的候选弹层」时，ESC 优先交给 suggestion 自己处理；
-      // 其他编辑器（如页面评论）残留的弹层不得吞掉世界窗 ESC。
-      if (active instanceof Element) {
-        const focusedEditor = active.closest<HTMLElement>(".comment-editor-body, .rich-editor-body");
-        if (focusedEditor && dialog.contains(focusedEditor)) {
-          const owner = focusedEditor.dataset.suggestionOwner;
-          if (owner) {
-            const hasOwnPopup = Array.from(
-              document.querySelectorAll<HTMLElement>(".mention-popup, .tag-suggest-popup")
-            ).some(
-              (el) =>
-                el.dataset.suggestionOwner === owner &&
-                el.getClientRects().length > 0 &&
-                el.style.display !== "none" &&
-                el.style.visibility !== "hidden"
-            );
-            if (hasOwnPopup) return;
-          }
+  /** 世界窗 ESC 守卫（关闭与焦点/滚动锁定由 FloatingWindow 统一处理）：
+   *  - 当前聚焦编辑器的候选弹层（@提及 / #标签）可见时，ESC 优先交给它；
+   *  - 窗内已打开编辑器弹窗（链接 / 引用选择）时让位；
+   *  - 桌面非模态：焦点在窗外其他控件/弹窗上时不抢 ESC。 */
+  const windowEscapeGuard = useCallback((_event: KeyboardEvent, dialog: HTMLElement | null) => {
+    if (!dialog) return false;
+    const active = document.activeElement;
+    if (active instanceof Element) {
+      const focusedEditor = active.closest<HTMLElement>(".comment-editor-body, .rich-editor-body");
+      if (focusedEditor && dialog.contains(focusedEditor)) {
+        const owner = focusedEditor.dataset.suggestionOwner;
+        if (owner) {
+          const hasOwnPopup = Array.from(
+            document.querySelectorAll<HTMLElement>(".mention-popup, .tag-suggest-popup")
+          ).some(
+            (el) =>
+              el.dataset.suggestionOwner === owner &&
+              el.getClientRects().length > 0 &&
+              el.style.display !== "none" &&
+              el.style.visibility !== "hidden"
+          );
+          if (hasOwnPopup) return true;
         }
       }
-      if (dialog.querySelector(".donate-modal, .quote-picker-modal")) return;
-      // 桌面非模态：焦点在别的弹窗/控件上时不抢 ESC（避免吞掉其他 Modal 的关闭）
-      if (active && active !== document.body && !dialog.contains(active)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      requestCloseRef.current();
-    };
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => document.removeEventListener("keydown", onKeyDown, true);
-  }, [open, isClient]);
-
-  // 仅移动端：锁 body 滚动 + 自动聚焦 + Tab 焦点圈定（桌面不拦截底层页面）
-  useEffect(() => {
-    if (!open || !isClient || !isMobile) return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const previousActive = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 0);
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const focusable = Array.from(
-        dialog.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-      ).filter((el) => el.getClientRects().length > 0);
-      if (focusable.length === 0) {
-        event.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (event.shiftKey) {
-        if (active === first || !dialog.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !dialog.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.body.style.overflow = previousOverflow;
-      previousActive?.focus?.();
-    };
-  }, [open, isClient, isMobile]);
+    }
+    if (dialog.querySelector(".donate-modal, .quote-picker-modal")) return true;
+    if (active && active !== document.body && !dialog.contains(active)) return true;
+    return false;
+  }, []);
 
   // 关闭：停止 SSE / 轮询
   useEffect(() => {
@@ -895,13 +626,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     stopPolling();
     sseRef.current?.close();
     sseRef.current = null;
-    resizeCleanupRef.current?.();
-    resizeStateRef.current = null;
-    dragStateRef.current = null;
     // 避免在 effect 同步阶段 setState；SSE effect 的 cleanup 会同步把 live 置空
     queueMicrotask(() => {
-      setResizing(false);
-      setDragging(false);
       setReplyTarget(null);
       // 关闭时清空发送错误条，避免重开世界窗时残留旧错误
       setSendError("");
@@ -967,87 +693,6 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     toast,
   ]);
 
-  // 桌面窗口尺寸/位置：打开时读取 localStorage 并 clamp（移动端保持整屏 sheet，不写内联宽高）
-  useEffect(() => {
-    if (!open || !isClient || isMobile) return;
-    const storedSize = readStoredSize();
-    const nextSize = clampWindowSize(
-      storedSize?.width ?? DEFAULT_WINDOW_WIDTH,
-      storedSize?.height ?? DEFAULT_WINDOW_HEIGHT
-    );
-    const stored = readStoredPosition();
-    const fallbackLeft = window.innerWidth - nextSize.width - 88;
-    // 用微任务而不是 rAF：后台标签页/无焦点窗口会暂停 rAF，导致尺寸/位置记忆不生效；
-    // 微任务仍会在本次渲染前执行，且避免在 effect 同步阶段直接 setState。
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      applySize(nextSize);
-      applyPosition(
-        clampWindowPosition(stored?.left ?? fallbackLeft, stored?.top ?? DESKTOP_TOP, nextSize.width, nextSize.height)
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, isClient, isMobile, applyPosition, applySize]);
-
-  // 视口变化：重新 clamp 尺寸与位置（不写入 storage，避免污染用户设定）
-  useEffect(() => {
-    if (!open || !isClient || isMobile) return;
-    const onResize = () => {
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const currentSize = sizeRef.current;
-      const nextSize = clampWindowSize(
-        currentSize?.width ?? dialog.offsetWidth,
-        currentSize?.height ?? dialog.offsetHeight
-      );
-      if (!currentSize || nextSize.width !== currentSize.width || nextSize.height !== currentSize.height) {
-        applySize(nextSize);
-      }
-      const current = positionRef.current;
-      if (current) {
-        applyPosition(clampWindowPosition(current.left, current.top, nextSize.width, nextSize.height));
-      }
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, [open, isClient, isMobile, applyPosition, applySize]);
-
-  // 移动端 Android 返回键：先关闭世界频道（popstate）
-  useEffect(() => {
-    if (!open || !isClient || !isMobile) return;
-    historyPushedRef.current = true;
-    try {
-      const currentState = window.history.state as Record<string, unknown> | null;
-      window.history.pushState({ ...(currentState ?? {}), worldChannel: true }, "");
-    } catch {
-      historyPushedRef.current = false;
-    }
-    const onPopState = () => {
-      if (!historyPushedRef.current) return;
-      historyPushedRef.current = false;
-      onCloseRef.current();
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      window.removeEventListener("popstate", onPopState);
-      // 仅在“仍打开且已跨出移动端断点”时回退，清掉为返回键压入的历史条目；
-      // 正常关闭/组件卸载不在这里 back，避免打断路由导航。
-      if (historyPushedRef.current && openRef.current && !isMobileViewport()) {
-        historyPushedRef.current = false;
-        try {
-          window.history.back();
-        } catch {
-          /* 忽略 */
-        }
-      } else {
-        historyPushedRef.current = false;
-      }
-    };
-  }, [open, isClient, isMobile]);
-
   // 回到前台时补拉一次，避免后台期间 SSE/轮询被浏览器节流造成缺口
   useEffect(() => {
     if (!open) return;
@@ -1108,61 +753,6 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     if (el.scrollTop <= 48 && hasMoreRef.current) void loadOlder();
   }, [loadOlder]);
 
-  const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || isMobile) return;
-    const target = event.target as HTMLElement;
-    if (target.closest("button, a, input, textarea, select")) return;
-    const dialog = dialogRef.current;
-    const current = positionRef.current;
-    if (!dialog || !current) return;
-    dragStateRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      left: current.left,
-      top: current.top,
-    };
-    setDragging(true);
-    try {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    } catch {
-      /* 指针已释放等场景，忽略 */
-    }
-    event.preventDefault();
-  };
-
-  const handleDragMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragStateRef.current;
-    const dialog = dialogRef.current;
-    if (!drag || drag.pointerId !== event.pointerId || !dialog) return;
-    // 丢失 pointerup（系统弹窗/窗口失焦）时兜底结束拖拽，避免窗口粘在鼠标上
-    if (event.buttons === 0) {
-      handleDragEnd(event);
-      return;
-    }
-    applyPosition(
-      clampWindowPosition(
-        drag.left + event.clientX - drag.startX,
-        drag.top + event.clientY - drag.startY,
-        sizeRef.current?.width ?? dialog.offsetWidth,
-        sizeRef.current?.height ?? dialog.offsetHeight
-      )
-    );
-  };
-
-  const handleDragEnd = (event: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragStateRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    dragStateRef.current = null;
-    setDragging(false);
-    try {
-      event.currentTarget.releasePointerCapture?.(event.pointerId);
-    } catch {
-      /* 忽略 */
-    }
-    if (positionRef.current) saveStoredPosition(positionRef.current);
-  };
-
   /** 手动切换传输模式：persist + 立即反馈 + 补拉缺口（实际连接由 effect 管理） */
   const handleTransportSelect = useCallback(
     (mode: TransportMode) => {
@@ -1184,83 +774,8 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
     [live, refreshAfter, transport]
   );
 
-  const handleResizeStart = (event: ReactPointerEvent<HTMLSpanElement>, direction: ResizeDirection) => {
-    if (isMobile || event.button !== 0) return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    if (!positionRef.current) applyPosition({ left: rect.left, top: rect.top });
-    resizeStateRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      width: sizeRef.current?.width ?? rect.width,
-      height: sizeRef.current?.height ?? rect.height,
-      direction,
-    };
-    setResizing(true);
-
-    const cleanup = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onEnd);
-      window.removeEventListener("pointercancel", onEnd);
-      if (resizeCleanupRef.current === cleanup) resizeCleanupRef.current = null;
-    };
-
-    const onMove = (moveEvent: PointerEvent) => {
-      const resize = resizeStateRef.current;
-      if (!resize || moveEvent.pointerId !== resize.pointerId) return;
-      if (moveEvent.buttons === 0) {
-        onEnd(moveEvent);
-        return;
-      }
-      const position = positionRef.current ?? { left: EDGE_GAP, top: DESKTOP_TOP };
-      const deltaX = moveEvent.clientX - resize.startX;
-      const deltaY = moveEvent.clientY - resize.startY;
-      const rawWidth = resize.direction === "s" ? resize.width : resize.width + deltaX;
-      const rawHeight = resize.direction === "e" ? resize.height : resize.height + deltaY;
-      applySize(clampResizeSize(rawWidth, rawHeight, position.left, position.top));
-      moveEvent.preventDefault();
-    };
-
-    const onEnd = (endEvent: PointerEvent) => {
-      const resize = resizeStateRef.current;
-      if (resize && endEvent.pointerId !== resize.pointerId) return;
-      resizeStateRef.current = null;
-      setResizing(false);
-      cleanup();
-      const finalSize = sizeRef.current;
-      if (finalSize) saveStoredSize(finalSize);
-      const position = positionRef.current;
-      if (finalSize && position) {
-        const nextPosition = clampWindowPosition(position.left, position.top, finalSize.width, finalSize.height);
-        if (nextPosition.left !== position.left || nextPosition.top !== position.top) {
-          applyPosition(nextPosition);
-          saveStoredPosition(nextPosition);
-        }
-      }
-    };
-
-    // 先清理上一次可能残留的监听，再挂 window 级监听（指针移出窗口也能继续 resize）
-    resizeCleanupRef.current?.();
-    resizeCleanupRef.current = cleanup;
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onEnd);
-    window.addEventListener("pointercancel", onEnd);
-
-    try {
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    } catch {
-      /* 指针已释放等场景，忽略 */
-    }
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
   useEffect(
     () => () => {
-      resizeCleanupRef.current?.();
-      resizeCleanupRef.current = null;
       if (liveAnnounceTimerRef.current !== null) {
         window.clearTimeout(liveAnnounceTimerRef.current);
         liveAnnounceTimerRef.current = null;
@@ -1283,38 +798,19 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
         ? "SSE 连接失败，已自动降级为轮询（每 5 秒拉取一次）"
         : "正在连接实时推送";
 
-  // 桌面：内联尺寸/位置；移动端完全交给 CSS（底部整屏 sheet，不应用内联宽高）
-  const windowStyle: CSSProperties | undefined = isMobile
-    ? undefined
-    : {
-        ...(position ? { left: `${position.left}px`, top: `${position.top}px` } : {}),
-        ...(size ? { width: `${size.width}px`, height: `${size.height}px` } : {}),
-      };
-
-  return createPortal(
+  return (
     <>
-      {isMobile && <div className="world-channel-overlay" aria-hidden="true" />}
-      <section
-        ref={dialogRef}
-        className={`world-window${dragging ? " dragging" : ""}${resizing ? " resizing" : ""}`}
-        style={windowStyle}
-        role="dialog"
-        aria-modal={isMobile ? true : undefined}
-        aria-labelledby="world-channel-title"
-        tabIndex={-1}
-      >
-        <div
-          className="world-window-header"
-          onPointerDown={handleDragStart}
-          onPointerMove={handleDragMove}
-          onPointerUp={handleDragEnd}
-          onPointerCancel={handleDragEnd}
-        >
-          <div className="world-window-title-wrap">
-            <span className="world-window-title" id="world-channel-title">
-              <i className="fa fa-globe" aria-hidden="true"></i>
-              世界频道
-            </span>
+      <FloatingWindow
+        open={open}
+        onClose={onClose}
+        title={
+          <>
+            <i className="fa fa-globe" aria-hidden="true"></i>
+            世界频道
+          </>
+        }
+        headerExtra={
+          <>
             <span className={`world-live ${liveStateClass}`} title={liveStateTitle}>
               <i className="fa fa-circle" aria-hidden="true"></i>
               {liveStateLabel}
@@ -1339,19 +835,15 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
                 轮询
               </button>
             </div>
-          </div>
-          <button
-            ref={closeButtonRef}
-            type="button"
-            className="world-window-close"
-            aria-label="关闭世界频道"
-            title="关闭（ESC）"
-            onClick={requestClose}
-          >
-            <i className="fa fa-times" aria-hidden="true"></i>
-          </button>
-        </div>
-
+          </>
+        }
+        storageKeyPrefix="ouo:world-channel"
+        titleId="world-channel-title"
+        closeAriaLabel="关闭世界频道"
+        closeTitle="关闭（ESC）"
+        escapeGuard={windowEscapeGuard}
+        classes={WORLD_WINDOW_CLASSES}
+      >
         <div className="world-message-wrap">
           <div
             className="world-messages"
@@ -1490,29 +982,9 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
           />
         </div>
 
-        {!isMobile && (
-          <>
-            <span
-              className="world-resize-handle world-resize-e"
-              aria-hidden="true"
-              onPointerDown={(event) => handleResizeStart(event, "e")}
-            />
-            <span
-              className="world-resize-handle world-resize-s"
-              aria-hidden="true"
-              onPointerDown={(event) => handleResizeStart(event, "s")}
-            />
-            <span
-              className="world-resize-handle world-resize-se"
-              aria-hidden="true"
-              onPointerDown={(event) => handleResizeStart(event, "se")}
-            />
-          </>
-        )}
-      </section>
+      </FloatingWindow>
       {complianceModal}
-    </>,
-    document.body
+    </>
   );
 }
 

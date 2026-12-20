@@ -60,34 +60,19 @@ html.kb-nav .search-page-input:focus-visible {
     margin-bottom: 16px;
 }
 
-.search-tab {
-    padding: 8px 24px;
-    background: var(--color-bg-icon);
-    border: none;
-    border-radius: 20px;
-    color: var(--color-text-secondary);
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    font-family: inherit;
-    white-space: nowrap;
+.search-tabs .yj-flat-tab {
+    padding: 8px 18px;
 }
 
-.search-tab:hover {
-    background: var(--color-bg-icon-hover);
-}
-
-.search-tab.active {
-    background: var(--color-primary);
-    color: #fff;
+@media (max-width: 480px) {
+    .search-tabs .yj-flat-tab {
+        padding: 8px 12px;
+    }
 }
 
 @media (max-width: 480px) {
     .search-tabs {
         gap: 6px;
-    }
-    .search-tab {
-        padding: 8px 14px;
     }
 }
 

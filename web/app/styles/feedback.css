@@ -115,33 +115,9 @@
     margin-bottom: 0;
 }
 
-.feedback-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 16px;
-    border: none;
-    border-radius: 18px;
-    background: var(--color-bg-icon);
-    color: var(--color-text-secondary);
+.feedback-chips .yj-flat-tab {
+    padding: 7px 14px;
     font-size: 13px;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.feedback-chip:hover {
-    background: var(--color-bg-icon-hover);
-}
-
-.feedback-chip.active {
-    background: var(--color-primary);
-    color: #fff;
-}
-
-.feedback-chip-count {
-    font-size: 12px;
-    opacity: 0.75;
 }
 
 /* 3 列瀑布流卡片（CSS columns） */
@@ -559,7 +535,7 @@ html.kb-nav .feedback-form-input:focus-visible {
     .feedback-chips::-webkit-scrollbar {
         display: none;
     }
-    .feedback-chip {
+    .feedback-chips .yj-flat-tab {
         flex: 0 0 auto;
     }
     .feedback-toolbar .forum-create-btn {

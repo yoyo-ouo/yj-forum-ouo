@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useRef } from "react";
-import Modal from "./Modal";
+import { useRef } from "react";
+import FormDialog from "./FormDialog";
 
 /** 申请理由上限（与后端 rune 计数口径一致：按码点而非 UTF-16 code unit） */
 export const GUILD_APPLY_REASON_MAX = 500;
@@ -38,7 +38,6 @@ export default function GuildJoinApplyModal({
   onClose: () => void;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const titleId = useId();
 
   const count = guildApplyReasonLength(reason);
   const nearLimit = count >= GUILD_APPLY_REASON_MAX - 50;
@@ -50,18 +49,20 @@ export default function GuildJoinApplyModal({
   };
 
   return (
-    <Modal
+    <FormDialog
       open={open}
       onClose={close}
+      title={`申请加入「${guildName}」`}
+      icon="fa-paper-plane"
       cardStyle={{ maxWidth: 460 }}
-      lockScroll
       closeable={!busy}
-      labelledBy={titleId}
       initialFocusRef={textareaRef}
+      actionsClassName="guild-apply-actions"
+      actions={[
+        { label: "取消", variant: "cancel", disabled: !!busy, onClick: close },
+        { label: "提交申请", busy: !!busy, busyLabel: "提交中...", onClick: submit },
+      ]}
     >
-      <h3 id={titleId} className="donate-title">
-        <i className="fa fa-paper-plane" aria-hidden="true"></i> 申请加入「{guildName}」
-      </h3>
       <p className="guild-apply-note">理由会展示给馆长，建议简单说明你想加入的原因（可选）。</p>
       <p className="guild-apply-note">同一时间只能申请一个会馆，提交后需等待审核或撤回。</p>
 
@@ -95,15 +96,6 @@ export default function GuildJoinApplyModal({
           {nearLimit ? " · 接近上限" : ""}
         </span>
       </div>
-
-      <div className="report-actions guild-apply-actions">
-        <button type="button" className="report-cancel" disabled={busy} onClick={close}>
-          取消
-        </button>
-        <button type="button" className="report-submit" disabled={busy} onClick={submit}>
-          {busy ? "提交中..." : "提交申请"}
-        </button>
-      </div>
-    </Modal>
+    </FormDialog>
   );
 }

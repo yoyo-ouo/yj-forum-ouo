@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Modal from "./ui/Modal";
 import { AuthInput } from "./ui/AuthInput";
+import FlatTabs from "./ui/FlatTabs";
 import { useToast } from "./Toast";
 import { userApi, ApiException } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -180,32 +181,39 @@ export default function EmailChangeModal({ onClose }: { onClose: () => void }) {
     >
       <h3 className="email-change-title" id="email-change-title">更换邮箱</h3>
 
-      <div className="email-change-tabs">
-        <button
-          type="button"
-          className={`email-change-tab ${tab === "old" ? "active" : ""}`}
-          aria-pressed={tab === "old"}
-          aria-controls={tab === "old" ? "email-change-panel-old" : undefined}
-          onClick={() => switchTab("old")}
-        >
-          <span className={`email-change-step ${oldDone ? "done" : ""}`} aria-hidden="true">
-            {oldDone ? <i className="fa fa-check" aria-hidden="true"></i> : "1"}
-          </span>
-          验证当前邮箱
-          {oldDone && <span className="sr-only">（已完成）</span>}
-        </button>
-        <button
-          type="button"
-          className={`email-change-tab ${tab === "new" ? "active" : ""} ${oldDone ? "" : "locked"}`}
-          aria-disabled={!oldDone}
-          aria-pressed={tab === "new"}
-          aria-controls={tab === "new" ? "email-change-panel-new" : undefined}
-          onClick={() => switchTab("new")}
-        >
-          <span className="email-change-step" aria-hidden="true">2</span>
-          绑定新邮箱
-        </button>
-      </div>
+      <FlatTabs
+        className="email-change-tabs"
+        ariaLabel="更换邮箱步骤"
+        stretch
+        value={tab}
+        onChange={switchTab}
+        items={[
+          {
+            key: "old",
+            label: (
+              <>
+                <span className={`email-change-step ${oldDone ? "done" : ""}`} aria-hidden="true">
+                  {oldDone ? <i className="fa fa-check" aria-hidden="true"></i> : "1"}
+                </span>
+                验证当前邮箱
+                {oldDone && <span className="sr-only">（已完成）</span>}
+              </>
+            ),
+            controls: "email-change-panel-old",
+          },
+          {
+            key: "new",
+            label: (
+              <>
+                <span className="email-change-step" aria-hidden="true">2</span>
+                绑定新邮箱
+              </>
+            ),
+            ariaDisabled: !oldDone,
+            controls: "email-change-panel-new",
+          },
+        ]}
+      />
 
       {/* 当前步骤读屏播报（视觉隐藏） */}
       <div className="sr-only" aria-live="polite">

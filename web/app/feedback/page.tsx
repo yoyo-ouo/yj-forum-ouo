@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { ListEmpty, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { apiErrorMessage, feedbackApi, FeedbackDetail, FeedbackListItem, FeedbackLog, FeedbackStat } from "@/lib/api";
 import { formatTime, timeAgo } from "@/lib/constants";
 
@@ -189,19 +190,17 @@ export default function FeedbackPage() {
 
       {/* 状态筛选 chips + 提交反馈入口（同一行，滚动吸顶） */}
       <div className="feedback-toolbar">
-        <div className="feedback-chips" role="group" aria-label="状态筛选">
-          {chips.map((c) => (
-            <button
-              key={c.key === null ? "all" : c.key}
-              type="button"
-              className={`feedback-chip ${statusFilter === c.key ? "active" : ""}`}
-              aria-pressed={statusFilter === c.key}
-              onClick={() => setStatusFilter(c.key)}
-            >
-              {c.label} <span className="feedback-chip-count">{c.count}</span>
-            </button>
-          ))}
-        </div>
+        <FlatTabs
+          className="feedback-chips"
+          ariaLabel="状态筛选"
+          value={statusFilter === null ? "all" : String(statusFilter)}
+          onChange={(next) => setStatusFilter(next === "all" ? null : Number(next))}
+          items={chips.map((c) => ({
+            key: c.key === null ? "all" : String(c.key),
+            label: c.label,
+            count: c.count,
+          }))}
+        />
         <Link className="forum-create-btn" href="/feedback/submit">
           <i className="fa fa-bug" aria-hidden="true"></i> 提交反馈
         </Link>

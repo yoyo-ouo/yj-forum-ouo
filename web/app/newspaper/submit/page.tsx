@@ -6,7 +6,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import TextEditor from "@/components/editor/TextEditor";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import { useToast } from "@/components/Toast";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { ApiException } from "@/lib/api";
+import { plainTextLength } from "@/lib/rich-text";
+import { prepareAltchaPayload } from "@/lib/altcha-submit";
 import { DEFAULT_NEWSPAPER_CATEGORIES, newspaperApi } from "@/lib/api/newspaper";
 import { refreshSiteConfig, type SiteConfig } from "@/lib/site-config";
 import { useStore } from "@/lib/store";
@@ -72,13 +75,7 @@ function clearDraft(userId: string) {
 }
 
 function plainLength(html: string): number {
-  return html
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .trim().length;
+  return plainTextLength(html, true);
 }
 
 export default function NewspaperSubmitPage() {
@@ -259,14 +256,11 @@ export default function NewspaperSubmitPage() {
     }
     setSubmitting(true);
     try {
-      let altcha: string | null = null;
-      if (altchaRef.current?.isEnabled()) {
-        altcha = await altchaRef.current.ensurePayload();
-        if (!altcha) {
-          toast("请先完成人机验证", "error");
-          setSubmitting(false);
-          return;
-        }
+      const altcha = await prepareAltchaPayload(altchaRef.current);
+      if (altcha === null) {
+        toast("请先完成人机验证", "error");
+        setSubmitting(false);
+        return;
       }
       if (editingId) {
         await newspaperApi.update(editingId, { title: cleanTitle, category, content_html: content });
@@ -277,7 +271,7 @@ export default function NewspaperSubmitPage() {
           category,
           content_html: content,
           client_token: clientToken || genToken(),
-          altcha: altcha ?? undefined,
+          altcha,
         });
         clearDraft(userId);
         toast("已提交审核，结果将发送到邮箱", "success");
@@ -350,25 +344,26 @@ export default function NewspaperSubmitPage() {
               栏目
               {categoriesLoaded ? "" : <span className="hint" role="status">加载中…</span>}
             </label>
-            <div className="np-cats" role="group" aria-labelledby="np-category-label">
-              {categoryOptions.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className={`np-cat ${category === c.name ? "on" : ""}`}
-                  aria-pressed={category === c.name}
-                  onClick={() => {
-                    draftCategoryRef.current = c.name;
-                    setCategory(c.name);
-                  }}
-                  disabled={!!error || c.disabled}
-                  title={c.disabled ? "该栏目已停用：可保留原栏目，或改选其他栏目" : undefined}
-                >
-                  {c.name}
-                  {c.disabled && <span className="np-cat-off">已停用</span>}
-                </button>
-              ))}
-            </div>
+            <FlatTabs
+              className="np-cats"
+              labelledBy="np-category-label"
+              value={category}
+              onChange={(next) => {
+                draftCategoryRef.current = next;
+                setCategory(next);
+              }}
+              items={categoryOptions.map((c) => ({
+                key: c.name,
+                label: (
+                  <>
+                    {c.name}
+                    {c.disabled && <span className="np-cat-off">已停用</span>}
+                  </>
+                ),
+                disabled: !!error || c.disabled,
+                title: c.disabled ? "该栏目已停用：可保留原栏目，或改选其他栏目" : undefined,
+              }))}
+            />
           </div>
 
           <div className="np-field">

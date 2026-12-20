@@ -15,6 +15,7 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ApiException, type User } from "@/lib/api";
 import { messagesApi, type ChatMessage } from "@/lib/api/messages";
 import { timeAgo } from "@/lib/constants";
+import { hasRichMedia, plainTextOf } from "@/lib/rich-text";
 import { useStore } from "@/lib/store";
 import { useComplianceConfirm } from "@/lib/use-compliance-confirm";
 import { mergeChatMessages } from "./types";
@@ -25,8 +26,7 @@ const CHAT_PAGE_SIZE = 30;
 const SEND_INTERVAL_MS = 2000;
 
 function hasRichContent(html: string): boolean {
-  const text = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
-  return !!text || /<img\b/i.test(html) || /data-embed=/i.test(html);
+  return !!plainTextOf(html.replace(/&nbsp;/gi, " ")) || hasRichMedia(html);
 }
 
 function ChatSkeleton() {

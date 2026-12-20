@@ -5,8 +5,10 @@
 // 帖子 Tab 未输入时：登录用户展示「关注的人」「我的收藏」默认组（GET /posts/picker-defaults）。
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import FlatTabs from "@/components/ui/FlatTabs";
+import { InlineEmpty, InlineLoading } from "@/components/ui/ListState";
 import Modal from "@/components/ui/Modal";
-import { UserAvatar } from "@/components/ui/UserAvatar";
+import UserRow from "@/components/ui/UserRow";
 import {
   apiErrorMessage,
   ArticleSearchItem,
@@ -204,19 +206,17 @@ export default function QuotePickerModal({
           &times;
         </button>
       </div>
-      <div className="follow-list-tabs" role="group" aria-label="引用类型">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            className={`follow-tab ${tab === t.key ? "active" : ""}`}
-            aria-pressed={tab === t.key}
-            onClick={() => setTab(t.key)}
-            type="button"
-          >
-            {t.key === "character" ? "引用 OC" : `引用${t.label}`}
-          </button>
-        ))}
-      </div>
+      <FlatTabs
+        className="follow-list-tabs"
+        ariaLabel="引用类型"
+        stretch
+        value={tab}
+        onChange={setTab}
+        items={TABS.map((t) => ({
+          key: t.key,
+          label: t.key === "character" ? "引用 OC" : `引用${t.label}`,
+        }))}
+      />
       <div className="quote-picker-search">
         <i className="fa fa-search" aria-hidden="true"></i>
         <input
@@ -240,9 +240,7 @@ export default function QuotePickerModal({
       </div>
       <div className="follow-list-content">
         {busy ? (
-          <p className="loading-text" style={{ textAlign: "center" }} role="status">
-            搜索中...
-          </p>
+          <InlineLoading text="搜索中..." style={{ textAlign: "center" }} />
         ) : hasDefaults && defaults ? (
           <>
             {defaults.following_posts.length > 0 && (
@@ -259,26 +257,25 @@ export default function QuotePickerModal({
             )}
           </>
         ) : list === 0 ? (
-          <p className="loading-text" style={{ textAlign: "center" }}>{emptyText}</p>
+          <InlineEmpty text={emptyText} style={{ textAlign: "center" }} />
         ) : (
           <>
             {tab === "user" &&
               users.map((u) => (
-                <div className="follow-user-item" key={u.id}>
-                  <span className="follow-user-avatar">
-                    <UserAvatar src={u.avatar} alt={u.name} userId={u.id} />
-                  </span>
-                  <div className="follow-user-info">
-                    <div className="follow-user-name-row">
-                      <span className="follow-user-name">{u.name}</span>
-                      <span className="quote-picker-id">{u.id}</span>
-                    </div>
-                    <p className="follow-user-intro">{u.intro || "这个人很懒，什么都没留下～"}</p>
-                  </div>
-                  <button className="quote-picker-insert" onClick={() => onPick("user", u.id)} type="button">
-                    插入
-                  </button>
-                </div>
+                <UserRow
+                  key={u.id}
+                  userId={u.id}
+                  name={u.name}
+                  avatar={u.avatar}
+                  avatarAlt={u.name}
+                  intro={u.intro || "这个人很懒，什么都没留下～"}
+                  nameExtra={<span className="quote-picker-id">{u.id}</span>}
+                  action={
+                    <button className="quote-picker-insert" onClick={() => onPick("user", u.id)} type="button">
+                      插入
+                    </button>
+                  }
+                />
               ))}
             {tab === "post" && posts.map(renderPostRow)}
             {tab === "article" &&
@@ -306,31 +303,35 @@ export default function QuotePickerModal({
               characters.map((c) => {
                 const avatar = c.avatar || characterMediaUrl(c.avatar_media_id);
                 return (
-                  <div className="follow-user-item" key={c.id}>
-                    <span className="follow-user-avatar quote-picker-char-avatar">
-                      {avatar ? (
+                  <UserRow
+                    key={c.id}
+                    name={c.name || "未命名角色"}
+                    avatarNode={
+                      avatar ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={avatar} alt="" />
                       ) : (
                         (c.name || "?").slice(0, 1)
-                      )}
-                    </span>
-                    <div className="follow-user-info">
-                      <div className="follow-user-name-row">
-                        <span className="follow-user-name">{c.name || "未命名角色"}</span>
+                      )
+                    }
+                    avatarWrapClassName="follow-user-avatar quote-picker-char-avatar"
+                    nameExtra={
+                      <>
                         {c.title ? <span className="quote-picker-char-title">{c.title}</span> : null}
                         <span className="quote-picker-id">{c.owner_name}</span>
-                      </div>
-                      <p className="follow-user-intro">
-                        {(c.abilities || []).slice(0, 3).map((a) => a.category + (a.detail ? ` · ${a.detail}` : "")).join(" / ") ||
-                          c.alias ||
-                          "这个角色还没有写简介～"}
-                      </p>
-                    </div>
-                    <button className="quote-picker-insert" onClick={() => onPick("character", c.id)} type="button">
-                      插入
-                    </button>
-                  </div>
+                      </>
+                    }
+                    intro={
+                      (c.abilities || []).slice(0, 3).map((a) => a.category + (a.detail ? ` · ${a.detail}` : "")).join(" / ") ||
+                      c.alias ||
+                      "这个角色还没有写简介～"
+                    }
+                    action={
+                      <button className="quote-picker-insert" onClick={() => onPick("character", c.id)} type="button">
+                        插入
+                      </button>
+                    }
+                  />
                 );
               })}
             {hasMore && (

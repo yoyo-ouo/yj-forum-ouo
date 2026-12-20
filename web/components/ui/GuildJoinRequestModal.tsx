@@ -1,9 +1,8 @@
 "use client";
 
-import { useId } from "react";
 import { formatTime } from "@/lib/constants";
 import type { GuildJoinRequestInfo } from "@/lib/api";
-import Modal from "./Modal";
+import FormDialog, { type FormDialogAction } from "./FormDialog";
 
 const STATUS_META: Record<number, { label: string; className: string }> = {
   0: { label: "待审核", className: "is-pending" },
@@ -30,18 +29,30 @@ export default function GuildJoinRequestModal({
   onCancel?: () => void;
   onReapply?: () => void;
 }) {
-  const titleId = useId();
   if (!request) return null;
   const meta = STATUS_META[request.status] || { label: "处理中", className: "is-pending" };
   const isPending = request.status === 0;
   const canReapply = request.status === 2 || request.status === 3;
   const showApplyReason = !!request.reason && !(request.status === 2 && request.handled_note);
+  const actions: FormDialogAction[] = [
+    { label: "关闭", variant: "cancel", disabled: !!busy, onClick: onClose },
+    ...(isPending && onCancel
+      ? [{ label: "撤回申请", busy: !!busy, busyLabel: "处理中...", onClick: onCancel }]
+      : []),
+    ...(canReapply && onReapply
+      ? [{ label: "再次申请", busy: !!busy, busyLabel: "提交中...", onClick: onReapply }]
+      : []),
+  ];
 
   return (
-    <Modal open={open} onClose={onClose} cardStyle={{ maxWidth: 420 }} lockScroll labelledBy={titleId}>
-      <h3 id={titleId} className="donate-title">
-        <i className="fa fa-hourglass-half" aria-hidden="true"></i> 入馆申请进度
-      </h3>
+    <FormDialog
+      open={open}
+      onClose={onClose}
+      title="入馆申请进度"
+      icon="fa-hourglass-half"
+      cardStyle={{ maxWidth: 420 }}
+      actions={actions}
+    >
       <div className={`guild-request-status ${meta.className}`}>
         <i className="fa fa-circle" aria-hidden="true"></i> {meta.label}
       </div>
@@ -76,21 +87,6 @@ export default function GuildJoinRequestModal({
           <i className="fa fa-info-circle" aria-hidden="true"></i> 审批结果会通过消息中心通知你，可以随时回来查看进度。
         </p>
       )}
-      <div className="report-actions">
-        <button type="button" className="report-cancel" disabled={busy} onClick={onClose}>
-          关闭
-        </button>
-        {isPending && onCancel && (
-          <button type="button" className="report-submit" disabled={busy} onClick={onCancel}>
-            {busy ? "处理中..." : "撤回申请"}
-          </button>
-        )}
-        {canReapply && onReapply && (
-          <button type="button" className="report-submit" disabled={busy} onClick={onReapply}>
-            {busy ? "提交中..." : "再次申请"}
-          </button>
-        )}
-      </div>
-    </Modal>
+    </FormDialog>
   );
 }

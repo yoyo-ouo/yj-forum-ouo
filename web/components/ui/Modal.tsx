@@ -34,6 +34,7 @@ export default function Modal({
   cardStyle,
   closeable = true,
   lockScroll = true,
+  closeOnOverlay = true,
   labelledBy,
   describedBy,
   initialFocusRef,
@@ -47,6 +48,8 @@ export default function Modal({
   closeClassName?: string;
   cardStyle?: React.CSSProperties;
   closeable?: boolean;
+  /** 点击遮罩是否关闭（默认 true；如批量确认弹窗仅允许 ×/ESC 关闭） */
+  closeOnOverlay?: boolean;
   lockScroll?: boolean;
   /** 对话框标题元素 id（aria-labelledby） */
   labelledBy?: string;
@@ -88,7 +91,7 @@ export default function Modal({
   if (!open) return null;
   return (
     <div className={className} style={{ display: "flex" }}>
-      <div className={overlayClassName} onClick={onClose}></div>
+      <div className={overlayClassName} onClick={closeOnOverlay ? onClose : undefined}></div>
       <div
         ref={cardRef}
         className={cardClassName}

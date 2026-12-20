@@ -26,37 +26,9 @@
     border-bottom: 1px solid var(--color-border-primary);
 }
 
-.auth-tab {
-    flex: 1;
+.auth-tabs .yj-flat-tab {
     padding: 18px;
-    background: none;
-    border: none;
     font-size: 16px;
-    font-weight: 600;
-    color: var(--color-text-tertiary);
-    cursor: pointer;
-    transition: all 0.3s ease;
-    position: relative;
-}
-
-.auth-tab:hover {
-    color: var(--color-text-secondary);
-}
-
-.auth-tab.active {
-    color: var(--color-accent-text);
-}
-
-.auth-tab.active::after {
-    content: '';
-    position: absolute;
-    bottom: -1px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 40px;
-    height: 3px;
-    background: var(--color-primary);
-    border-radius: 2px;
 }
 
 .auth-form {
@@ -323,7 +295,7 @@ html.kb-nav .auth-input-group input:focus-visible {
         font-size: 14px;
     }
 
-    .auth-tab {
+    .auth-tabs .yj-flat-tab {
         padding: 14px;
         font-size: 15px;
     }

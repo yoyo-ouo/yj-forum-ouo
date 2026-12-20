@@ -19,6 +19,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "@/lib/useFocusTrap";
+import { lockBodyScroll, unlockBodyScroll } from "./Modal";
 import {
   DEFAULT_FLOATING_BOUNDS,
   MOBILE_MEDIA_QUERY,
@@ -39,6 +40,11 @@ type ResizeDirection = "e" | "s" | "se";
 
 const EMPTY_SUBSCRIBE = () => () => {};
 
+/** 悬浮窗栈：ESC 仅由最上层（或焦点所在窗）处理，避免叠加窗口被一次 ESC 双关 */
+const windowState = globalThis as unknown as {
+  __yjFloatingWindowStack?: symbol[];
+};
+
 function useIsClient(): boolean {
   return useSyncExternalStore(
     EMPTY_SUBSCRIBE,
@@ -58,6 +64,10 @@ export interface FloatingWindowClasses {
   body?: string;
   footer?: string;
   resizeHandle?: string;
+  /** 右/下/右下缩放手柄的方向类名（默认 fw-resize-*；世界频道保留 world-resize-* 既有样式） */
+  resizeE?: string;
+  resizeS?: string;
+  resizeSE?: string;
 }
 
 const DEFAULT_CLASSES: Required<FloatingWindowClasses> = {
@@ -70,6 +80,9 @@ const DEFAULT_CLASSES: Required<FloatingWindowClasses> = {
   body: "fw-body",
   footer: "fw-footer",
   resizeHandle: "fw-resize",
+  resizeE: "fw-resize-e",
+  resizeS: "fw-resize-s",
+  resizeSE: "fw-resize-se",
 };
 
 export interface FloatingWindowProps {
@@ -96,8 +109,12 @@ export interface FloatingWindowProps {
   mobileMediaQuery?: string;
   titleId?: string;
   closeAriaLabel?: string;
+  /** 关闭按钮 title（缺省为「${closeAriaLabel}（ESC）」） */
+  closeTitle?: string;
   /** ESC 时需要让位的选择器（如已打开的编辑器弹窗） */
   escapeGuardSelector?: string;
+  /** 自定义 ESC 守卫：返回 true 表示本次不关窗（如候选弹层/其他弹窗优先） */
+  escapeGuard?: (event: KeyboardEvent, dialog: HTMLElement | null) => boolean;
   /** 移动端是否锁页面滚动（默认 true） */
   lockScroll?: boolean;
 }
@@ -121,7 +138,9 @@ const FloatingWindow = memo(function FloatingWindow({
   mobileMediaQuery = MOBILE_MEDIA_QUERY,
   titleId,
   closeAriaLabel = "关闭",
+  closeTitle,
   escapeGuardSelector,
+  escapeGuard,
   lockScroll = true,
 }: FloatingWindowProps) {
   const isClient = useIsClient();
@@ -320,28 +339,42 @@ const FloatingWindow = memo(function FloatingWindow({
     };
   }, [open, isClient, isMobile]);
 
-  // ESC 关闭（让位给上层弹窗）
+  // ESC 关闭（让位给上层弹窗；叠加悬浮窗时只由最上层或焦点所在窗处理）
   useEffect(() => {
     if (!open || !isClient) return;
+    const stack = windowState.__yjFloatingWindowStack || (windowState.__yjFloatingWindowStack = []);
+    const id = Symbol("floating-window");
+    stack.push(id);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      const isTop = stack[stack.length - 1] === id;
+      const active = document.activeElement;
+      const focusedHere = !!dialogRef.current && !!active && dialogRef.current.contains(active);
+      const focusedInAnotherWindow =
+        !focusedHere && active instanceof Element && !!active.closest("[data-floating-window]");
+      if (focusedInAnotherWindow) return;
+      if (!isTop && !focusedHere) return;
       if (escapeGuardSelector && document.querySelector(escapeGuardSelector)) return;
+      if (escapeGuard?.(event, dialogRef.current)) return;
+      event.preventDefault();
       event.stopPropagation();
+      event.stopImmediatePropagation();
       requestClose();
     };
     window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, isClient, escapeGuardSelector, requestClose]);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true);
+      const index = stack.lastIndexOf(id);
+      if (index >= 0) stack.splice(index, 1);
+    };
+  }, [open, isClient, escapeGuardSelector, escapeGuard, requestClose]);
 
-  // 移动端：锁滚动 + 初始焦点
+  // 移动端：锁滚动（接入 Modal 的计数锁，避免叠加弹窗关闭时清掉滚动锁）
   useEffect(() => {
     if (!open || !isClient || !isMobile) return;
     if (lockScroll) {
-      const prev = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prev;
-      };
+      lockBodyScroll();
+      return () => unlockBodyScroll();
     }
   }, [open, isClient, isMobile, lockScroll]);
 
@@ -534,6 +567,7 @@ const FloatingWindow = memo(function FloatingWindow({
         ref={dialogRef}
         className={`${cls.root}${dragging ? " dragging" : ""}${resizing ? " resizing" : ""}${className ? ` ${className}` : ""}`}
         style={windowStyle}
+        data-floating-window=""
         role="dialog"
         aria-modal={isMobile ? true : undefined}
         aria-labelledby={titleId}
@@ -557,7 +591,7 @@ const FloatingWindow = memo(function FloatingWindow({
             type="button"
             className={cls.close}
             aria-label={closeAriaLabel}
-            title={`${closeAriaLabel}（ESC）`}
+            title={closeTitle ?? `${closeAriaLabel}（ESC）`}
             onClick={requestClose}
           >
             <i className="fa fa-times" aria-hidden="true"></i>
@@ -570,17 +604,17 @@ const FloatingWindow = memo(function FloatingWindow({
         {!isMobile && (
           <>
             <span
-              className={`${cls.resizeHandle} fw-resize-e`}
+              className={`${cls.resizeHandle} ${cls.resizeE}`}
               aria-hidden="true"
               onPointerDown={(event) => handleResizeStart(event, "e")}
             />
             <span
-              className={`${cls.resizeHandle} fw-resize-s`}
+              className={`${cls.resizeHandle} ${cls.resizeS}`}
               aria-hidden="true"
               onPointerDown={(event) => handleResizeStart(event, "s")}
             />
             <span
-              className={`${cls.resizeHandle} fw-resize-se`}
+              className={`${cls.resizeHandle} ${cls.resizeSE}`}
               aria-hidden="true"
               onPointerDown={(event) => handleResizeStart(event, "se")}
             />

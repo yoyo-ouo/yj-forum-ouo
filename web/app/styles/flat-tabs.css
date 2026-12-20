@@ -1,0 +1,97 @@
+/* ===== 扁平页签（FlatTabs）：内容筛选/类型切换统一为文字 + 直角下划线 ===== */
+/* 选中不铺背景块；调用方可通过 --yj-flat-tab-accent / --yj-flat-tab-accent-text 覆盖主题色 */
+
+.yj-flat-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.yj-flat-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.yj-flat-tabs--sm .yj-flat-tab {
+    padding: 6px 10px;
+    font-size: 12.5px;
+}
+
+.yj-flat-tabs--lg .yj-flat-tab {
+    padding: 14px 16px;
+    font-size: 15.5px;
+    font-weight: 600;
+}
+
+.yj-flat-tabs--stretch > .yj-flat-tab {
+    flex: 1 1 0;
+}
+
+.yj-flat-tab:hover:not(:disabled):not(.is-aria-disabled) {
+    color: var(--color-text-primary);
+}
+
+.yj-flat-tab.active {
+    color: var(--yj-flat-tab-accent-text, var(--color-accent-text));
+    font-weight: 600;
+}
+
+.yj-flat-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 0;
+    background: var(--yj-flat-tab-accent, var(--color-primary));
+}
+
+.yj-flat-tab:disabled,
+.yj-flat-tab.is-aria-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.yj-flat-tab-label {
+    display: inline-flex;
+    align-items: center;
+    /* 继承按钮自身的 gap，保持调用方在 .yj-flat-tab 上声明的图标↔文字间距 */
+    gap: inherit;
+    min-width: 0;
+}
+
+.yj-flat-tab-count {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--color-text-tertiary);
+    font-variant-numeric: tabular-nums;
+}
+
+.yj-flat-tab.active .yj-flat-tab-count {
+    color: inherit;
+    opacity: 0.8;
+}
+
+html.kb-nav .yj-flat-tab:focus-visible {
+    outline: 2px solid var(--color-border-focus);
+    outline-offset: 2px;
+}
+
+/* ChoiceGroup 仅提供逻辑容器；具体容器布局与按钮样式由调用方原有类名控制。 */

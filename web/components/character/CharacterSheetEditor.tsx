@@ -6,10 +6,12 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import FloatingWindow from "@/components/ui/FloatingWindow";
+import ChoiceGroup from "@/components/ui/ChoiceGroup";
 import TextEditor from "@/components/editor/TextEditor";
 import ImageEditModal from "./ImageEditModal";
 import { useToast } from "@/components/Toast";
-import { apiErrorMessage, guildApi, mediaApi, type GuildListItem } from "@/lib/api";
+import { apiErrorMessage, guildApi, type GuildListItem } from "@/lib/api";
+import { uploadImageFile, validateImageFile } from "@/lib/image-upload";
 import {
   CHARACTER_BUILD_PRESETS,
   CHARACTER_CATEGORIES,
@@ -28,8 +30,6 @@ import {
 type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
 
 const AUTOSAVE_DELAY = 3000;
-const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const MAX_IMAGE_BYTES = 10 << 20;
 
 const SECTIONS = [
   { key: "basic", label: "基本档案" },
@@ -291,12 +291,9 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
   /** 选图：仅做格式/体积预校验，然后弹出裁剪框 */
   const pickImage = (file: File | undefined, kind: "avatar" | "image") => {
     if (!file) return;
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      toast("仅支持 PNG/JPG/WebP/GIF", "error");
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast("图片大小不能超过 10MB", "error");
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      toast(validationError, "error");
       return;
     }
     setPendingImage({ file, kind });
@@ -306,7 +303,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
   const uploadImage = async (file: File, kind: "avatar" | "image") => {
     setUploading(kind);
     try {
-      const r = await mediaApi.upload(file, kind === "avatar" ? "character_avatar" : "character_image");
+      const r = await uploadImageFile(file, kind === "avatar" ? "character_avatar" : "character_image");
       if (kind === "avatar") {
         update({ avatar_media_id: r.id });
       } else {
@@ -480,19 +477,14 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
               {sectionTitle("attrs", "基础属性")}
               <div className="cs-field">
                 <span>性别<em>*</em></span>
-                <div className="cs-seg" role="group" aria-label="性别">
-                  {CHARACTER_GENDERS.map((g) => (
-                    <button
-                      key={g.value}
-                      type="button"
-                      className={form.gender === g.value ? "on" : ""}
-                      aria-pressed={form.gender === g.value}
-                      onClick={() => update({ gender: g.value })}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
+                <ChoiceGroup
+                  className="cs-seg"
+                  ariaLabel="性别"
+                  activeClassName="on"
+                  value={form.gender}
+                  onChange={(gender) => update({ gender })}
+                  options={CHARACTER_GENDERS.map((g) => ({ key: g.value, label: g.label }))}
+                />
               </div>
               <div className="cs-grid-2">
                 <label className="cs-field">
@@ -516,19 +508,14 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
                   />
                 </label>
               </div>
-              <div className="cs-chips" role="group" aria-label="体态预设">
-                {CHARACTER_BUILD_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    className={form.build === preset ? "on" : ""}
-                    aria-pressed={form.build === preset}
-                    onClick={() => update({ build: preset })}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
+              <ChoiceGroup
+                className="cs-chips"
+                ariaLabel="体态预设"
+                activeClassName="on"
+                value={form.build}
+                onChange={(build) => update({ build })}
+                options={CHARACTER_BUILD_PRESETS.map((preset) => ({ key: preset, label: preset }))}
+              />
               <div className="cs-grid-2">
                 <label className="cs-field">
                   <span>物种</span>
@@ -700,35 +687,27 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
               {sectionTitle("guild", "归属与语录")}
               <div className="cs-field">
                 <span>所属会馆</span>
-                <div className="cs-seg" role="group" aria-label="所属会馆方式">
-                  <button
-                    type="button"
-                    className={form.guild.mode === "none" ? "on" : ""}
-                    aria-pressed={form.guild.mode === "none"}
-                    onClick={() => update({ guild: { mode: "none", guild_id: 0, custom_name: "" } })}
-                  >
-                    不填写
-                  </button>
-                  <button
-                    type="button"
-                    className={form.guild.mode === "existing" ? "on" : ""}
-                    aria-pressed={form.guild.mode === "existing"}
-                    onClick={() => {
+                <ChoiceGroup
+                  className="cs-seg"
+                  ariaLabel="所属会馆方式"
+                  activeClassName="on"
+                  value={form.guild.mode}
+                  onChange={(mode) => {
+                    if (mode === "existing") {
                       void ensureGuilds();
-                      update({ guild: { ...form.guild, mode: "existing" } });
-                    }}
-                  >
-                    选择会馆
-                  </button>
-                  <button
-                    type="button"
-                    className={form.guild.mode === "custom" ? "on" : ""}
-                    aria-pressed={form.guild.mode === "custom"}
-                    onClick={() => update({ guild: { ...form.guild, mode: "custom" } })}
-                  >
-                    自填名称
-                  </button>
-                </div>
+                      update({ guild: { ...form.guild, mode } });
+                    } else if (mode === "none") {
+                      update({ guild: { mode: "none", guild_id: 0, custom_name: "" } });
+                    } else {
+                      update({ guild: { ...form.guild, mode } });
+                    }
+                  }}
+                  options={[
+                    { key: "none", label: "不填写" },
+                    { key: "existing", label: "选择会馆" },
+                    { key: "custom", label: "自填名称" },
+                  ]}
+                />
               </div>
               {form.guild.mode === "existing" ? (
                 <label className="cs-field">

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import PostCard from "@/components/PostCard";
 import { ListEmpty, ListError, ListLoading, LoadMoreButton } from "@/components/ui/ListState";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { apiErrorMessage, feedApi, guildApi, FeedItem, GuildCategory, GuildListItem } from "@/lib/api";
 import { POST_CATEGORIES } from "@/lib/constants";
 import { feedItemToPost } from "@/lib/feed";
@@ -191,59 +192,54 @@ export default function ForumPage() {
         <div className="forum-filters">
           <div className="forum-filter-row">
             <span className="forum-filter-label">空间</span>
-            <button
-              type="button"
-              className={`forum-tab ${space === "all" ? "active" : ""}`}
-              aria-pressed={space === "all"}
-              onClick={() => selectSpace("all")}
-            >
-              全部
-            </button>
-            <button
-              type="button"
-              className={`forum-tab ${space === "public" ? "active" : ""}`}
-              aria-pressed={space === "public"}
-              onClick={() => selectSpace("public")}
-            >
-              公共空间
-            </button>
-            <div className="forum-guild-select" ref={dropRef}>
-              <button
-                type="button"
-                ref={toggleRef}
-                className={`forum-tab forum-guild-toggle ${space === "guild" ? "active" : ""}`}
-                onClick={() => setDropOpen((o) => !o)}
-                aria-expanded={dropOpen}
-                aria-controls="forum-guild-menu"
-                aria-pressed={space === "guild"}
-              >
-                <i className="fa fa-home" aria-hidden="true"></i>
-                <span className="forum-guild-toggle-text">{space === "guild" && guildName ? guildName : "会馆"}</span>
-                <i className={`fa ${dropOpen ? "fa-caret-up" : "fa-caret-down"}`} aria-hidden="true"></i>
-              </button>
-              {dropOpen && (
-                <div className="forum-guild-dropdown" id="forum-guild-menu" role="group" aria-label="选择会馆" ref={menuRef}>
-                  <div className="forum-guild-dropdown-title">选择会馆</div>
-                  {guilds.length === 0 ? (
-                    <div className="forum-guild-dropdown-empty">{guildListError || "暂无会馆"}</div>
-                  ) : (
-                    guilds.map((g) => (
-                      <button
-                        type="button"
-                        key={g.id}
-                        className={`forum-guild-option ${guildId === g.id ? "active" : ""}`}
-                        aria-pressed={guildId === g.id}
-                        onClick={() => selectGuild(g)}
-                      >
-                        <span className="forum-guild-option-name">{g.name}</span>
-                        <span className="forum-guild-option-id">#{g.id}</span>
-                        <span className="forum-guild-option-count">{g.member_count} 人</span>
-                      </button>
-                    ))
+            <FlatTabs
+              ariaLabel="空间筛选"
+              value={space}
+              onChange={selectSpace}
+              items={[
+                { key: "all", label: "全部" },
+                { key: "public", label: "公共空间" },
+              ]}
+              trailing={
+                <div className="forum-guild-select" ref={dropRef}>
+                  <button
+                    type="button"
+                    ref={toggleRef}
+                    className={`yj-flat-tab forum-guild-toggle${space === "guild" ? " active" : ""}`}
+                    onClick={() => setDropOpen((o) => !o)}
+                    aria-expanded={dropOpen}
+                    aria-controls="forum-guild-menu"
+                    aria-pressed={space === "guild"}
+                  >
+                    <i className="fa fa-home" aria-hidden="true"></i>
+                    <span className="forum-guild-toggle-text">{space === "guild" && guildName ? guildName : "会馆"}</span>
+                    <i className={`fa ${dropOpen ? "fa-caret-up" : "fa-caret-down"}`} aria-hidden="true"></i>
+                  </button>
+                  {dropOpen && (
+                    <div className="forum-guild-dropdown" id="forum-guild-menu" role="group" aria-label="选择会馆" ref={menuRef}>
+                      <div className="forum-guild-dropdown-title">选择会馆</div>
+                      {guilds.length === 0 ? (
+                        <div className="forum-guild-dropdown-empty">{guildListError || "暂无会馆"}</div>
+                      ) : (
+                        guilds.map((g) => (
+                          <button
+                            type="button"
+                            key={g.id}
+                            className={`forum-guild-option ${guildId === g.id ? "active" : ""}`}
+                            aria-pressed={guildId === g.id}
+                            onClick={() => selectGuild(g)}
+                          >
+                            <span className="forum-guild-option-name">{g.name}</span>
+                            <span className="forum-guild-option-id">#{g.id}</span>
+                            <span className="forum-guild-option-count">{g.member_count} 人</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
+              }
+            />
           </div>
 
           {space === "guild" && guildCategoryError && chips.length <= 1 ? (
@@ -255,21 +251,19 @@ export default function ForumPage() {
           {space !== "all" && chips.length > 1 && (
             <div className="forum-filter-row forum-category-row">
               <span className="forum-filter-label">分类</span>
-              {chips.map((c) => (
-                <button
-                  type="button"
-                  key={c.key}
-                  className={`forum-tab ${category === c.key ? "active" : ""}`}
-                  data-category={c.key}
-                  aria-pressed={category === c.key}
-                  onClick={() => {
-                    if (category !== c.key) setLoading(true);
-                    setCategory(c.key);
-                  }}
-                >
-                  {c.label}
-                </button>
-              ))}
+              <FlatTabs
+                ariaLabel="分类筛选"
+                value={category}
+                onChange={(next) => {
+                  if (category !== next) setLoading(true);
+                  setCategory(next);
+                }}
+                items={chips.map((c) => ({
+                  key: c.key,
+                  label: c.label,
+                  data: { "data-category": c.key },
+                }))}
+              />
             </div>
           )}
         </div>

@@ -62,31 +62,15 @@
     border-bottom: 1px solid var(--color-border-divider);
 }
 
-.email-change-tab {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+.email-change-tabs .yj-flat-tab {
     margin-bottom: -1px;
     padding: 10px 0;
-    border: none;
-    border-bottom: 2px solid transparent;
-    background: none;
-    color: var(--color-text-secondary);
+    gap: 8px;
     font-size: 14px;
-    cursor: pointer;
-    transition: all 0.2s ease;
 }
 
-.email-change-tab.active {
-    border-bottom-color: var(--color-primary-border);
-    color: var(--color-accent-text);
-}
-
-.email-change-tab.locked {
+.email-change-tabs .yj-flat-tab.is-aria-disabled {
     color: var(--color-text-tertiary);
-    cursor: not-allowed;
 }
 
 .email-change-step {
@@ -102,7 +86,7 @@
     flex-shrink: 0;
 }
 
-.email-change-tab.active .email-change-step,
+.email-change-tabs .yj-flat-tab.active .email-change-step,
 .email-change-step.done {
     background: var(--color-primary);
     color: #fff;

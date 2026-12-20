@@ -54,28 +54,6 @@
     -webkit-overflow-scrolling: touch;
 }
 
-.forum-tab {
-    padding: 8px 18px;
-    background: var(--color-bg-icon);
-    border: none;
-    border-radius: 20px;
-    color: var(--color-text-secondary);
-    font-size: 14px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all 0.2s ease;
-    font-family: inherit;
-}
-
-.forum-tab:hover {
-    background: var(--color-bg-icon-hover);
-}
-
-.forum-tab.active {
-    background: var(--color-primary);
-    color: #fff;
-}
-
 .forum-post-list {
     display: flex;
     flex-direction: column;

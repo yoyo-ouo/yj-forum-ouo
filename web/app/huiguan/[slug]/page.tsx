@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import ArticleCard from "@/components/ArticleCard";
 import GlobalLoading from "@/components/GlobalLoading";
 import PostCard from "@/components/PostCard";
@@ -11,7 +11,8 @@ import GuildLogo from "@/components/ui/GuildLogo";
 import GuildJoinApplyModal from "@/components/ui/GuildJoinApplyModal";
 import GuildJoinRequestModal from "@/components/ui/GuildJoinRequestModal";
 import { ListEmpty, LoadMoreButton } from "@/components/ui/ListState";
-import Modal from "@/components/ui/Modal";
+import FormDialog from "@/components/ui/FormDialog";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ApiException, apiErrorMessage, guildApi, FeedItem, GuildDetail, GuildMyState } from "@/lib/api";
 import { contrastText, formatUserTime, guildForeground, isLightHex, themeColor, themeInk, themeTint, timeAgo } from "@/lib/constants";
@@ -526,29 +527,17 @@ export default function GuildDetailPage() {
 
       {/* 分类行：单行横向滚动 + 右侧固定「发帖」按钮 */}
       <div className="guild-feed-bar">
-        <div className="guild-feed-cats" role="group" aria-label="内容分类">
-          <button
-            type="button"
-            className={`guild-cat-chip ${category === "" ? "active" : ""}`}
-            aria-pressed={category === ""}
-            style={category === "" ? { background: theme, color: contrastText(theme) } : undefined}
-            onClick={() => setCategoryChip("")}
-          >
-            全部
-          </button>
-          {guild.categories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`guild-cat-chip ${category === c.name ? "active" : ""}`}
-              aria-pressed={category === c.name}
-              style={category === c.name ? { background: theme, color: contrastText(theme) } : undefined}
-              onClick={() => setCategoryChip(c.name)}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
+        <FlatTabs
+          className="guild-feed-cats"
+          ariaLabel="内容分类"
+          style={{ "--yj-flat-tab-accent": theme } as CSSProperties}
+          value={category}
+          onChange={setCategoryChip}
+          items={[
+            { key: "", label: "全部" },
+            ...guild.categories.map((c) => ({ key: c.name, label: c.name })),
+          ]}
+        />
         <button type="button" className="guild-feed-post-btn" style={{ background: theme, color: contrastText(theme) }} onClick={onCreatePost}>
           <i className="fa fa-pencil" aria-hidden="true"></i> 发帖
         </button>
@@ -614,30 +603,23 @@ export default function GuildDetailPage() {
 
       {/* 退出会馆二次确认（取消不动作） */}
       {confirmLeave && (
-        <Modal
-          open
+        <FormDialog
           onClose={() => {
             if (!busy) setConfirmLeave(false);
           }}
+          title="退出会馆"
+          icon="fa-sign-out"
           cardStyle={{ maxWidth: 360 }}
-          labelledBy="guild-leave-confirm-title"
+          actions={[
+            { label: "取消", variant: "cancel", disabled: !!busy, onClick: () => setConfirmLeave(false) },
+            { label: "确定退出", busy: !!busy, busyLabel: "处理中...", onClick: doLeave },
+          ]}
         >
-          <h3 id="guild-leave-confirm-title" className="donate-title">
-            <i className="fa fa-sign-out" aria-hidden="true"></i> 退出会馆
-          </h3>
           <p className="guild-confirm-text">确定要退出「{guild.name}」吗？退出后将失去会馆成员身份，可重新申请加入。</p>
           {leaveError ? (
             <p className="guild-pending-other-note" role="alert">{leaveError}</p>
           ) : null}
-          <div className="report-actions">
-            <button type="button" className="report-cancel" disabled={busy} onClick={() => setConfirmLeave(false)}>
-              取消
-            </button>
-            <button type="button" className="report-submit" disabled={busy} onClick={doLeave}>
-              {busy ? "处理中..." : "确定退出"}
-            </button>
-          </div>
-        </Modal>
+        </FormDialog>
       )}
     </div>
   );

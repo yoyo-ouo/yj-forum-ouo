@@ -5,9 +5,10 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Suspense } from "react";
 import { useEffect, useRef, useState } from "react";
 import PostCard from "@/components/PostCard";
-import { UserAvatar } from "@/components/ui/UserAvatar";
+import UserRow from "@/components/ui/UserRow";
 import { ListLoading, ListEmpty, ListError, LoadMoreButton } from "@/components/ui/ListState";
 import FeatureUnavailable from "@/components/ui/FeatureUnavailable";
+import FlatTabs from "@/components/ui/FlatTabs";
 import { guildApi, miscApi, apiErrorMessage, featureErrorMessage, ArticleSearchItem, Post, UserBrief } from "@/lib/api";
 import { timeAgo } from "@/lib/constants";
 import SearchSuggestPanel from "@/components/search/SearchSuggestPanel";
@@ -232,12 +233,19 @@ function SearchInner() {
             </p>
           </div>
 
-          <div className="search-tabs" id="search-tabs">
-            <button type="button" className={`search-tab ${tab === "all" ? "active" : ""}`} data-tab="all" aria-pressed={tab === "all"} onClick={() => setTab("all")}>全部</button>
-            <button type="button" className={`search-tab ${tab === "posts" ? "active" : ""}`} data-tab="posts" aria-pressed={tab === "posts"} onClick={() => setTab("posts")}>帖子</button>
-            <button type="button" className={`search-tab ${tab === "users" ? "active" : ""}`} data-tab="users" aria-pressed={tab === "users"} onClick={() => setTab("users")}>用户</button>
-            <button type="button" className={`search-tab ${tab === "articles" ? "active" : ""}`} data-tab="articles" aria-pressed={tab === "articles"} onClick={() => setTab("articles")}>文章</button>
-          </div>
+          <FlatTabs
+            id="search-tabs"
+            className="search-tabs"
+            ariaLabel="搜索类型"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { key: "all", label: "全部" },
+              { key: "posts", label: "帖子" },
+              { key: "users", label: "用户" },
+              { key: "articles", label: "文章" },
+            ]}
+          />
 
           {error && tab !== "articles" && (errorIsFeature ? (
             <FeatureUnavailable message={errorMsg} onRetry={() => doSearch(urlKw, 1, false)} />
@@ -266,21 +274,22 @@ function SearchInner() {
               users.map((u) => {
                 const intro = u.intro?.trim() ? u.intro.trim() : "暂无简介";
                 return (
-                  <Link className="search-user-item" href={`/users/${u.id}`} key={u.id} style={{ display: "flex" }}>
-                    <div className="search-user-avatar-wrapper">
-                      <UserAvatar
-                        src={u.avatar}
-                        alt={u.name}
-                        imgClassName="search-user-avatar"
-                        fallbackClassName="avatar-fallback search-user-avatar-fallback"
-                        userId={u.id}
-                      />
-                    </div>
-                    <div className="search-user-info">
-                      <div className="search-user-name" title={u.name}>{u.name}</div>
-                      <div className="search-user-intro" title={intro}>{intro}</div>
-                    </div>
-                  </Link>
+                  <UserRow
+                    key={u.id}
+                    rowHref={`/users/${u.id}`}
+                    userId={u.id}
+                    name={u.name}
+                    avatar={u.avatar}
+                    avatarAlt={u.name}
+                    avatarWrapClassName="search-user-avatar-wrapper"
+                    avatarClassName="search-user-avatar"
+                    avatarFallbackClassName="avatar-fallback search-user-avatar-fallback"
+                    infoClassName="search-user-info"
+                    nameClassName="search-user-name"
+                    introClassName="search-user-intro"
+                    intro={intro}
+                    introTitle={intro}
+                  />
                 );
               })
             )}

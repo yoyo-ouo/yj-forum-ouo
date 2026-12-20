@@ -4,10 +4,12 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AuthInput } from "@/components/ui/AuthInput";
+import FlatTabs from "@/components/ui/FlatTabs";
 import Modal from "@/components/ui/Modal";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import { useToast, ToastType } from "@/components/Toast";
 import { authApi, ApiException, apiErrorMessage, featureErrorMessage } from "@/lib/api";
+import { prepareAltchaPayload } from "@/lib/altcha-submit";
 import { useStore } from "@/lib/store";
 
 type Mode = "login" | "register" | "forgot";
@@ -55,18 +57,9 @@ function LoginInner() {
 
   const showMsg = (m: string, type: ToastType = "error") => toast(m, type);
 
-  // ALTCHA 未启用（或组件未渲染）返回 undefined，提交体不带 altcha；
-  // 启用但未完成验证返回 null 并提示；完成则返回 payload。
-  const prepareAltcha = async (): Promise<string | undefined | null> => {
-    const widget = altchaRef.current;
-    if (!widget || !widget.isEnabled()) return undefined;
-    const payload = await widget.ensurePayload();
-    if (!payload) {
-      showMsg("请先完成人机验证", "warning");
-      return null;
-    }
-    return payload;
-  };
+  // ALTCHA 未启用（或组件未渲染）返回 undefined；启用但未完成验证返回 null 并提示；完成则返回 payload。
+  const prepareAltcha = () =>
+    prepareAltchaPayload(altchaRef.current, () => showMsg("请先完成人机验证", "warning"));
 
   const errorText = (e: unknown, fallback: string) => {
     const featureText = featureErrorMessage(e);
@@ -220,10 +213,18 @@ function LoginInner() {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="auth-tabs">
-          <button type="button" className={`auth-tab ${activeMode === "login" ? "active" : ""}`} data-tab="login" aria-pressed={activeMode === "login"} onClick={() => switchMode("login")}>登录</button>
-          <button type="button" className={`auth-tab ${activeMode === "register" ? "active" : ""}`} data-tab="register" aria-pressed={activeMode === "register"} onClick={() => switchMode("register")}>注册</button>
-        </div>
+        <FlatTabs
+          className="auth-tabs"
+          size="lg"
+          stretch
+          ariaLabel="登录与注册"
+          value={activeMode}
+          onChange={switchMode}
+          items={[
+            { key: "login", label: "登录" },
+            { key: "register", label: "注册" },
+          ]}
+        />
 
         {activeMode === "login" && (
           <form
