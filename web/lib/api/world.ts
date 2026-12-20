@@ -108,8 +108,7 @@ export const WORLD_MAX_LIMIT = 500;
 export const WORLD_SNAPSHOT_SIZE = 200;
 
 /** 发布约束（与后端 worldMaxContentRunes / worldMaxImages / 2s 限流一致）。 */
-export const WORLD_MAX_CHARS = 2000;
-export const WORLD_MAX_IMAGES = 9;
+export { WORLD_MAX_CHARS, WORLD_MAX_IMAGES } from "@/lib/world-limits";
 export const WORLD_SEND_COOLDOWN_MS = 2000;
 
 function normalizeLimit(limit?: number): number {

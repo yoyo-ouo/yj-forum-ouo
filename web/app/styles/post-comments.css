@@ -519,7 +519,7 @@
     }
 }
 
-/* ===== 评论富文本编辑器（CommentEditor）紧凑尺寸 ===== */
+/* ===== 统一文本编辑器（TextEditor · compact 皮肤）紧凑尺寸 ===== */
 .comment-editor {
     display: flex;
     flex-direction: column;

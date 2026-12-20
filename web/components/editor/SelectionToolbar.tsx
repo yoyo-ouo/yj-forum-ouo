@@ -10,6 +10,7 @@ import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import type { EditorMark } from "./textEditorConfig";
 
 const EMPTY_STATE = {
   bold: false,
@@ -50,9 +51,13 @@ export interface SelectionToolbarProps {
   editor: Editor;
   /** 点击「链接」：由调用方打开现有链接弹窗（或选中文本设为链接的入口） */
   onLink: () => void;
+  /** 可用行内格式（与编辑器能力保持一致；缺省显示全部） */
+  marks?: readonly EditorMark[];
 }
 
-export default function SelectionToolbar({ editor, onLink }: SelectionToolbarProps) {
+const ALL_MARKS: readonly EditorMark[] = ["bold", "italic", "underline", "strike", "code", "link"];
+
+export default function SelectionToolbar({ editor, onLink, marks = ALL_MARKS }: SelectionToolbarProps) {
   // 插件 key 稳定实例：用于 Esc 时向插件发送 hide 指令
   const [pluginKey] = useState(() => new PluginKey("selectionToolbar"));
 
@@ -136,6 +141,11 @@ export default function SelectionToolbar({ editor, onLink }: SelectionToolbarPro
     []
   );
 
+  const hasMark = (mark: EditorMark) => marks.includes(mark);
+  const hasMarkGroup = hasMark("bold") || hasMark("italic") || hasMark("underline") || hasMark("strike");
+  const hasCodeOrLink = hasMark("code") || hasMark("link");
+  if (marks.length === 0) return null;
+
   return (
     <BubbleMenu
       editor={editor}
@@ -148,25 +158,37 @@ export default function SelectionToolbar({ editor, onLink }: SelectionToolbarPro
       shouldShow={shouldShow}
       options={bubbleOptions}
     >
-      <MenuButton title="加粗" pressed={st.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
-        <i className="fa fa-bold" aria-hidden="true"></i>
-      </MenuButton>
-      <MenuButton title="斜体" pressed={st.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
-        <i className="fa fa-italic" aria-hidden="true"></i>
-      </MenuButton>
-      <MenuButton title="下划线" pressed={st.underline} onClick={() => editor.chain().focus().toggleUnderline().run()}>
-        <i className="fa fa-underline" aria-hidden="true"></i>
-      </MenuButton>
-      <MenuButton title="删除线" pressed={st.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
-        <i className="fa fa-strikethrough" aria-hidden="true"></i>
-      </MenuButton>
-      <span className="editor-sep" aria-hidden="true"></span>
-      <MenuButton title="行内代码" pressed={st.code} onClick={() => editor.chain().focus().toggleCode().run()}>
-        <i className="fa fa-code" aria-hidden="true"></i>
-      </MenuButton>
-      <MenuButton title="插入链接" pressed={st.link} onClick={onLink}>
-        <i className="fa fa-link" aria-hidden="true"></i>
-      </MenuButton>
+      {hasMark("bold") && (
+        <MenuButton title="加粗" pressed={st.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <i className="fa fa-bold" aria-hidden="true"></i>
+        </MenuButton>
+      )}
+      {hasMark("italic") && (
+        <MenuButton title="斜体" pressed={st.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <i className="fa fa-italic" aria-hidden="true"></i>
+        </MenuButton>
+      )}
+      {hasMark("underline") && (
+        <MenuButton title="下划线" pressed={st.underline} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+          <i className="fa fa-underline" aria-hidden="true"></i>
+        </MenuButton>
+      )}
+      {hasMark("strike") && (
+        <MenuButton title="删除线" pressed={st.strike} onClick={() => editor.chain().focus().toggleStrike().run()}>
+          <i className="fa fa-strikethrough" aria-hidden="true"></i>
+        </MenuButton>
+      )}
+      {hasMarkGroup && hasCodeOrLink && <span className="editor-sep" aria-hidden="true"></span>}
+      {hasMark("code") && (
+        <MenuButton title="行内代码" pressed={st.code} onClick={() => editor.chain().focus().toggleCode().run()}>
+          <i className="fa fa-code" aria-hidden="true"></i>
+        </MenuButton>
+      )}
+      {hasMark("link") && (
+        <MenuButton title="插入链接" pressed={st.link} onClick={onLink}>
+          <i className="fa fa-link" aria-hidden="true"></i>
+        </MenuButton>
+      )}
     </BubbleMenu>
   );
 }

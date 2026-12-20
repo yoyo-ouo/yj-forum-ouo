@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import GlobalLoading from "@/components/GlobalLoading";
-import RichTextEditor from "@/components/editor/RichTextEditor";
+import TextEditor from "@/components/editor/TextEditor";
 import TagInput from "@/components/editor/TagInput";
 import SchedulePicker from "@/components/post/SchedulePicker";
 import { useToast } from "@/components/Toast";
@@ -749,13 +749,13 @@ function PostCreateEditor({
 
           <div className="form-group">
             <span className="form-label" id="post-content-label">帖子内容</span>
-            <RichTextEditor
+            <TextEditor
+              preset="post"
               value={content}
               onChange={(html, meta) => {
                 setContent(html);
                 if (!meta?.silent) autosave.markDirty();
               }}
-              tagMode="manage"
               tags={tags}
               onTagsChange={(next, meta) => {
                 setTags(next);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import RichTextEditor from "@/components/editor/RichTextEditor";
+import TextEditor from "@/components/editor/TextEditor";
 import { AltchaWidget, type AltchaWidgetHandle } from "@/components/AltchaWidget";
 import { useToast } from "@/components/Toast";
 import { ApiException } from "@/lib/api";
@@ -373,13 +373,11 @@ export default function NewspaperSubmitPage() {
 
           <div className="np-field">
             <label id="np-content-label">正文 <span className="hint">富文本，支持图片与引用卡片；{counts.plain} / 20000</span></label>
-            <RichTextEditor
+            <TextEditor
+              preset="newspaper"
               value={content}
               onChange={setContent}
               placeholder="从这里开始写……"
-              stickyToolbar={false}
-              contentMaxHeight={560}
-              uploadScene="newspaper_image"
               ariaLabel="正文"
               ariaRequired
             />

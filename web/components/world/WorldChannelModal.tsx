@@ -6,7 +6,7 @@
 // - 移动：底部滑入近全屏；顶部标题 + 关闭；底部输入条；Android 返回键优先关闭（popstate）
 // - 消息：首屏 50、向上边界自动加载 200 条、SSE 增量去重、断线轮询降级、贴底/新消息提示
 // - 传输：标题栏「实时 / 轮询」手动切换（localStorage 记忆），poll 不建立 SSE；SSE 失败仍自动降级
-// - 输入：复用 CommentEditor（scene=world_message；2000 字 / 9 图 / 2 秒限流提示）
+// - 输入：复用 TextEditor（preset=world；2000 字 / 9 图 / 2 秒限流提示）
 
 import Link from "next/link";
 import {
@@ -21,7 +21,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import CommentEditor, { type CommentEditorHandle } from "@/components/editor/CommentEditor";
+import TextEditor, { type TextEditorHandle } from "@/components/editor/TextEditor";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import { UserAvatar, UserName } from "@/components/ui/UserAvatar";
@@ -442,7 +442,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
   const dialogRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<CommentEditorHandle | null>(null);
+  const editorRef = useRef<TextEditorHandle | null>(null);
   const inputBarRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<WorldMessage[]>([]);
   const lastIdRef = useRef(0);
@@ -1477,19 +1477,16 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
               )}
             </span>
           </div>
-          <CommentEditor
+          <TextEditor
+            preset="world"
             value={draft}
             onChange={setDraft}
             editorRef={editorRef}
             onSubmit={() => void handleSubmit()}
             placeholder={user ? "在世界频道说点什么…" : "登录后即可参与世界频道…"}
+            ariaLabel="世界频道消息"
+            currentUserId={user?.id}
             submitting={sending}
-            maxChars={WORLD_MAX_CHARS}
-            maxImages={WORLD_MAX_IMAGES}
-            uploadScene="world_message"
-            allowQuotePicker={false}
-            allowMentions
-            allowTags
           />
         </div>
 

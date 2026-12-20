@@ -876,7 +876,7 @@ html.kb-nav .world-window-close:focus-visible {
     border-top: none;
 }
 
-/* 底部输入条 + 复用 CommentEditor 的紧凑化覆盖 */
+/* 底部输入条 + 复用 TextEditor（compact 皮肤）的紧凑化覆盖 */
 .world-input-bar {
     flex-shrink: 0;
     padding: 7px 12px 10px;

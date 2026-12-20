@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Markdown from "@/components/Markdown";
 import RichContent from "@/components/ui/RichContent";
 import CommentSection from "@/components/CommentSection";
-import type { CommentEditorHandle } from "@/components/editor/CommentEditor";
+import type { TextEditorHandle } from "@/components/editor/TextEditor";
 import { UserAvatar, UserName } from "@/components/ui/UserAvatar";
 import { UserGuildChip } from "@/components/ui/UserGuildChip";
 import CategoryBadge from "@/components/ui/CategoryBadge";
@@ -57,7 +57,7 @@ export default function PostDetailPage() {
   // 删除确认：待确认的评论/帖子（替代 window.confirm）
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "comment"; id: string } | { kind: "post" } | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const commentEditorRef = useRef<CommentEditorHandle>(null);
+  const commentEditorRef = useRef<TextEditorHandle>(null);
   const commentSectionRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {

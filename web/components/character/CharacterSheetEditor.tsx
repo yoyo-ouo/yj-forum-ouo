@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import FloatingWindow from "@/components/ui/FloatingWindow";
-import RichTextEditor from "@/components/editor/RichTextEditor";
+import TextEditor from "@/components/editor/TextEditor";
 import ImageEditModal from "./ImageEditModal";
 import { useToast } from "@/components/Toast";
 import { apiErrorMessage, guildApi, mediaApi, type GuildListItem } from "@/lib/api";
@@ -615,12 +615,11 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
             {/* 角色描述 */}
             <section className="cs-sec">
               {sectionTitle("desc", "角色描述")}
-              <RichTextEditor
+              <TextEditor
+                preset="character"
                 value={form.description_html}
                 onChange={(html) => update({ description_html: html })}
                 placeholder="详细描写这个角色：来历、性格、与谁有关…"
-                stickyToolbar={false}
-                contentMaxHeight={300}
                 ariaLabel="角色描述"
               />
             </section>

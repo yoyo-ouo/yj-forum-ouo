@@ -10,7 +10,7 @@ import { UserAvatar, UserName } from "./ui/UserAvatar";
 import { UserGuildChip } from "./ui/UserGuildChip";
 import Markdown from "./Markdown";
 import RichContent from "./ui/RichContent";
-import CommentEditor, { CommentEditorHandle } from "./editor/CommentEditor";
+import TextEditor, { type TextEditorHandle } from "./editor/TextEditor";
 
 /** 单条评论（支持点赞/回复标识/删除/回复按钮；html 评论走 RichContent，旧数据走 Markdown） */
 function CommentItem({
@@ -152,7 +152,7 @@ export default function CommentSection({
 }: {
   comments: Comment[];
   userId: string | null;
-  editorRef: React.RefObject<CommentEditorHandle | null>;
+  editorRef: React.RefObject<TextEditorHandle | null>;
   // 编辑器当前 HTML（受控）
   replyText: string;
   replyTo: { id: string; name: string } | null;
@@ -257,16 +257,16 @@ export default function CommentSection({
               <button type="button" aria-label="取消回复" onClick={() => setReplyTo(null)}><i className="fa fa-times" aria-hidden="true"></i></button>
             </div>
           )}
-          <CommentEditor
+          <TextEditor
+            preset="comment"
             value={replyText}
             onChange={onChangeReplyText}
             onSubmit={handleEditorSubmit}
             placeholder={replyTo ? `回复 ${replyTo.name}…` : "写下你的评论…"}
+            ariaLabel={replyTo ? `回复 ${replyTo.name}` : "评论内容"}
+            currentUserId={userId ?? undefined}
             editorRef={editorRef}
             submitting={submitting}
-            allowMentions
-            allowTags
-            captcha
           />
         </div>
       ) : (

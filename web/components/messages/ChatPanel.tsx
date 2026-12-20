@@ -2,13 +2,13 @@
 
 // ===== 管理团队共享会话 =====
 // - 左右气泡：user 在右、admin 在左；admin 展示绑定账号头像/名称 + 「管理团队」tag
-// - 富文本统一 RichContent 渲染；输入复用 CommentEditor（scene=chat_message，2000 字上限）
+// - 富文本统一 RichContent 渲染；输入复用 TextEditor（preset=chat，2000 字上限）
 // - 发送 2 秒限流提示；进入/新消息时 POST /messages/chat/read
 // - SSE 新消息与轮询刷新均按 id 去重合并；手动刷新（硬刷新）清空列表后重拉首屏
 // - 发送前走合规确认（useComplianceConfirm，链接/图片弹窗）
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import CommentEditor from "@/components/editor/CommentEditor";
+import TextEditor from "@/components/editor/TextEditor";
 import RichContent from "@/components/ui/RichContent";
 import { useToast } from "@/components/Toast";
 import { UserAvatar } from "@/components/ui/UserAvatar";
@@ -354,15 +354,14 @@ export default function ChatPanel({
       )}
 
       <div className="msg-chat-composer">
-        <CommentEditor
+        <TextEditor
+          preset="chat"
           value={draft}
           onChange={setDraft}
           onSubmit={send}
           placeholder="输入消息，与管理团队沟通…"
+          ariaLabel="私信消息"
           submitting={sending}
-          uploadScene="chat_message"
-          maxChars={2000}
-          allowQuotePicker={false}
         />
         <div className="msg-chat-foot">
           <i className="fa fa-clock-o" aria-hidden="true"></i> 发送间隔 2 秒 · 支持图片与表情

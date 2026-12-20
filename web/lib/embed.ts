@@ -17,6 +17,14 @@ import {
   EmbedUserItem,
 } from "./api";
 
+/** 引用类型展示元信息（引用按钮与选择弹窗共用文案/图标） */
+export const EMBED_KIND_META: Record<EmbedKind, { label: string; quoteTitle: string; icon: string }> = {
+  user: { label: "用户", quoteTitle: "引用用户", icon: "fa-user-o" },
+  post: { label: "帖子", quoteTitle: "引用帖子", icon: "fa-file-text-o" },
+  article: { label: "文章", quoteTitle: "引用文章", icon: "fa-book" },
+  character: { label: "OC", quoteTitle: "引用 OC", icon: "fa-star-o" },
+};
+
 /** 引用节点解析后的属性（已归一化） */
 export interface EmbedSpec {
   type: EmbedKind;

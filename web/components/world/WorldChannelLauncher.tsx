@@ -2,7 +2,7 @@
 
 // 世界频道桌面入口按钮。
 // 单独成文件的原因：入口会被 Header（全站每页）引入，而窗口本体带 TipTap/ProseMirror
-// （共用 CommentEditor），若与入口同模块，编辑器会被打进全站首屏 chunk。
+// （共用 TextEditor），若与入口同模块，编辑器会被打进全站首屏 chunk。
 
 export interface WorldChannelLauncherProps {
   /** 点击打开世界频道 */

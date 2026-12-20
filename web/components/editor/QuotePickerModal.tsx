@@ -20,13 +20,13 @@ import {
 } from "@/lib/api";
 import { categoryLabel, timeAgo } from "@/lib/constants";
 import { characterApi, characterMediaUrl, type CharacterSheet } from "@/lib/api/character";
+import { EMBED_KIND_META } from "@/lib/embed";
 
-const TABS: { key: EmbedKind; label: string }[] = [
-  { key: "user", label: "用户" },
-  { key: "post", label: "帖子" },
-  { key: "article", label: "文章" },
-  { key: "character", label: "OC" },
-];
+const TAB_ORDER: EmbedKind[] = ["user", "post", "article", "character"];
+const TABS: { key: EmbedKind; label: string }[] = TAB_ORDER.map((key) => ({
+  key,
+  label: EMBED_KIND_META[key].label,
+}));
 
 const PAGE_SIZE = 10;
 
