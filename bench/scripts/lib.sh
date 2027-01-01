@@ -106,7 +106,7 @@ assert_dev_services_stopped() {
   done
   if (( ${#busy[@]} > 0 )); then
     warn "检测到开发服务端口被占用（${busy[*]}），同机压测会互相干扰。"
-    warn "建议先执行 make stop；如确认忽略请设置 BENCH_IGNORE_DEV_SERVICES=1。"
+    warn "建议先停止开发服务（停掉 make dev）；如确认忽略请设置 BENCH_IGNORE_DEV_SERVICES=1。"
     [[ "${BENCH_IGNORE_DEV_SERVICES:-0}" == "1" ]] || die "已阻止跑分：请先停止开发服务"
   fi
 }

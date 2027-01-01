@@ -21,7 +21,7 @@ cat bench/results/<run-id>/report.md
 # 或直接打开 bench/results/<run-id>/report.html
 ```
 
-> **跑前先停开发服务**：`cd /home/yoyo/yjlt && make stop`。k6、Go 服务、PG 同机争抢 CPU 会让绝对值失真（脚本检测到 8080/8090/3200/5173 占用会直接拒绝）。
+> **跑前先停开发服务**：先停掉 `make dev` 启动的前后端（`Ctrl+C`），需要时 `make db-down` 也停掉开发库。k6、Go 服务、PG 同机争抢 CPU 会让绝对值失真；脚本检测到 8080 / 8090 / 3200 / 5173 端口被监听会直接拒绝（确认可忽略时设 `BENCH_IGNORE_DEV_SERVICES=1`）。
 
 ## 为什么需要独立环境
 
