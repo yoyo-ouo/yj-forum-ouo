@@ -1,37 +1,25 @@
-# Security Policy
+# 安全策略（Security Policy）
 
-## Supported Versions
+## 支持的版本
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+| 版本 | 是否接收安全更新 |
+| ---- | ---------------- |
+| 最新 `main`（ov2） | :white_check_mark: |
+| v1 / legacy（旧 Flask 版） | :x: |
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## 报告漏洞
 
-## Reporting a Vulnerability
+**不要通过公开的 GitHub issue 披露安全漏洞。**
 
-We take security vulnerabilities seriously. If you discover a security issue, please report it to us responsibly.
+- 首选：GitHub 私密漏洞上报 → <https://github.com/yoyo-ouo/yj-forum-ouo/security/advisories/new>
+- 备用：邮件 `339202808@qq.com`（标题请注明「Security」）
 
-**Do not report security vulnerabilities through public GitHub issues.**
+请尽量说明：漏洞类型、复现步骤、影响范围与可能的修复方向。
 
-### How to Report
-- **Email**: 3890320020@qq.com
-- **Private Report**: https://github.com/crazying-dev/fairy-forum/security/advisories/new
+### 响应流程
 
-Please include the following details:
-- Type of vulnerability
-- Steps to reproduce
-- Affected versions
-- Potential impact
+- 我们会在 **7 天内**回复报告；
+- 确认漏洞后会尽快发布修复，并同步修复进展；
+- 若判定为非漏洞，会说明原因。
 
-### Response Process
-- We will respond to your report within **7 days**.
-- We will provide updates on the fix progress regularly.
-- If the vulnerability is confirmed, we will release a patch as soon as possible.
-- If declined, we will explain the reason.
-
-Thank you for helping keep our project safe.
+感谢你帮助守护这个项目。
