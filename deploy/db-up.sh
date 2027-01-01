@@ -14,7 +14,7 @@ IMAGE="postgres:18"
 PASSWORD="localdev123"
 DB="yj_forum"
 
-# 1) 确保 Docker 守护进程可用（Docker Desktop 未运行时会自动启动）
+# 1) 确保 Docker 守护进程可用（未运行时会自动启动：Docker Desktop / 原生 docker 服务）
 bash "$ROOT/deploy/docker-ensure.sh" "$@" || exit 1
 
 # 2) 确保容器存在且运行中
