@@ -19,7 +19,7 @@ SeaweedFS 原生进程（systemd）10.8.0.1:8333 ◄──── WG ────
 ```
 
 > 新媒体统一经 ouo `/ov2/api/media/<id>` 代理；字节存 SeaweedFS（S3），元数据存 PG。ouo/admin 前端都经 ouo 取图。
-> SeaweedFS 为原生二进制 + systemd（**不是容器**），安装与升级见 `deploy/native/README.md` 与 `docs/runbook-s3-prod.md`。
+> SeaweedFS 为原生二进制 + systemd（**不是容器**），安装与升级见 `deploy/native/README.md`。
 
 - **渲染层**：Next.js（standalone 产物，Node 直跑）
 - **服务层**：Go（编译二进制，systemd 管理）
@@ -59,7 +59,7 @@ systemctl status seaweedfs
 
 - 数据 `/var/lib/seaweedfs/data`，配置 `/etc/seaweedfs/s3.json`，单元 `seaweedfs.service`。
 - 只监听 `10.8.0.1:8333`（S3）与 `9327`（指标）；公网不开放，Host B 经 WireGuard 访问。
-- 完整步骤、升级、回滚与排障见 `deploy/native/README.md`、`docs/runbook-s3-prod.md`。
+- 完整步骤、升级、回滚与排障见 `deploy/native/README.md`。
 
 **开发（Docker，仅本机）**
 

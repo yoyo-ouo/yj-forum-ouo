@@ -2,7 +2,7 @@
 
 > 本目录**仅用于开发环境**：`docker-compose.dev.yml` 把 S3 绑在 `127.0.0.1:8333`。
 > **生产不使用 Docker**，改用 systemd + 原生二进制（SeaweedFS 4.47，只绑 WireGuard `10.8.0.1:8333`）：
-> 见 [`../native/README.md`](../native/README.md) 与 [`../../docs/runbook-s3-prod.md`](../../docs/runbook-s3-prod.md)。
+> 见 [`../native/README.md`](../native/README.md)。
 
 | 环境 | 编排 | 监听 | 数据目录 |
 |---|---|---|---|

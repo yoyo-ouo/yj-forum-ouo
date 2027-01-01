@@ -57,4 +57,3 @@
 - [tags.md](./tags.md) — 标签系统（命名规则/搜索/草稿与内容写入）
 - [feature-availability.md](./feature-availability.md) — 功能可用性（50301/50302 状态码与管理接口）
 - [site.md](./site.md) — 站点配置/公告/更新日志/每日一言
-- [backend-contract.md](./backend-contract.md) — 并行模块共享契约

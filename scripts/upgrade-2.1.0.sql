@@ -12,7 +12,7 @@
 --   1. 全程单事务；任一步失败自动回滚，不会留下半套表。
 --   2. 所有 DDL 都带 IF NOT EXISTS；dirty=true 时也可直接跑（用于修复上次
 --      迁移失败留下的半成品），成功后会把 schema_migrations 落到 36。
---   3. 若库版本低于 27，请先按 docs/migration-baseline.md 完成 v2.0.0 迁移，
+--   3. 若库版本低于 27，请先完成 v2.0.0 迁移，
 --      不要直接执行本脚本。
 --   4. 大表建索引可能较久；lock_timeout 15s、statement_timeout 15min，
 --      可按需在文件顶部调整。
@@ -32,7 +32,7 @@ DECLARE
   missing TEXT;
 BEGIN
   IF to_regclass('public.schema_migrations') IS NULL THEN
-    RAISE EXCEPTION '找不到 schema_migrations：这不是 golang-migrate 管理的库，请先按 docs/migration-baseline.md 建立基线';
+    RAISE EXCEPTION '找不到 schema_migrations：这不是 golang-migrate 管理的库，请先建立 schema_migrations 基线';
   END IF;
 
   SELECT version, dirty INTO v, d FROM schema_migrations LIMIT 1;

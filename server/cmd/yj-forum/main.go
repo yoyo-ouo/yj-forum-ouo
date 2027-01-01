@@ -58,7 +58,7 @@ func main() {
 	defer db.Close()
 
 	// 2. 迁移（golang-migrate，嵌入二进制，无工作目录依赖）；失败即退出（fail-fast）。
-	// 生产建议 MIGRATE_ON_START=false，由一次性迁移 job 执行（见 docs/migration-baseline.md）。
+	// 生产建议 MIGRATE_ON_START=false，由一次性迁移 job 执行。
 	if cfg.MigrateOnStart {
 		if err := database.Migrate(cfg.DatabaseURL); err != nil {
 			log.Fatalf("[FATAL] 数据库迁移失败，服务退出: %v", err)

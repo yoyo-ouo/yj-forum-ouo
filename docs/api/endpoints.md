@@ -4,7 +4,7 @@
 >
 > 人机验证端点限流（按 IP）：`/captcha/challenge` 60 次/分、`/captcha/verify` 20 次/分。challenge 响应带 `Cache-Control: no-store`。
 >
-> 用户列表分页：`GET /ov2/api/users/:id/posts`、`GET /ov2/api/users/:id/favorites`、`GET /ov2/api/users/:id/comments` 均返回 `has_more`（帖子/收藏为多取一条探测，评论由 `total` 计算）；字段与可见性说明见 `docs/api.md`「用户 Users」。
+> 用户列表分页：`GET /ov2/api/users/:id/posts`、`GET /ov2/api/users/:id/favorites`、`GET /ov2/api/users/:id/comments` 均返回 `has_more`（帖子/收藏为多取一条探测，评论由 `total` 计算）；字段与可见性以 handler 实现为准。
 
 | 方法 | 路径 | 分组 |
 |---|---|---|

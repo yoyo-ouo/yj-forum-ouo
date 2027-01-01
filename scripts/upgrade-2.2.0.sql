@@ -31,7 +31,7 @@ DECLARE
   missing TEXT;
 BEGIN
   IF to_regclass('public.schema_migrations') IS NULL THEN
-    RAISE EXCEPTION '找不到 schema_migrations：这不是 golang-migrate 管理的库，请先按 docs/migration-baseline.md 建立基线';
+    RAISE EXCEPTION '找不到 schema_migrations：这不是 golang-migrate 管理的库，请先建立 schema_migrations 基线';
   END IF;
 
   SELECT version, dirty INTO v, d FROM schema_migrations LIMIT 1;

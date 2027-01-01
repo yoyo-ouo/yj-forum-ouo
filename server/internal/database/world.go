@@ -14,7 +14,7 @@ import (
 
 // 世界频道常量。
 const (
-	// WorldDefaultLimit 列表默认条数（对齐 backend-contract §3）。
+	// WorldDefaultLimit 列表默认条数（对齐 docs/api/world.md）。
 	WorldDefaultLimit = 50
 	// WorldMaxLimit 单次查询硬上限。
 	WorldMaxLimit = 500
@@ -40,7 +40,7 @@ var (
 	ErrWorldParentNotFound = errors.New("引用的世界频道消息不存在")
 )
 
-// WorldMessage 世界频道消息（对外 JSON 形状对齐 backend-contract §3）。
+// WorldMessage 世界频道消息（对外 JSON 形状对齐 docs/api/world.md）。
 // 发送者昵称/头像/会馆信息为写入时快照，后续改名或退馆不会影响历史消息。
 type WorldMessage struct {
 	ID            int64  `json:"id"`

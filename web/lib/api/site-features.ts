@@ -1,7 +1,7 @@
 "use client";
 
 // ===== 站点功能 API（更新日志）=====
-// 端点见 docs/api/backend-contract.md 第 4 节：/changelogs。
+// 端点见 docs/api/site.md：/changelogs。
 // 统一走 lib/api 的 request（同源 /ov2/api、credentials、success=false 抛 ApiException）。
 
 import { request } from "@/lib/api";
