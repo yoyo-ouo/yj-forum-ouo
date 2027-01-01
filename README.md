@@ -164,7 +164,7 @@ make dev                # Docker PGSQL + Go :8090 + Next.js :3200
 | 文档 | 内容 |
 |---|---|
 | [技术架构](docs/architecture.md) | 渲染层 / 服务层职责、数据流、安全设计 |
-| [API 文档](docs/api/README.md) | canonical `/ov2/api`、OpenAPI、端点索引、SSE 与媒体 |
+| [API 文档](docs/api/README.md) | canonical `/ov2/api`、端点索引、SSE 与媒体 |
 | [迁移基线](docs/migration-baseline.md) | 0018–0031 上线前检查清单与决策树 |
 | [资产清单](docs/资产清单.md) | 外部 CDN 资源本地化映射 |
 | [验收报告](docs/验收报告.md) | 功能验收记录（含界面截图） |

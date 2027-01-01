@@ -1,6 +1,6 @@
 # 妖精论坛 ov2 API 文档
 
-> 本目录维护 ouo 自身的 API 契约。`openapi.yaml` 是机器可读清单，`endpoints.md` 是自动生成的端点索引，模块文档给出请求/响应示例与边界。
+> 本目录维护 ouo 自身的 API 契约。`endpoints.md` 是按 handler 路由清单整理的端点索引，模块文档给出请求/响应示例与边界。
 
 ## 1. 基础
 
@@ -49,8 +49,7 @@
 
 ## 6. 文档索引
 
-- [openapi.yaml](./openapi.yaml) — OpenAPI 3.1 路径清单
-- [endpoints.md](./endpoints.md) — 全部端点（自动生成）
+- [endpoints.md](./endpoints.md) — 全部端点索引
 - [auth.md](./auth.md) — 认证/ALTCHA/黑名单
 - [media.md](./media.md) — 媒体上传/ACL/兼容
 - [messages.md](./messages.md) — 消息中心/管理团队/SSE
