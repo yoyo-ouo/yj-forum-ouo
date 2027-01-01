@@ -359,7 +359,7 @@ function LoginInner() {
         open={agreePrompt}
         onClose={dismissAgreement}
         lockScroll
-        cardClassName="donate-card auth-agree-card"
+        cardClassName="modal-card auth-agree-card"
         labelledBy="auth-agree-title"
       >
         <h3 className="auth-agree-title" id="auth-agree-title">

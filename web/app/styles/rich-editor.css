@@ -398,7 +398,7 @@ html.kb-nav .rich-editor-body:focus-visible {
 
 /* ======================== 选中文本悬浮工具栏（SelectionToolbar） ======================== */
 /* 由 TipTap BubbleMenu 以 fixed 策略定位并挂到编辑器父容器；z-index 高于吸附工具条（90），
-   低于弹窗（donate-modal 900），可盖在编辑区/顶栏之上 */
+   低于弹窗（modal-root），可盖在编辑区/顶栏之上 */
 .selection-toolbar {
     display: flex;
     align-items: center;

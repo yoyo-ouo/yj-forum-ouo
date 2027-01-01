@@ -78,7 +78,7 @@ export default function FormDialog({
       describedBy={describedBy}
       initialFocusRef={initialFocusRef}
     >
-      <h3 id={headingId} className={`donate-title${titleClassName ? ` ${titleClassName}` : ""}`}>
+      <h3 id={headingId} className={`modal-title${titleClassName ? ` ${titleClassName}` : ""}`}>
         <span className="form-dialog-title-main">{titleContent}</span>
         {titleExtra}
       </h3>

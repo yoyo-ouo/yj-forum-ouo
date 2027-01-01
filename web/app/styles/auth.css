@@ -160,8 +160,8 @@ html.kb-nav .auth-input-group input:focus-visible {
     text-decoration: underline;
 }
 
-/* 协议确认弹窗（复用 Modal 的 donate-card 基础样式） */
-.donate-card.auth-agree-card {
+/* 协议确认弹窗（复用 Modal 的 modal-card 基础样式） */
+.modal-card.auth-agree-card {
     max-width: 380px;
     text-align: left;
 }

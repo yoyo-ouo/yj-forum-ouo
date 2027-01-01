@@ -41,7 +41,7 @@ export default function ConsoleModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} lockScroll cardClassName="donate-card console-card" labelledBy="console-title">
+    <Modal open={open} onClose={onClose} lockScroll cardClassName="modal-card console-card" labelledBy="console-title">
       <h3 className="console-title" id="console-title">
         <i className="fa fa-sliders" aria-hidden="true"></i> 控制台
       </h3>

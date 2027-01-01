@@ -615,7 +615,7 @@ export default function WorldChannelModal({ open, onClose, focusId }: WorldChann
         }
       }
     }
-    if (dialog.querySelector(".donate-modal, .quote-picker-modal")) return true;
+    if (dialog.querySelector(".modal-root, .quote-picker-modal")) return true;
     if (active && active !== document.body && !dialog.contains(active)) return true;
     return false;
   }, []);

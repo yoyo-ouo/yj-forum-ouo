@@ -21,16 +21,16 @@ export function unlockBodyScroll() {
 
 /**
  * 通用居中弹窗(overlay + card + close + ESC 关闭)。
- * 默认样式类为 donate-*(视觉 1:1);可通过 className 覆盖(如 FollowListModal 的 follow-list-*)。
+ * 默认样式类为 modal-*(视觉 1:1);可通过 className 覆盖(如 FollowListModal 的 follow-list-*)。
  */
 export default function Modal({
   open,
   onClose,
   children,
-  className = "donate-modal",
-  overlayClassName = "donate-overlay",
-  cardClassName = "donate-card",
-  closeClassName = "donate-close",
+  className = "modal-root",
+  overlayClassName = "modal-overlay",
+  cardClassName = "modal-card",
+  closeClassName = "modal-close",
   cardStyle,
   closeable = true,
   lockScroll = true,

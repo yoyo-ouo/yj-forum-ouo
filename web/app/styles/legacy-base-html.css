@@ -13,9 +13,9 @@
     gap: 4px;
 }
 
-/* 以下 .donate-modal / .donate-overlay / .donate-card / .donate-close / .donate-title / @keyframes donateScaleIn
+/* 以下 .modal-root / .modal-overlay / .modal-card / .modal-close / .modal-title / @keyframes modalScaleIn
    仍被 components/ui/Modal.tsx 及多个弹窗（控制台、举报、资料编辑等）复用，请勿删除。 */
-.donate-modal {
+.modal-root {
     position: fixed;
     top: 0;
     left: 0;
@@ -27,7 +27,7 @@
     justify-content: center;
 }
 
-.donate-overlay {
+.modal-overlay {
     position: absolute;
     top: 0;
     left: 0;
@@ -37,7 +37,7 @@
     backdrop-filter: blur(4px);
 }
 
-.donate-card {
+.modal-card {
     position: relative;
     background: var(--color-bg-card);
     border-radius: 16px;
@@ -45,16 +45,16 @@
     width: 90%;
     max-width: 320px;
     text-align: center;
-    animation: donateScaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: modalScaleIn 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* 弹窗容器本身只用于承接焦点（tabIndex=-1），不绘制整块焦点环 */
-.donate-card:focus,
-.donate-card:focus-visible {
+.modal-card:focus,
+.modal-card:focus-visible {
     outline: none;
 }
 
-@keyframes donateScaleIn {
+@keyframes modalScaleIn {
     from {
         opacity: 0;
         transform: scale(0.95);
@@ -65,7 +65,7 @@
     }
 }
 
-.donate-close {
+.modal-close {
     position: absolute;
     top: 12px;
     right: 12px;
@@ -79,21 +79,21 @@
     transition: color 0.2s ease;
 }
 
-.donate-close:hover {
+.modal-close:hover {
     color: var(--color-text-primary);
 }
 
-.donate-title {
+.modal-title {
     margin: 0 0 6px 0;
     font-size: 20px;
     color: var(--color-text-primary);
 }
 
-.donate-title i {
+.modal-title i {
     color: #B91C1C;
 }
 
-.night-mode .donate-title i {
+.night-mode .modal-title i {
     color: #FCA5A5;
 }
 

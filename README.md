@@ -11,7 +11,6 @@
   <a href="https://github.com/yoyo-ouo/yj-forum-ouo/issues"><img src="https://img.shields.io/github/issues/yoyo-ouo/yj-forum-ouo?style=flat&label=Issues&labelColor=444444&color=1F883D" alt="Issues"></a>
   <a href="https://github.com/yoyo-ouo/yj-forum-ouo/stargazers"><img src="https://img.shields.io/github/stars/yoyo-ouo/yj-forum-ouo?style=flat&label=Stars&labelColor=444444&color=eac54f" alt="Stars"></a>
   <a href="https://www.xiaohongshu.com/user/profile/682d321b000000000a03c93b"><img src="https://img.shields.io/badge/动态-小红书-E4405F?style=flat&logo=xiaohongshu&labelColor=444444&logoColor=white" alt="小红书"></a>
-  <a href="https://www.crazying-dev.top/MyWrite"><img src="https://img.shields.io/badge/-创作支持-946ce6?style=flat&logo=wechat&labelColor=444444" alt="创作支持"></a>
 </p>
 
 <p align="center">
@@ -195,9 +194,7 @@ make dev                # Docker PGSQL + Go :8090 + Next.js :3200
 3. 本项目仅用于学习、交流和非商业用途（Non-commercial use only），严禁用于商业盈利、冒充官方或误导用户；
 4. 项目代码版权归 [leaf-CatLin](https://github.com/leaf-CatLin)（原 crazying-dev）所有，基于 [CC BY-NC 4.0](LICENSE) 许可证发布。
 
-本项目无任何商业性质，「创作支持 / 打赏」仅为自愿的创作鼓励，不与项目使用挂钩，且所有收入仅用于项目相关的资源开销，不涉及《罗小黑战记》IP 的商业利用。
-
-[![创作支持](https://img.shields.io/badge/-创作支持-946ce6?style=flat&logo=wechat&labelColor=444444)](https://www.crazying-dev.top/MyWrite)
+本项目无任何商业性质，完全由爱好者出于同人热爱用爱发电，不设任何赞助或付费渠道，不涉及《罗小黑战记》IP 的商业利用。
 
 > 开发者的话
 >

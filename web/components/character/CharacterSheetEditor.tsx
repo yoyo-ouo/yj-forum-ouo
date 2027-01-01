@@ -370,7 +370,7 @@ export default function CharacterSheetEditor({ sheetId, onClose, onSaved }: Char
       placement="center"
       titleId="cs-editor-title"
       closeAriaLabel="关闭编辑器"
-      escapeGuardSelector=".follow-list-overlay, .donate-overlay, .ie-modal"
+      escapeGuardSelector=".follow-list-overlay, .modal-overlay, .ie-modal"
       classes={{
         root: "cs-window",
         header: "cs-window-header",
