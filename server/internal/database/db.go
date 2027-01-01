@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
-	"log"
 	"regexp"
 	"strings"
 	"sync"
@@ -121,13 +120,4 @@ func StripEasterEgg(name string) string {
 	name = rePOpen.ReplaceAllString(name, "")
 	name = rePClose.ReplaceAllString(name, "")
 	return name
-}
-
-// logQueryError
-func logQueryError(op string, err error, extra ...string) {
-	if len(extra) > 0 {
-		log.Printf("[DB] %s 失败: %v (%s)", op, err, extra[0])
-	} else {
-		log.Printf("[DB] %s 失败: %v", op, err)
-	}
 }

@@ -18,5 +18,4 @@ type Provider interface {
 	Put(ctx context.Context, key string, data []byte, contentType, cacheControl string) error
 	Get(ctx context.Context, key string) (*Object, error)
 	Delete(ctx context.Context, key string) error
-	Exists(ctx context.Context, key string) (bool, error)
 }

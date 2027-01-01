@@ -59,15 +59,3 @@ func (p *LocalProvider) Delete(ctx context.Context, key string) error {
 	}
 	return err
 }
-
-func (p *LocalProvider) Exists(ctx context.Context, key string) (bool, error) {
-	full, err := p.safePath(key)
-	if err != nil {
-		return false, err
-	}
-	_, err = os.Stat(full)
-	if os.IsNotExist(err) {
-		return false, nil
-	}
-	return err == nil, err
-}

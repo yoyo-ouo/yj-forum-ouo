@@ -99,14 +99,6 @@ func VerifyRequest(c *gin.Context, svc *altcha.Service, altchaPayload, grant str
 	return false
 }
 
-// VerifyRequest 方法形式，便于 CaptchaHandler 自身复用。
-func (h *CaptchaHandler) VerifyRequest(c *gin.Context, altchaPayload, grant string) bool {
-	if h == nil {
-		return VerifyRequest(c, nil, altchaPayload, grant)
-	}
-	return VerifyRequest(c, h.Altcha, altchaPayload, grant)
-}
-
 func (h *CaptchaHandler) captchaEnabled() bool {
 	return h != nil && h.Altcha != nil && h.Altcha.Enabled()
 }

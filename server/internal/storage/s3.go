@@ -147,17 +147,3 @@ func (p *S3Provider) Delete(ctx context.Context, key string) error {
 	})
 	return err
 }
-
-func (p *S3Provider) Exists(ctx context.Context, key string) (bool, error) {
-	_, err := p.client.HeadObject(ctx, &s3.HeadObjectInput{
-		Bucket: aws.String(p.bucket),
-		Key:    aws.String(key),
-	})
-	if err == nil {
-		return true, nil
-	}
-	if IsNotFound(err) {
-		return false, nil
-	}
-	return false, err
-}
