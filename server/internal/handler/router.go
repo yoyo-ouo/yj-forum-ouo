@@ -15,7 +15,6 @@ import (
 	"yj-forum/server/internal/email"
 	"yj-forum/server/internal/media"
 	"yj-forum/server/internal/middleware"
-	"yj-forum/server/internal/releases"
 	"yj-forum/server/internal/sse"
 )
 
@@ -41,7 +40,7 @@ type apiHandlers struct {
 }
 
 // Register 注册全部路由：/ov2/api 为唯一 API 前缀。
-// 原 /api/v1 别名与旧 APP 兼容层 /api/* 已移除；仅保留 /avatar/* 等静态资源兼容路由。
+// 原 /api/v1 别名与 /api/* 兼容层已移除；仅保留 /avatar/* 等静态资源兼容路由。
 func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth.SessionManager, mailer *email.Sender, mediaSvc *media.Service, cacheSet *CacheSet) *PostsHandler {
 	r.Use(middleware.Logger())
 	r.Use(middleware.SecurityHeaders())
@@ -85,7 +84,6 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	altchaSvc := altcha.New(db, altcha.Config{
 		Enabled: cfg.AltchaEnabled, HMACKey: cfg.AltchaHMACKey,
 		Algorithm: cfg.AltchaAlgorithm, Cost: cfg.AltchaCost, Expires: cfg.AltchaExpires,
-		AppSecret: cfg.AltchaAppSecret,
 	})
 	authH := &AuthHandler{DB: db, Cfg: cfg, Sessions: sessions, Mailer: mailer, Altcha: altchaSvc}
 	postsH := &PostsHandler{DB: db, Cfg: cfg, Cache: cacheSet, Mailer: mailer, Sessions: sessions, Media: mediaSvc, Altcha: altchaSvc}
@@ -106,13 +104,7 @@ func Register(r *gin.Engine, cfg *config.Config, db *database.DB, sessions *auth
 	rankingsH := &RankingsHandler{DB: db, Cache: cacheSet}
 	tagsH := &TagsHandler{DB: db}
 	captchaH := NewCaptchaHandler(altchaSvc)
-	releaseSvc := releases.NewService(
-		cfg.GitHubToken,
-		releases.WithRepo(cfg.GitHubReleasesRepo),
-	)
-	log.Printf("[DOWNLOAD] GitHub Releases 数据源: %s", releaseSvc.Repo())
-	siteFeatureH := NewSiteFeatureHandlers(db, releaseSvc)
-	siteFeatureH.DownloadMirrors = cfg.DownloadMirrors
+	siteFeatureH := NewSiteFeatureHandlers(db)
 
 	h := apiHandlers{
 		authH: authH, postsH: postsH, miscH: miscH, accountH: accountH,

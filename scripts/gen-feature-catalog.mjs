@@ -62,7 +62,7 @@ const GROUP_LABELS = {
   embeds_media: "引用与媒体",
   misc: "投票、举报与彩蛋",
   captcha: "人机验证",
-  site_features: "更新日志与下载",
+  site_features: "更新日志与每日一言",
   site: "站点配置",
   world: "世界频道",
   messages: "消息中心",
@@ -86,7 +86,7 @@ function groupOf(p) {
   if (p === "/ov2/api/embeds" || p.startsWith("/ov2/api/media/")) return "embeds_media";
   if (p.startsWith("/ov2/api/votes") || p.startsWith("/ov2/api/reports/bug") || p === "/ov2/api/easter-egg") return "misc";
   if (p.startsWith("/ov2/api/captcha")) return "captcha";
-  if (p.startsWith("/ov2/api/changelogs") || p.startsWith("/ov2/api/downloads") || p === "/ov2/api/site/daily-quote") return "site_features";
+  if (p.startsWith("/ov2/api/changelogs") || p === "/ov2/api/site/daily-quote") return "site_features";
   if (p === "/ov2/api/site/config") return "site";
   if (p.startsWith("/ov2/api/world")) return "world";
   if (p.startsWith("/ov2/api/messages")) return "messages";
@@ -206,15 +206,8 @@ const LABELS = {
   "GET /ov2/api/captcha/config": "人机验证配置",
   "GET /ov2/api/captcha/challenge": "人机验证挑战",
   "POST /ov2/api/captcha/verify": "人机验证校验",
-  "GET /ov2/api/captcha/app/challenge": "APP 专用验证挑战",
-  "POST /ov2/api/captcha/app/verify": "APP 专用验证校验",
   "GET /ov2/api/changelogs": "更新日志列表",
   "GET /ov2/api/changelogs/:id": "更新日志详情",
-  "GET /ov2/api/downloads/releases": "客户端版本列表",
-  "GET /ov2/api/downloads/latest": "最新客户端版本",
-  "GET /ov2/api/downloads/check": "客户端更新检查",
-  "GET /ov2/api/downloads/mirror/:platform/:filename": "客户端镜像下载",
-  "GET /ov2/api/downloads/mirrors": "客户端下载镜像列表",
   "GET /ov2/api/world/messages": "世界频道消息列表",
   "POST /ov2/api/world/messages": "发送世界频道消息",
   "GET /ov2/api/world/stream": "世界频道实时流",

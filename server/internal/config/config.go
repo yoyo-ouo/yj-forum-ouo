@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-
-	"yj-forum/server/internal/releases"
 )
 
 // Config 全部运行时配置。
@@ -64,15 +62,6 @@ type Config struct {
 	AltchaAlgorithm string
 	AltchaCost      int
 	AltchaExpires   time.Duration
-	// ALTCHA_APP_SECRET：APP 专用验证通道密钥（留空即关闭该通道）
-	AltchaAppSecret string
-
-	// 下载页 GitHub Releases
-	GitHubToken string
-	// GitHubReleasesRepo 发布仓库（owner/name），安卓客户端安装包发布在客户端仓库
-	GitHubReleasesRepo string
-	// DownloadMirrors 公共镜像前缀（逗号分隔，形如 https://ghproxy.net/）
-	DownloadMirrors []string
 
 	// BenchDebug 基准测试调试开关：为 true 时挂载 /debug/metrics、/debug/pprof
 	// 并旁路 IP 限流。仅在非生产环境生效（生产强制关闭）。
@@ -121,11 +110,6 @@ func Load() *Config {
 		AltchaAlgorithm: getEnv("ALTCHA_ALGORITHM", "PBKDF2/SHA-256"),
 		AltchaCost:      getEnvInt("ALTCHA_COST", 5000),
 		AltchaExpires:   time.Duration(getEnvInt("ALTCHA_EXPIRES_SECONDS", 600)) * time.Second,
-		AltchaAppSecret: getEnv("ALTCHA_APP_SECRET", ""),
-
-		GitHubToken:        getEnv("GITHUB_TOKEN", ""),
-		GitHubReleasesRepo: getEnv("GITHUB_RELEASES_REPO", releases.DefaultRepo),
-		DownloadMirrors:    splitMirrorPrefixes(getEnv("DOWNLOAD_MIRRORS", "https://ghproxy.net/,https://gh-proxy.com/,https://ghfast.top/")),
 
 		BenchDebug: getEnvBool("BENCH_DEBUG", false),
 	}
@@ -176,20 +160,6 @@ func getEnvBool(key string, def bool) bool {
 		}
 	}
 	return def
-}
-
-// splitMirrorPrefixes 解析公共镜像前缀列表：去空白、去尾部重复斜杠、补单个斜杠。
-func splitMirrorPrefixes(s string) []string {
-	var out []string
-	for _, item := range splitComma(s) {
-		v := strings.TrimSpace(item)
-		if v == "" {
-			continue
-		}
-		v = strings.TrimRight(v, "/") + "/"
-		out = append(out, v)
-	}
-	return out
 }
 
 func splitComma(s string) []string {

@@ -262,13 +262,7 @@ type UnreadCounts struct {
 }
 
 // UnreadCounts 统计 likes/comments/system（message_read_state）与 chat（chat_members）未读。
-// 默认保留 changelog 广播（Web 行为）；APP 传 excludeChangelog=true 时排除。
 func (d *DB) UnreadCounts(ctx context.Context, userID string) (UnreadCounts, error) {
-	return d.UnreadCountsFiltered(ctx, userID, false)
-}
-
-// UnreadCountsFiltered 与 UnreadCounts 同口径，可选排除 Web 更新日志广播。
-func (d *DB) UnreadCountsFiltered(ctx context.Context, userID string, excludeChangelog bool) (UnreadCounts, error) {
 	var counts UnreadCounts
 	const epoch = "'epoch'::timestamptz"
 	// 未读必须与「消息列表」同源：点赞列表读 post_likes/comment_likes、评论列表读 comments。
@@ -312,7 +306,6 @@ func (d *DB) UnreadCountsFiltered(ctx context.Context, userID string, excludeCha
 		) unread_comments),
 		(SELECT COUNT(*) FROM broadcast_notices b
 			WHERE b.published_at <= NOW()
-			AND ($2 = FALSE OR b.type <> 'changelog')
 			AND b.published_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'system'), `+epoch+`))
 		+
 		(SELECT COUNT(*) FROM notifications n
@@ -321,7 +314,7 @@ func (d *DB) UnreadCountsFiltered(ctx context.Context, userID string, excludeCha
 		(SELECT COUNT(*) FROM notifications n
 			WHERE n.user_id = $1 AND n.type = 'mention'
 			AND n.created_at > COALESCE((SELECT last_read_at FROM message_read_state WHERE user_id = $1 AND category = 'mentions'), `+epoch+`))`,
-		userID, excludeChangelog).Scan(&counts.Likes, &counts.Comments, &counts.System, &counts.Mentions)
+		userID).Scan(&counts.Likes, &counts.Comments, &counts.System, &counts.Mentions)
 	if err != nil {
 		return counts, err
 	}
@@ -435,13 +428,8 @@ func decodeSystemCursor(cursor string) (time.Time, string, int64, bool) {
 }
 
 // ListSystem 合并「全局广播」与「per-user system 通知」，按时间倒序 cursor 分页。
-// 返回的 nextCursor 在 hasMore=false 时为空。默认保留 changelog（Web 口径）。
+// 返回的 nextCursor 在 hasMore=false 时为空。
 func (d *DB) ListSystem(ctx context.Context, userID, cursor string, limit int) ([]SystemMessage, bool, string, error) {
-	return d.ListSystemFiltered(ctx, userID, cursor, limit, false)
-}
-
-// ListSystemFiltered 与 ListSystem 同口径，excludeChangelog=true 时排除 Web 更新日志广播。
-func (d *DB) ListSystemFiltered(ctx context.Context, userID, cursor string, limit int, excludeChangelog bool) ([]SystemMessage, bool, string, error) {
 	limit = normalizeLimit(limit, 20, 50)
 	var (
 		cursorTime   = time.Time{}
@@ -460,7 +448,6 @@ func (d *DB) ListSystemFiltered(ctx context.Context, userID, cursor string, limi
 			SELECT b.id, 'broadcast'::text AS source, b.type, b.title, b.body_html, b.link, b.published_at AS created_at
 			FROM broadcast_notices b
 			WHERE b.published_at <= NOW()
-				AND ($7 = FALSE OR b.type <> 'changelog')
 			UNION ALL
 			SELECT n.id, 'user'::text AS source, n.type,
 				COALESCE(n.payload->>'title', ''), COALESCE(n.payload->>'body_html', ''), COALESCE(n.payload->>'link', ''),
@@ -472,7 +459,7 @@ func (d *DB) ListSystemFiltered(ctx context.Context, userID, cursor string, limi
 		FROM merged
 		WHERE $2 = '' OR (created_at, source, id) < ($3, $4, $5)
 		ORDER BY created_at DESC, source DESC, id DESC
-		LIMIT $6`, userID, strings.TrimSpace(cursor), cursorTime, cursorSource, cursorID, limit+1, excludeChangelog)
+		LIMIT $6`, userID, strings.TrimSpace(cursor), cursorTime, cursorSource, cursorID, limit+1)
 	if err != nil {
 		return nil, false, "", err
 	}

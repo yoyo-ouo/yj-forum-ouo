@@ -438,7 +438,7 @@ html.kb-nav #header #search:focus-within {
 }
 
 /* ===== 控制台弹窗（桌面端「控制台」按钮，挂载于 #header 外）===== */
-/* 控制台卡片：4 列宫格 + 整行主题；内容超高时卡片内滚动（双类名以覆盖 .donate-card） */
+/* 控制台卡片：3 列宫格 + 整行主题；内容超高时卡片内滚动（双类名以覆盖 .donate-card） */
 .donate-card.console-card {
     max-width: 820px;
     max-height: 86vh;
@@ -467,7 +467,7 @@ html.kb-nav #header #search:focus-within {
 
 .console-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
     text-align: left;
 }

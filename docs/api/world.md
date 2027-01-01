@@ -31,4 +31,4 @@
 
 - PG `world_messages` 最多 10000 条。
 - 每天 03:00 Asia/Shanghai：cutoff = id 降序第 10001 条；分批 500–2000 删除；advisory lock 防并发。
-- 旧 `world` 视图只读；旧 APP 走 `/api/World/ALL` 裸数组（见 compat.md）。
+- 旧 `world` 视图只读。

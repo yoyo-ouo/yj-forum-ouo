@@ -63,10 +63,6 @@ export default function ConsoleModal({
           <i className="fa fa-newspaper-o" aria-hidden="true"></i>
           <span>论坛报</span>
         </button>
-        <button className="console-tile" type="button" onClick={() => go("/download")}>
-          <i className="fa fa-download" aria-hidden="true"></i>
-          <span>客户端下载</span>
-        </button>
         <button className="console-tile" type="button" onClick={() => go("/messages")}>
           <i className="fa fa-envelope-o" aria-hidden="true"></i>
           <span>消息中心</span>
@@ -84,11 +80,6 @@ export default function ConsoleModal({
         <button className="console-tile" type="button" onClick={() => { onClose(); onOpenWorld(); }}>
           <i className="fa fa-globe" aria-hidden="true"></i>
           <span>世界频道</span>
-        </button>
-        {/* 安装网页应用：跳转下载页，由下载页的 PWA 按钮完成安装 */}
-        <button className="console-tile" type="button" onClick={() => go("/download")}>
-          <i className="fa fa-mobile" aria-hidden="true"></i>
-          <span>安装网页应用</span>
         </button>
         {/* 彩蛋：不关闭控制台，提示浮层叠加显示（可连续点击查看） */}
         <button className="console-tile" type="button" onClick={onEasterEgg}>

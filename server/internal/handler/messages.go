@@ -112,22 +112,11 @@ func (h *MessageHandler) AuthRequired() gin.HandlerFunc {
 	}
 }
 
-// excludeChangelog 仅当客户端显式传 exclude_changelog=1/true 时排除 Web 更新日志广播。
-// Web 不传该参数，行为保持原样。
-func excludeChangelog(c *gin.Context) bool {
-	switch strings.ToLower(strings.TrimSpace(c.Query("exclude_changelog"))) {
-	case "1", "true":
-		return true
-	default:
-		return false
-	}
-}
-
 // ---- GET /messages/summary ----
 
 func (h *MessageHandler) Summary(c *gin.Context) {
 	uid := CurrentUser(c)
-	counts, err := h.DB.UnreadCountsFiltered(c.Request.Context(), uid, excludeChangelog(c))
+	counts, err := h.DB.UnreadCounts(c.Request.Context(), uid)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"success": false, "message": "查询失败"})
 		return
@@ -157,8 +146,8 @@ func (h *MessageHandler) All(c *gin.Context) {
 		messagePageError(c, err)
 		return
 	}
-	system, systemMore, systemNext, err := h.DB.ListSystemFiltered(
-		ctx, uid, c.Query("system_cursor"), limit, excludeChangelog(c))
+	system, systemMore, systemNext, err := h.DB.ListSystem(
+		ctx, uid, c.Query("system_cursor"), limit)
 	if err != nil {
 		messagePageError(c, err)
 		return
@@ -227,8 +216,8 @@ func (h *MessageHandler) Mentions(c *gin.Context) {
 
 func (h *MessageHandler) System(c *gin.Context) {
 	uid := CurrentUser(c)
-	items, hasMore, next, err := h.DB.ListSystemFiltered(
-		c.Request.Context(), uid, c.Query("cursor"), messageLimit(c), excludeChangelog(c))
+	items, hasMore, next, err := h.DB.ListSystem(
+		c.Request.Context(), uid, c.Query("cursor"), messageLimit(c))
 	if err != nil {
 		messagePageError(c, err)
 		return

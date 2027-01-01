@@ -41,10 +41,6 @@ func TestRegisterSiteFeatureRoutes(t *testing.T) {
 	want := []string{
 		"/ov2/api/changelogs",
 		"/ov2/api/changelogs/:id",
-		"/ov2/api/downloads/releases",
-		"/ov2/api/downloads/latest",
-		"/ov2/api/downloads/check",
-		"/ov2/api/downloads/mirror/:platform/:filename",
 		"/ov2/api/site/daily-quote",
 	}
 	got := map[string]bool{}

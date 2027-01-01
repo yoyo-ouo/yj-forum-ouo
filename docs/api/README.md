@@ -23,15 +23,14 @@
 { "success": false, "message": "可读错误" }
 ```
 
-状态码：200/201 成功，400 参数/验证失败，401 未登录，403 禁止，404 不存在，409 冲突，413 过大，426 旧 APP 版本过低，429 限流，500 服务器错误，503 配置未就绪。功能可用性拦截同样返回 503，响应体带数字 `code`：`50301` 维护中 / `50302` 暂不可用（见 [feature-availability.md](./feature-availability.md)）。
+状态码：200/201 成功，400 参数/验证失败，401 未登录，403 禁止，404 不存在，409 冲突，413 过大，429 限流，500 服务器错误，503 配置未就绪。功能可用性拦截同样返回 503，响应体带数字 `code`：`50301` 维护中 / `50302` 暂不可用（见 [feature-availability.md](./feature-availability.md)）。
 
 ## 3. 认证与 ALTCHA
 
 - 登录/注册/注册发码/忘记密码/重置提交/Bug 提交在 ALTCHA 启用时接受 `altcha`（Base64 payload）或 `grant`。
-- Android 客户端走 APP 专用零 PoW 通道（`/captcha/app/challenge` + `/captcha/app/verify`，一次 HMAC 换 `grant`）；服务端未配置 `ALTCHA_APP_SECRET` 时该通道 404 `CAPTCHA_DISABLED`，**APP 不会本地求解，也不回退标准 ALTCHA，应提示「人机验证暂不可用」**。详见 [auth.md](./auth.md)。
-- `GET /captcha/config` 返回 `enabled` / `app_enabled`；`GET /captcha/challenge` 返回官方 challenge（`Cache-Control: no-store`）；`POST /captcha/verify` 返回 5 分钟 grant。
-- 限流：标准 challenge 60 次/分钟/IP、verify 20 次/分钟/IP；APP challenge 30 次/分钟/IP、verify 12 次/分钟/IP，超限 429。
-- 部署所需的 `ALTCHA_ENABLED` / `ALTCHA_HMAC_KEY` / `ALTCHA_APP_SECRET`（≥32 字符、与 APK 一致）与检查清单见 [deploy/README.md](../../deploy/README.md)。
+- `GET /captcha/config` 返回 `enabled`；`GET /captcha/challenge` 返回官方 challenge（`Cache-Control: no-store`）；`POST /captcha/verify` 返回 5 分钟 grant。详见 [auth.md](./auth.md)。
+- 限流：challenge 60 次/分钟/IP、verify 20 次/分钟/IP，超限 429。
+- 部署所需的 `ALTCHA_ENABLED` / `ALTCHA_HMAC_KEY` 与检查清单见 [deploy/README.md](../../deploy/README.md)。
 - 注册发码与注册提交都检查邮箱黑名单；命中返回 400 `{"success":false,"message":"邮箱异样"}`。
 
 ## 4. SSE
@@ -59,7 +58,4 @@
 - [tags.md](./tags.md) — 标签系统（命名规则/搜索/草稿与内容写入）
 - [feature-availability.md](./feature-availability.md) — 功能可用性（50301/50302 状态码与管理接口）
 - [site.md](./site.md) — 站点配置/公告/更新日志/每日一言
-- [downloads.md](./downloads.md) — 下载/版本检查/镜像
-- [compat.md](./compat.md) — 旧 APP 兼容层
-- [routes-contract.md](./routes-contract.md) — 路由优先级与 legacy 契约
 - [backend-contract.md](./backend-contract.md) — 并行模块共享契约

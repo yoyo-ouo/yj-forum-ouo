@@ -1,14 +1,16 @@
-# ouo API 端点索引（自动生成）
+# ouo API 端点索引
 
-> 由 `server/internal/handler/router.go` 与 `server/internal/handler/captcha.go`（`RegisterCaptchaRoutes`）提取；唯一 API 前缀为 `/ov2/api`。旧 `/api/v1` 别名与 `/api/*` 兼容层已于 2026-11-07 移除。
+> 由 `server/internal/handler` 的 `router.go`、`captcha.go`、`site_features.go`、`world.go`、`messages.go`（`Register*Routes`）提取；唯一 API 前缀为 `/ov2/api`。
 >
-> 人机验证端点限流（按 IP）：`/captcha/challenge` 60 次/分、`/captcha/verify` 20 次/分；`/captcha/app/challenge` 30 次/分、`/captcha/app/verify` 12 次/分。两个 challenge 响应均带 `Cache-Control: no-store`。
+> 人机验证端点限流（按 IP）：`/captcha/challenge` 60 次/分、`/captcha/verify` 20 次/分。challenge 响应带 `Cache-Control: no-store`。
 >
 > 用户列表分页：`GET /ov2/api/users/:id/posts`、`GET /ov2/api/users/:id/favorites`、`GET /ov2/api/users/:id/comments` 均返回 `has_more`（帖子/收藏为多取一条探测，评论由 `total` 计算）；字段与可见性说明见 `docs/api.md`「用户 Users」。
 
 | 方法 | 路径 | 分组 |
 |---|---|---|
 | GET | `/ov2/api/healthz` | healthz |
+| GET | `/ov2/api/rankings` | rankings |
+| GET | `/ov2/api/tags` | tags |
 | POST | `/ov2/api/auth/register` | auth |
 | POST | `/ov2/api/auth/login` | auth |
 | POST | `/ov2/api/auth/logout` | auth |
@@ -40,6 +42,12 @@
 | GET | `/ov2/api/users/:id/mutual` | users |
 | GET | `/ov2/api/posts` | posts |
 | GET | `/ov2/api/posts/random` | posts |
+| GET | `/ov2/api/posts/drafts` | posts |
+| POST | `/ov2/api/posts/drafts` | posts |
+| GET | `/ov2/api/posts/drafts/:id` | posts |
+| PUT | `/ov2/api/posts/drafts/:id` | posts |
+| POST | `/ov2/api/posts/drafts/:id/publish` | posts |
+| DELETE | `/ov2/api/posts/drafts/:id` | posts |
 | GET | `/ov2/api/posts/picker-defaults` | posts |
 | GET | `/ov2/api/posts/:id` | posts |
 | POST | `/ov2/api/posts` | posts |
@@ -51,9 +59,13 @@
 | POST | `/ov2/api/posts/:id/comments` | posts |
 | DELETE | `/ov2/api/comments/:id` | comments |
 | POST | `/ov2/api/comments/:id/like` | comments |
+| GET | `/ov2/api/join-request` | misc |
 | GET | `/ov2/api/guilds` | guilds |
+| GET | `/ov2/api/guilds/posts` | guilds |
 | GET | `/ov2/api/guilds/:slug` | guilds |
 | GET | `/ov2/api/guilds/:slug/feed` | guilds |
+| GET | `/ov2/api/guilds/:slug/posts` | guilds |
+| GET | `/ov2/api/guilds/:slug/posts/random` | guilds |
 | GET | `/ov2/api/guilds/:slug/members` | guilds |
 | GET | `/ov2/api/guilds/:slug/leader` | guilds |
 | GET | `/ov2/api/guilds/:slug/intro` | guilds |
@@ -61,9 +73,20 @@
 | POST | `/ov2/api/guilds/:slug/join/cancel` | guilds |
 | POST | `/ov2/api/guilds/:slug/leave` | guilds |
 | GET | `/ov2/api/feed` | feed |
+| GET | `/ov2/api/articles` | articles |
+| GET | `/ov2/api/articles/random` | articles |
 | GET | `/ov2/api/articles/search` | articles |
 | GET | `/ov2/api/articles/:id` | articles |
 | GET | `/ov2/api/search` | search |
+| GET | `/ov2/api/search/hot` | search |
+| GET | `/ov2/api/search/suggest` | search |
+| GET | `/ov2/api/newspaper/issues` | newspaper |
+| GET | `/ov2/api/newspaper/issues/:id` | newspaper |
+| POST | `/ov2/api/newspaper/submissions` | newspaper |
+| GET | `/ov2/api/newspaper/submissions/mine` | newspaper |
+| GET | `/ov2/api/newspaper/submissions/:id` | newspaper |
+| PUT | `/ov2/api/newspaper/submissions/:id` | newspaper |
+| POST | `/ov2/api/newspaper/submissions/:id/withdraw` | newspaper |
 | GET | `/ov2/api/guides` | guides |
 | GET | `/ov2/api/guides/:id` | guides |
 | GET | `/ov2/api/site/config` | site |
@@ -84,6 +107,7 @@
 | GET | `/ov2/api/embeds` | embeds |
 | POST | `/ov2/api/media/images` | media |
 | GET | `/ov2/api/media/:id` | media |
+| HEAD | `/ov2/api/media/:id` | media |
 | POST | `/ov2/api/votes/version` | votes |
 | GET | `/ov2/api/votes/version/stats` | votes |
 | POST | `/ov2/api/reports/bug` | reports |
@@ -96,75 +120,20 @@
 | GET | `/ov2/api/captcha/config` | captcha |
 | GET | `/ov2/api/captcha/challenge` | captcha |
 | POST | `/ov2/api/captcha/verify` | captcha |
-| GET | `/ov2/api/captcha/app/challenge` | captcha |
-| POST | `/ov2/api/captcha/app/verify` | captcha |
-| POST | `/api/login` | compat |
-| POST | `/api/register` | compat |
-| POST | `/api/logout` | compat |
-| POST | `/api/user/login` | compat |
-| POST | `/api/user/register` | compat |
-| POST | `/api/user/logout` | compat |
-| GET | `/api/user/info` | compat |
-| PUT | `/api/user/info` | compat |
-| POST | `/api/user/info` | compat |
-| POST | `/api/user/avatar/upload` | compat |
-| POST | `/api/email/send-register-code` | compat |
-| POST | `/api/send-register-code` | compat |
-| POST | `/api/email/send-code-reset-password` | compat |
-| POST | `/api/send-code-reset-password` | compat |
-| POST | `/api/email/reset-password-by-code` | compat |
-| POST | `/api/reset-password-by-code` | compat |
-| POST | `/api/email/send-change-password-code` | compat |
-| POST | `/api/user/password` | compat |
-| POST | `/api/email/send-verify-code` | compat |
-| POST | `/api/email/verify-code-email` | compat |
-| POST | `/api/email/send-verify-email` | compat |
-| POST | `/api/email/verify-email` | compat |
-| POST | `/api/email/send-change-email-old-code` | compat |
-| POST | `/api/email/send-change-email-code` | compat |
-| POST | `/api/user/email` | compat |
-| POST | `/api/email/send-delete-account-code` | compat |
-| POST | `/api/user/delete` | compat |
-| GET | `/api/user/:id` | compat |
-| GET | `/api/user/:id/comments` | compat |
-| GET | `/api/users/:id/comments` | compat |
-| GET | `/api/user/:id/posts` | compat |
-| GET | `/api/user/:id/favorites` | compat |
-| GET | `/api/user/:id/following` | compat |
-| GET | `/api/user/:id/followers` | compat |
-| POST | `/api/user/:id/follow` | compat |
-| GET | `/api/users/:id/info` | compat |
-| GET | `/api/users/:id/posts` | compat |
-| GET | `/api/users/:id/favorites` | compat |
-| GET | `/api/users/:id/following` | compat |
-| GET | `/api/users/:id/followers` | compat |
-| POST | `/api/users/:id/follow` | compat |
-| GET | `/api/users/me/replies` | compat |
-| GET | `/api/posts` | compat |
-| GET | `/api/posts/random` | compat |
-| GET | `/api/posts/:id` | compat |
-| POST | `/api/posts/create` | compat |
-| POST | `/api/posts` | compat |
-| POST | `/api/posts/:id/like` | compat |
-| POST | `/api/posts/:id/favorite` | compat |
-| POST | `/api/posts/:id/report` | compat |
-| POST | `/api/posts/:id/delete` | compat |
-| GET | `/api/posts/:id/comments` | compat |
-| POST | `/api/posts/:id/comments/create` | compat |
-| POST | `/api/posts/:id/comments` | compat |
-| POST | `/api/comments/:id/like` | compat |
-| POST | `/api/comments/:id/delete` | compat |
-| GET | `/api/World/ALL` | compat |
-| POST | `/api/World/Send` | compat |
-| GET | `/api/world/ALL` | compat |
-| POST | `/api/world/Send` | compat |
-| GET | `/api/search` | compat |
-| POST | `/api/report-bug` | compat |
-| GET | `/api/huiguan` | compat |
-| GET | `/api/app/releases` | compat |
-| GET | `/api/app/releases/:platform` | compat |
-| GET | `/api/app/check` | compat |
-| GET | `/api/app/download/:platform/:filename` | compat |
-| GET | `/api/app/mirror/:platform/:filename` | compat |
-| GET | `/api/app/cache` | compat |
-| GET | `/api/app/windows/forum.exe` | compat |
+| GET | `/ov2/api/changelogs` | changelogs |
+| GET | `/ov2/api/changelogs/:id` | changelogs |
+| GET | `/ov2/api/site/daily-quote` | site |
+| GET | `/ov2/api/world/messages` | world |
+| POST | `/ov2/api/world/messages` | world |
+| GET | `/ov2/api/world/stream` | world |
+| GET | `/ov2/api/messages/summary` | messages |
+| GET | `/ov2/api/messages/all` | messages |
+| GET | `/ov2/api/messages/likes` | messages |
+| GET | `/ov2/api/messages/comments` | messages |
+| GET | `/ov2/api/messages/mentions` | messages |
+| GET | `/ov2/api/messages/system` | messages |
+| GET | `/ov2/api/messages/chat` | messages |
+| POST | `/ov2/api/messages/chat` | messages |
+| POST | `/ov2/api/messages/chat/read` | messages |
+| POST | `/ov2/api/messages/read` | messages |
+| GET | `/ov2/api/messages/stream` | messages |

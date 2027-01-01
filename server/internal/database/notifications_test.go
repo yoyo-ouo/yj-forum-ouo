@@ -215,7 +215,7 @@ func TestCreateNotificationDedupeAndUnread(t *testing.T) {
 	}
 }
 
-func TestSystemExcludesChangelogBroadcast(t *testing.T) {
+func TestSystemIncludesChangelogBroadcast(t *testing.T) {
 	db := testDB(t)
 	uid := newTestUser(t, db)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -241,21 +241,13 @@ func TestSystemExcludesChangelogBroadcast(t *testing.T) {
 		_, _ = db.Exec(context.Background(), `DELETE FROM broadcast_notices WHERE id IN ($1, $2)`, changelogID, noticeID)
 	})
 
-	// Web 默认口径：changelog 与普通公告都计入未读。
+	// changelog 与普通公告都计入未读。
 	afterDefault, err := db.UnreadCounts(ctx, uid)
 	if err != nil {
 		t.Fatalf("unread default: %v", err)
 	}
 	if afterDefault.System != before.System+2 {
 		t.Fatalf("默认未读=(%d)，期望 %d", afterDefault.System, before.System+2)
-	}
-	// APP 口径：排除 changelog，只保留普通公告。
-	afterFiltered, err := db.UnreadCountsFiltered(ctx, uid, true)
-	if err != nil {
-		t.Fatalf("unread filtered: %v", err)
-	}
-	if afterFiltered.System != before.System+1 {
-		t.Fatalf("APP 未读=(%d)，期望 %d", afterFiltered.System, before.System+1)
 	}
 
 	list, _, _, err := db.ListSystem(ctx, uid, "", 50)
@@ -275,24 +267,7 @@ func TestSystemExcludesChangelogBroadcast(t *testing.T) {
 		t.Fatalf("默认系统列表应同时包含 changelog 与普通公告：changelog=%v notice=%v", seenChangelog, seenNotice)
 	}
 
-	filteredList, _, _, err := db.ListSystemFiltered(ctx, uid, "", 50, true)
-	if err != nil {
-		t.Fatalf("list system filtered: %v", err)
-	}
-	seenNotice = false
-	for _, item := range filteredList {
-		if item.ID == changelogID && item.Source == "broadcast" {
-			t.Fatalf("APP 系统列表不应出现 changelog：%+v", item)
-		}
-		if item.ID == noticeID && item.Source == "broadcast" {
-			seenNotice = true
-		}
-	}
-	if !seenNotice {
-		t.Fatalf("APP 系统列表缺少普通公告")
-	}
-
-	// Web 的 BroadcastList 保持原样，仍包含 changelog。
+	// BroadcastList 同样包含 changelog。
 	broadcasts, _, err := db.BroadcastList(ctx, "", 50)
 	if err != nil {
 		t.Fatalf("broadcast list: %v", err)

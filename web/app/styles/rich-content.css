@@ -2,7 +2,7 @@
    背景：elements.css 全局 `ul,li{list-style:none}` 与 base.css 的 `*{margin:0;padding:0}`
    会把正文列表变成无项目符号、无间距的纯文本，标题字重也被重置为 400。
    本分片只在 .rich-content 作用域内恢复基础排版；页面专属正文样式
-   （如 .changelog-content、.download-notes-markdown）在入口后部导入，可覆盖这里。 */
+   （如 .changelog-content）在入口后部导入，可覆盖这里。 */
 
 .rich-content {
     line-height: 1.75;

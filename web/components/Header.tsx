@@ -469,7 +469,6 @@ export default function Header() {
             <div className="mobile-menu-divider"></div>
             {/* 工具与服务 */}
             <div className="mobile-menu-title">工具与服务</div>
-            <Link className="mobile-menu-item" href="/download" onClick={() => setShowMobileMenu(false)}><i className="fa fa-download" aria-hidden="true"></i> 客户端下载</Link>
             <Link className="mobile-menu-item" href="/changelog" onClick={() => setShowMobileMenu(false)}><i className="fa fa-history" aria-hidden="true"></i> 更新日志</Link>
             <Link className="mobile-menu-item" href="/tools/year-converter" onClick={() => setShowMobileMenu(false)}><i className="fa fa-hourglass-half" aria-hidden="true"></i> 无限年换算</Link>
             <div className="mobile-menu-divider"></div>

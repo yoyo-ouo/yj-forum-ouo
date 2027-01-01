@@ -16,7 +16,6 @@ import { UserGuildChip } from "@/components/ui/UserGuildChip";
 import CategoryBadge from "@/components/ui/CategoryBadge";
 import SpaceBadge from "@/components/ui/SpaceBadge";
 import BackButton from "@/components/ui/BackButton";
-import OpenInAppButton from "@/components/OpenInAppButton";
 import FeatureUnavailable from "@/components/ui/FeatureUnavailable";
 import { postApi, Comment, apiErrorMessage, type Post } from "@/lib/api";
 import { hasInlineTags } from "@/lib/tags";
@@ -390,12 +389,6 @@ export default function PostDetailPage() {
                 <span className="post-action-label">删除</span>
               </button>
             )}
-            <OpenInAppButton
-              postId={post.id}
-              variant="action"
-              label="客户端"
-              showDownloadLink={false}
-            />
           </div>
           {actionError ? (
             <FeatureUnavailable className="post-action-error" message={actionError} />

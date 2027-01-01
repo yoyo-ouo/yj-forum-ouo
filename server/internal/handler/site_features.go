@@ -13,7 +13,6 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"yj-forum/server/internal/database"
-	"yj-forum/server/internal/releases"
 )
 
 const (
@@ -24,19 +23,15 @@ const (
 	fallbackQuoteSource = "妖精论坛"
 )
 
-// SiteFeatureHandlers 站点功能模块依赖集合（更新日志/下载/每日一言）。
+// SiteFeatureHandlers 站点功能模块依赖集合（更新日志/每日一言）。
 //
-// DB 与 Releases 由 main/router 注入；QuoteURL/HTTPClient/QuoteTimeout 仅测试需要覆盖。
+// DB 由 main/router 注入；QuoteURL/HTTPClient/QuoteTimeout 仅测试需要覆盖。
 type SiteFeatureHandlers struct {
-	DB       *database.DB
-	Releases *releases.Service
+	DB *database.DB
 
 	HTTPClient   *http.Client
 	QuoteURL     string
 	QuoteTimeout time.Duration
-
-	// DownloadMirrors 公共镜像前缀（如 https://ghproxy.net/），供下载页拼 GitHub 直链。
-	DownloadMirrors []string
 
 	quoteMu     sync.Mutex
 	quoteAt     time.Time
@@ -45,8 +40,8 @@ type SiteFeatureHandlers struct {
 }
 
 // NewSiteFeatureHandlers 创建站点功能处理器。
-func NewSiteFeatureHandlers(db *database.DB, releasesSvc *releases.Service) *SiteFeatureHandlers {
-	return &SiteFeatureHandlers{DB: db, Releases: releasesSvc}
+func NewSiteFeatureHandlers(db *database.DB) *SiteFeatureHandlers {
+	return &SiteFeatureHandlers{DB: db}
 }
 
 // RegisterSiteFeatureRoutes 注册站点功能路由（由 router 在 /ov2/api group 注册）。
@@ -55,16 +50,9 @@ func RegisterSiteFeatureRoutes(api *gin.RouterGroup, h *SiteFeatureHandlers) {
 		return
 	}
 	changelogs := &ChangelogHandler{DB: h.DB}
-	downloads := &DownloadsHandler{Releases: h.Releases, Mirrors: h.DownloadMirrors}
 
 	api.GET("/changelogs", changelogs.List)
 	api.GET("/changelogs/:id", changelogs.Detail)
-
-	api.GET("/downloads/releases", downloads.List)
-	api.GET("/downloads/latest", downloads.Latest)
-	api.GET("/downloads/check", downloads.Check)
-	api.GET("/downloads/mirror/:platform/:filename", downloads.Mirror)
-	api.GET("/downloads/mirrors", downloads.MirrorList)
 
 	api.GET("/site/daily-quote", h.DailyQuote)
 }

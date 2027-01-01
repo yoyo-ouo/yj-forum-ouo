@@ -11,16 +11,11 @@
 
 ## 1. ALTCHA v2 + 黑名单
 
-- `GET /captcha/config` → `{success,enabled,app_enabled,algorithm,cost}`。
+- `GET /captcha/config` → `{success,enabled,algorithm,cost}`。
 - `GET /captcha/challenge` → ALTCHA 官方 Challenge JSON（直接返回 library 的 challenge，不要包 success）；响应 `Cache-Control: no-store`；限流 60 次/分钟/IP。
 - `POST /captcha/verify` body `{altcha:"<base64 payload>"}` → `{success,grant:"<一次性 token>",expires_in:300}`；失败 400 `CAPTCHA_REQUIRED`；限流 20 次/分钟/IP。
-- APP 零 PoW 通道（协议冻结）：
-  - `GET /captcha/app/challenge` → `{success,challenge(32 位 hex),timestamp(Unix 秒),expires_in:120}`；限流 30 次/分钟/IP。
-  - `POST /captcha/app/verify` body `{challenge,timestamp,signature}` → `{success,grant,expires_in:300}`；限流 12 次/分钟/IP。
-  - `signature = hex(HMAC-SHA256(ALTCHA_APP_SECRET, "app-captcha:v1:<challenge>:<timestamp>"))`；±5 分钟时间窗；nonce 一次性（`altcha_used`，前缀 `app:`）。
-  - 未配置 `ALTCHA_APP_SECRET` 时两个端点 404 `CAPTCHA_DISABLED`；grant 与标准通道同构（5 分钟、绑定 IP、同一 `ALTCHA_HMAC_KEY`）。
-- 失败码：404 `CAPTCHA_DISABLED`（未启用/通道关闭）、400 `CAPTCHA_REQUIRED`（签名错/超窗/重放/缺字段）、429 限流、503 `CAPTCHA_UNAVAILABLE`（主密钥缺失或签发失败）。
-- 登录/注册/发码/忘记密码/重置提交/Bug 提交接受 `altcha` 或 `grant` 字段；兼容层跳过。
+- 失败码：404 `CAPTCHA_DISABLED`（未启用）、400 `CAPTCHA_REQUIRED`（payload 无效/重放/缺字段）、429 限流、503 `CAPTCHA_UNAVAILABLE`（主密钥缺失或签发失败）。
+- 登录/注册/发码/忘记密码/重置提交/Bug 提交接受 `altcha` 或 `grant` 字段。
 - 黑名单命中：400 `{success:false,message:"邮箱异样"}`。
 
 ## 2. 消息中心
@@ -42,27 +37,14 @@
 - `GET /world/stream?last_id=` SSE：首包 `hello` + 200 条 `message`，随后推送；心跳 15s。
 - 清理：每天 03:00 Asia/Shanghai，cutoff 保留最新 10000 条，分批删除。
 
-## 4. 旧 APP 兼容层
-
-- 前缀 `/api/*`，独立 group，跳过 CSRF；两代路径；响应形状见 `routes-contract.md`。
-- `GET /api/World/ALL`、`GET /api/world/ALL` 裸数组（最多 100，`since`，`max-age=2`）。
-- `POST /api/World/Send`、`POST /api/world/Send` → `{success,message,msg}`。
-- 登录/注册写 legacy `token`+`ID` 与 `forum_session`。
-- 读路径 HTML→Markdown；写路径 `content_format='markdown'`。
-- `/api/app/*` 与 426 闸门。
-
-## 5. 站点功能
+## 4. 站点功能
 
 - `GET /site/config` → 保持 `{theme,daily_quote,announcement}`；announcement `{enabled,text,version,updated_at}`。
 - `GET /changelogs?page=&page_size=20` → `{success,items:[{id,version,title,content_html,published_at}],total,page,page_size}`。
 - `GET /changelogs/:id` → `{success,item}`。
-- `GET /downloads/releases?page=&page_size=20&platform=` → `{success,items:[{version,channel,date,size,url,filename,sha256,notes,mandatory,platform}],total,page,page_size}`。
-- `GET /downloads/latest?platform=` → `{success,item}`。
-- `GET /downloads/check?platform=&version=` → `{success,available,mandatory,current,latest,min_version,release,download_url}`。
-- `GET /downloads/mirror/:platform/:filename` → 流式代理 GitHub 资产（Range）。
 - `GET /site/daily-quote` → `{success,text,source}`；后端缓存 60s。
 
-## 6. 灵力/通知/outbox 内部接口
+## 5. 灵力/通知/outbox 内部接口
 
 - `AwardSpirit(ctx, tx, userID, action, sourceID)`：advisory lock + 日上限 + 唯一 source；返回 awarded/amount。
 - `CreateNotification(ctx, tx, in)`：dedupe_key 幂等。
